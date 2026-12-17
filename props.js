@@ -41,20 +41,31 @@ export function buildProps() {
   o.push(box(SOLID_PROP, -2440, -120, FLOOR, 140, 70, 115, { tint: WOOD }));
   o.push(box(SOLID_PROP, -2440, -120, FLOOR, 140, 70, 115, { tint: WOOD, angle: 45 }));
   o.push(box(DECOR_PROP, -2445, -125, 175, 150, 80, 6, { tint: '70;70;74' }));
-  // --- 黒いソファ(東壁沿い) ---
-  o.push(box(SOLID_PROP, -960, 120, FLOOR, 85, 190, 50, { tint: BLACK }));
-  o.push(box(SOLID_PROP, -898, 120, 110, 22, 190, 50, { tint: BLACK }));
-  o.push(box(SOLID_PROP, -960, 120, 110, 85, 20, 36, { tint: BLACK }));
-  o.push(box(SOLID_PROP, -960, 290, 110, 85, 20, 36, { tint: BLACK }));
-  o.push(box(DECOR_PROP, -962, 118, 56, 3, 194, 4, { tint: CHROME }));
-  // --- 観葉植物 ---
-  o.push(box(SOLID_PROP, -1015, 345, FLOOR, 46, 46, 46, { tint: WHITE }));
-  for (const [dx, dy, a] of [[-8, -8, 0], [4, 6, 60], [-3, 3, 120]]) o.push(box(DECOR_PROP, -992 + dx, 368 + dy, 106, 4, 4, 130, { tint: '110;80;50', angle: a }));
+  // --- 黒いソファ: エレベーターの右横(南向きの壁 y=25 沿い) ---
+  const sx = -170, sy = 35;                                                     // ソファ 190 x 85
+  o.push(box(SOLID_PROP, sx, sy, FLOOR, 190, 85, 50, { tint: BLACK }));                        // 座面ベース
+  o.push(box(SOLID_PROP, sx, sy, 110, 190, 22, 50, { tint: BLACK }));                          // 背もたれ(北=壁側)
+  o.push(box(SOLID_PROP, sx, sy + 22, 110, 20, 63, 34, { tint: BLACK }));                      // 肘掛け(西)
+  o.push(box(SOLID_PROP, sx + 170, sy + 22, 110, 20, 63, 34, { tint: BLACK }));                // 肘掛け(東)
+  o.push(box(DECOR_PROP, sx + 2, sy + 84, 66, 186, 3, 4, { tint: CHROME }));                   // クロームの脚帯
+  o.push(box(DECOR_PROP, -150, 26, 190, 130, 5, 75, { faces: { bottom: 'proc:tv' }, mat: 'Basic' }));   // エレベーター横のモニター(ソファの上)
+  // --- 観葉植物(ソファの東隣) ---
+  o.push(box(SOLID_PROP, 40, 40, FLOOR, 46, 46, 46, { tint: WHITE }));
+  for (const [dx, dy, a] of [[-8, -8, 0], [4, 6, 60], [-3, 3, 120]]) o.push(box(DECOR_PROP, 63 + dx, 63 + dy, 106, 4, 4, 130, { tint: '110;80;50', angle: a }));
   for (const [dx, dy, dz, a, ry] of [[-30, -25, 210, 20, 30], [20, -20, 230, 80, -30], [-10, 25, 245, 140, 25], [28, 20, 205, 200, -25], [-34, 10, 195, 260, 20]])
-    o.push(box(DECOR_PROP, -992 + dx - 30, 368 + dy - 30, dz, 60, 60, 4, { tint: GREEN, angle: a, ry }));
-  // --- 壁掛けモニター(東壁と北壁) ---
-  o.push(box(DECOR_PROP, -851, -360, 150, 5, 150, 90, { faces: { left: 'proc:tv' }, tint: '255;255;255', mat: 'Basic' }));
-  o.push(box(DECOR_PROP, -2840, -140, 150, 5, 150, 90, { faces: { right: 'proc:tv' }, mat: 'Basic' }));
+    o.push(box(DECOR_PROP, 63 + dx - 30, 63 + dy - 30, dz, 60, 60, 4, { tint: GREEN, angle: a, ry }));
+  // --- 東壁(x=-850)にもポスター3枚 + 下に小さな台(参考: 年表の壁の写真) ---
+  o.push(box(DECOR_PROP, -854, -400, 110, 3, 130, 300, { faces: { left: 'proc:poster0' }, mat: 'Basic' }));
+  o.push(box(DECOR_PROP, -854, -260, 110, 3, 100, 300, { tint: WHITE, mat: 'Basic' }));
+  o.push(box(DECOR_PROP, -854, -150, 110, 3, 130, 300, { faces: { left: 'proc:poster1' }, mat: 'Basic' }));
+  o.push(box(SOLID_PROP, -900, -340, 145, 46, 160, 5, { tint: WHITE }));                       // 台の天板
+  o.push(box(SOLID_PROP, -900, -340, FLOOR, 46, 5, 85, { tint: WHITE }));                      // 側板(北)
+  o.push(box(SOLID_PROP, -900, -185, FLOOR, 46, 5, 85, { tint: WHITE }));                      // 側板(南)
+  o.push(box(DECOR_PROP, -896, -330, 150, 30, 60, 4, { tint: '230;226;216' }));                // 置かれた資料
+  o.push(box(DECOR_PROP, -896, -255, 150, 30, 50, 8, { tint: '40;40;44' }));
+  // --- 引き出し室への通路: 仕切り壁の北面(y=650)の左右にモニター1枚ずつ ---
+  o.push(box(DECOR_PROP, -2190, 645, 190, 150, 5, 90, { faces: { top: 'proc:tv' }, mat: 'Basic' }));
+  o.push(box(DECOR_PROP, -1485, 645, 190, 150, 5, 90, { faces: { top: 'proc:tv' }, mat: 'Basic' }));
   // --- 引き出し室(2階南西): トラックレール照明 ---
   for (const ry of [1060, 1595, 2190]) {
     o.push(box(DECOR_PROP, -3250, ry - 2, 478, 1950, 4, 4, { tint: '20;20;22' }));
