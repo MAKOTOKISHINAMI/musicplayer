@@ -21,6 +21,31 @@ function chair(out, cx, cy, back) {                // back=-1: 背もたれが�
   for (const [dx, dy] of [[-22, -22], [17, -22], [-22, 17], [17, 17]]) out.push(box(DECOR_PROP, cx + dx, cy + dy, FLOOR, 5, 5, 62, { tint: TAN })); // 木脚
 }
 
+
+// 観葉植物(鉢 + 幹 + 葉)
+function plant(out, cx, cy, z0, pot) {
+  out.push(box(SOLID_PROP, cx - 23, cy - 23, z0, 46, 46, 42, { tint: pot }));
+  for (const [dx, dy, a] of [[-6, -6, 0], [4, 5, 60], [-3, 3, 120]]) out.push(box(DECOR_PROP, cx + dx - 2, cy + dy - 2, z0 + 42, 4, 4, 110, { tint: '110;82;52', angle: a }));
+  for (const [dx, dy, dz, a, ry] of [[-32, -26, 150, 20, 30], [22, -20, 170, 80, -30], [-10, 26, 185, 140, 25], [30, 20, 145, 200, -25], [-34, 10, 135, 260, 20]])
+    out.push(box(DECOR_PROP, cx + dx - 30, cy + dy - 30, z0 + dz, 60, 60, 4, { tint: GREEN, angle: a, ry }));
+}
+
+// 引き出し(商品棚)の前面に、実物のように飛び出した枠(上下左右)を付ける。前面=箱ローカルの +y 側
+const FRAME = '引出枠';
+const BARS = [[0, 57, 12.5, 60, 4, 5], [0, 57, -12.5, 60, 4, 5], [-27.5, 57, 0, 5, 4, 20], [27.5, 57, 0, 5, 4, 20]];
+export function buildDrawerFrames(drawers) {
+  const out = [], D = Math.PI / 180;
+  for (const d of drawers) {
+    const c = Math.cos(d.angle * D), s = Math.sin(d.angle * D);
+    const cx = d.x + d.w / 2, cy = d.y + d.h / 2, cz = d.z + d.d / 2;
+    for (const [lx, ly, lz, w, h, dd] of BARS) {
+      const wx = cx + lx * c - ly * s, wy = cy + lx * s + ly * c;
+      out.push(box(FRAME, wx - w / 2, wy - h / 2, cz + lz - dd / 2, w, h, dd, { angle: d.angle, tint: '198;142;68', hide: ['back'] }));
+    }
+  }
+  return out;
+}
+
 export function buildProps() {
   const o = [];
   // --- 年表の壁(北壁の手前): 炭色の下地 + 年表 + ポスター2枚 ---
@@ -48,7 +73,7 @@ export function buildProps() {
   o.push(box(SOLID_PROP, sx, sy + 22, 110, 20, 63, 34, { tint: BLACK }));                      // 肘掛け(西)
   o.push(box(SOLID_PROP, sx + 170, sy + 22, 110, 20, 63, 34, { tint: BLACK }));                // 肘掛け(東)
   o.push(box(DECOR_PROP, sx + 2, sy + 84, 66, 186, 3, 4, { tint: CHROME }));                   // クロームの脚帯
-  o.push(box(DECOR_PROP, -150, 26, 190, 130, 5, 75, { faces: { bottom: 'proc:tv' }, mat: 'Basic' }));   // エレベーター横のモニター(ソファの上)
+  o.push(box(DECOR_PROP, -112, 26, 170, 75, 5, 135, { faces: { bottom: 'proc:tv' }, mat: 'Basic' }));    // エレベーター横のモニター(縦向き・ソファの上)
   // --- 観葉植物(ソファの東隣) ---
   o.push(box(SOLID_PROP, 40, 40, FLOOR, 46, 46, 46, { tint: WHITE }));
   for (const [dx, dy, a] of [[-8, -8, 0], [4, 6, 60], [-3, 3, 120]]) o.push(box(DECOR_PROP, 63 + dx, 63 + dy, 106, 4, 4, 130, { tint: '110;80;50', angle: a }));
@@ -66,6 +91,35 @@ export function buildProps() {
   // --- 引き出し室への通路: 仕切り壁の北面(y=650)の左右にモニター1枚ずつ ---
   o.push(box(DECOR_PROP, -2190, 645, 190, 150, 5, 90, { faces: { top: 'proc:tv' }, mat: 'Basic' }));
   o.push(box(DECOR_PROP, -1485, 645, 190, 150, 5, 90, { faces: { top: 'proc:tv' }, mat: 'Basic' }));
+
+  // ================= 1階 玄関ホール(床上面 z=-490) =================
+  const F1 = -490;
+  // 赤い花の絵(西の木目壁 x=-714 の東面)と、その下の黒い3人掛けソファ(東向き)
+  o.push(box(DECOR_PROP, -714, 2030, -300, 3, 170, 85, { faces: { right: 'proc:painting' }, mat: 'Basic' }));
+  o.push(box(SOLID_PROP, -710, 2000, F1, 85, 190, 45, { tint: BLACK }));
+  o.push(box(SOLID_PROP, -710, 2000, F1 + 45, 22, 190, 50, { tint: BLACK }));
+  o.push(box(SOLID_PROP, -710, 2000, F1 + 45, 85, 20, 32, { tint: BLACK }));
+  o.push(box(SOLID_PROP, -710, 2170, F1 + 45, 85, 20, 32, { tint: BLACK }));
+  o.push(box(DECOR_PROP, -712, 1998, F1 + 8, 3, 194, 5, { tint: CHROME }));
+  // 観葉植物 2鉢(入口の窓際): 籐かご+パキラ / 白鉢+木
+  plant(o, 1200, 1470, F1, '176;142;92');
+  plant(o, 1200, 2230, F1, WHITE);
+  // 入口マット(屋内・屋外)
+  o.push(box(DECOR_PROP, 1120, 1710, F1, 170, 280, 4, { tint: '104;104;108' }));
+  o.push(box(DECOR_PROP, 1338, 1720, F1, 150, 260, 4, { tint: '62;62;66' }));
+  // 受付の壁付け棚(南の木目壁 y=2550 沿い): 暗い木の台 + 天板 + パンフレット・電話・小さな花棚・白いライト
+  o.push(box(SOLID_PROP, 1020, 2505, F1, 210, 45, 100, { tint: '84;50;38' }));
+  o.push(box(DECOR_PROP, 1020, 2490, F1 + 100, 210, 60, 5, { tint: '70;42;32' }));
+  for (const [dx, tint, h] of [[10, '240;240;236', 24], [28, '220;70;60', 18], [46, '240;240;236', 22], [150, '235;228;210', 26], [170, '90;110;150', 20]]) o.push(box(DECOR_PROP, 1020 + dx, 2515, F1 + 105, 14, 8, h, { tint }));
+  o.push(box(DECOR_PROP, 1100, 2505, F1 + 105, 26, 24, 9, { tint: '30;30;34' }));
+  o.push(box(DECOR_PROP, 1040, 2520, F1 + 190, 90, 30, 14, { tint: '78;46;36' }));
+  for (const dx of [22, 38, 52]) o.push(box(DECOR_PROP, 1040 + dx, 2528, F1 + 204, 9, 9, 12, { tint: '224;130;160' }));
+  o.push(box(DECOR_PROP, 1000, 2532, F1 + 260, 20, 18, 20, { tint: '236;234;228' }));
+  // 螺旋階段の足元の丸い大理石の台座(16角形)と水盤
+  const cx = 225, cy = 1500;
+  [0, 22.5, 45, 67.5].forEach((a, k) => o.push(box('台座', cx - 392, cy - 392, F1, 784, 784, 20 + k * .5, { angle: a, faces: { front: 'assets/image/IMG_9807.jpeg' }, tint: '120;120;126' })));
+  [0, 22.5, 45, 67.5].forEach((a, k) => o.push(box(DECOR_PROP, cx - 167, cy - 167, F1, 334, 334, 22 + k * .5, { angle: a, tint: '46;150;235', mat: 'Basic' })));
+
   // --- 引き出し室(2階南西): トラックレール照明 ---
   for (const ry of [1060, 1595, 2190]) {
     o.push(box(DECOR_PROP, -3250, ry - 2, 478, 1950, 4, 4, { tint: '20;20;22' }));

@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { bakeCubes, placeModel, instanceSize, parseTint, GD_TO_THREE, D2R } from './gd.js';
-import { buildProps } from './props.js';
+import { buildProps, buildDrawerFrames } from './props.js';
 
 const $ = s => document.querySelector(s);
 const status = $('#status'), loadtext = $('#loadtext');
 
 // ---------------- 元プロジェクトから取れなかった設定(必要ならここを調整) ----------------
 // 面テクスチャを「タイル状に繰り返す」立方体。scene-data.json には繰り返し設定が含まれていないため推定。
-const REPEAT_OBJECTS = new Set(['大理石', '壁2', 'Floor', '屋根', '黒壁白壁']);
+const REPEAT_OBJECTS = new Set(['大理石', '壁2', 'Floor', '屋根', '黒壁白壁', '台座']);
 // 面の画像の向き。多くの立方体は 'Z'(縦面で画像の上が上)。壁2のみ 'Y'。
 const ORIENT_Y = new Set(['壁2']);
 // 半透明で描くもの
@@ -142,6 +142,16 @@ function concreteTexture() {
   g.strokeStyle = 'rgba(30,28,24,.35)'; g.lineWidth = 2; g.strokeRect(1, 1, 254, 254);
   return toTex(c);
 }
+
+// 赤い花の絵(水色の背景に赤い点描の球)
+function paintingTexture() {
+  const [c, g] = mkCanvas(256, 128);
+  g.fillStyle = '#a9d3e8'; g.fillRect(0, 0, 256, 128);
+  g.fillStyle = '#d9e9f0'; g.fillRect(0, 100, 256, 28);
+  for (let k = 0; k < 900; k++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 78; const x = 128 + Math.cos(a) * r * 1.05, y = 56 + Math.sin(a) * r * .62; g.fillStyle = rnd() < .8 ? 'rgba(232,40,20,.9)' : 'rgba(255,120,40,.9)'; g.beginPath(); g.arc(x, y, 2 + rnd() * 3, 0, 7); g.fill(); }
+  g.strokeStyle = 'rgba(90,90,100,.8)'; g.lineWidth = 1.5; for (let k = 0; k < 14; k++) { g.beginPath(); g.moveTo(128 + (k - 7) * 5, 92); g.lineTo(128 + (k - 7) * 2, 126); g.stroke(); }
+  return toTex(c);
+}
 function solidTexture(hex) { const [c, g] = mkCanvas(8, 8); g.fillStyle = hex; g.fillRect(0, 0, 8, 8); return toTex(c); }
 // 2階以上の床: 灰色の市松カーペット(1枚=50cm角、2x2で100cm)
 function carpetTexture() {
@@ -180,10 +190,12 @@ for (const i of cubes) {
     if (inWing) i.tint = '66;62;60';
     else if (i.y >= 640 && i.y < 760 && i.h <= 120 && i.w > 300 && i.x < -600) i.faces = { ...i.faces, bottom: 'proc:charcoal' };   // 仕切り壁の南面
   }
+  else if (i.name === '車庫') i.faces = { ...i.faces, bottom: 'garage:' + (i.x < -3000 ? 0 : i.x < -2000 ? 1 : 2) };   // 立体駐車場のゲート(実物写真)
   else if (i.name === 'Floor') i.faces = { ...i.faces, front: 'proc:carpet' };                          // 灰色の市松カーペット
   else if (i.name === '大理石' && i.d <= 30 && i.rx % 180 === 0) i.faces = { ...i.faces, front: '' };      // 階段の踏面は白(大理石は蹴上げ側)
 }
-cubes.push(...buildProps());                                                              // 2階の家具・装飾(props.js)
+cubes.push(...buildProps());
+cubes.push(...buildDrawerFrames(cubes.filter(i => i.name === '商品棚' && i.z > 60)));      // 引き出しの飛び出した枠                                                              // 2階の家具・装飾(props.js)
 const texPaths = [...new Set(cubes.flatMap(i => Object.entries(i.faces).filter(([f, p]) => p && i.visible[f]).map(([, p]) => p)))];
 let n = 0;
 const texs = new Map();
@@ -199,6 +211,7 @@ texs.set('proc:timeline', timelineTexture());
 texs.set('proc:poster0', posterTexture(0));
 texs.set('proc:poster1', posterTexture(1));
 texs.set('proc:tv', tvTexture());
+texs.set('proc:painting', paintingTexture());
 const TILE = { 'proc:carpet': { w: 160, h: 160 }, 'proc:ceiling': { w: 200, h: 200 }, 'proc:concrete': { w: 200, h: 200 }, 'proc:ceilGreen': { w: 200, h: 200 }, 'proc:ceilBlue': { w: 200, h: 200 },
   'assets/image/IMG_9807.jpeg': { w: 110, h: 113 } };   // カーペットタイル(1枚=80)・大理石(400mm角相当)の実寸
 const texInfo = p => TILE[p] ? TILE[p] : TEX[p] && texs.get(p) ? { w: TEX[p].w, h: TEX[p].h } : null;
@@ -250,6 +263,16 @@ for (const b of batches.values()) {
   lamps.frustumCulled = false; scene.add(lamps);
 }
 
+
+// ---------------- ロビーのシャンデリア(白い球の房) ----------------
+{
+  const pos = []; let sd = 11; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 30; k++) { const a = r() * 6.283, rad = 20 + r() * 80, h = r() * 130; pos.push([(250 + Math.cos(a) * rad) / 100, (790 + h * (.4 + .6 * Math.sin(a * .5 + 1))) / 100, (1750 + Math.sin(a) * rad) / 100]); }
+  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.15, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff8e6 }), pos.length);
+  const m = new THREE.Matrix4(); pos.forEach((p, k) => bulbs.setMatrixAt(k, m.makeTranslation(p[0], p[1], p[2])));
+  bulbs.frustumCulled = false; scene.add(bulbs);
+}
+
 // ---------------- 当たり判定(壁のOBB, GD座標) ----------------
 const solids = cubes.filter(i => SOLID.has(i.name)).map(i => ({
   cx: i.x + i.w / 2, cy: i.y + i.h / 2, hw: i.w / 2, hh: i.h / 2, a: i.angle * D2R, z0: i.z, z1: i.z + i.d,
@@ -261,7 +284,8 @@ const b64 = str => { const bin = atob(str), u = new Uint8Array(bin.length); for 
 const lin = new Float32Array(256); for (let k = 0; k < 256; k++) { const c = k / 255; lin[k] = c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); }
 const MODELS = await fetch('./models.json').then(r => r.json());
 const modelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, metalness: 0, side: THREE.DoubleSide });
-const modelInsts = data.instances.filter(i => i.kind === 'model' && i.model && MODELS[i.model]);
+const KEEP_MODELS = new Set(['棚', '棚黒', '扉2']);          // ガンダム・車・機械などのGLBは一旦削除
+const modelInsts = data.instances.filter(i => i.kind === 'model' && i.model && MODELS[i.model] && KEEP_MODELS.has(i.name));
 const models = new Map();
 for (const [url, m] of Object.entries(MODELS)) {
   const q = new Uint16Array(b64(m.pos)), pos = new Float32Array(q.length);
@@ -300,11 +324,11 @@ const setClip = v => { clip = v; $('#clipBtn').textContent = '壁: ' + (v ? 'ON'
 $('#clipBtn').onclick = () => setClip(!clip);
 
 // ---------------- 床の当たり判定: 上面が水平な立方体の上に立つ(段差・階段・落下) ----------------
-const NOT_FLOOR = new Set(['商品棚', 'Camera', 'ガラス', '窓', '屋根', '家具', '装飾']);
+const NOT_FLOOR = new Set(['商品棚', 'Camera', 'ガラス', '窓', '屋根', '家具', '装飾', '引出枠']);
 const floorBoxes = cubes.filter(i => !NOT_FLOOR.has(i.name) && i.rx % 180 === 0 && i.ry % 180 === 0 && i.w > 5 && i.h > 5).map(i => ({
   cx: i.x + i.w / 2, cy: i.y + i.h / 2, hw: i.w / 2, hh: i.h / 2, a: i.angle * D2R, top: (i.z + i.d) / 100,
 }));
-const STEP_UP = 0.55, GRAVITY = 24, FALL_LIMIT = -60;
+const STEP_UP = 0.6, GRAVITY = 24, FALL_LIMIT = -60;
 function groundHeight(x, z) {                      // x,z: three座標(m)。足元+STEP_UP以下で最も高い上面
   const gx = x * 100, gy = z * 100; let best = null;
   for (const f of floorBoxes) {
@@ -326,7 +350,7 @@ function updateVertical(dt) {
 function collide() {
   if (!clip) return;
   const px = camera.position.x * 100, py = camera.position.z * 100;
-  const r = PLAYER_RADIUS * 100, zlo = feetY * 100 + 40, zhi = (feetY + EYE_HEIGHT) * 100;
+  const r = PLAYER_RADIUS * 100, zlo = feetY * 100 + 62, zhi = (feetY + EYE_HEIGHT) * 100;
   let x = px, y = py;
   for (let pass = 0; pass < 2; pass++) for (const s of solids) {
     if (s.z1 < zlo || s.z0 > zhi) continue;
