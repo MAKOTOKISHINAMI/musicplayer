@@ -118,7 +118,6 @@ export function buildProps() {
   // 螺旋階段の足元の丸い大理石の台座(16角形)と水盤
   const cx = 225, cy = 1500;
   [0, 22.5, 45, 67.5].forEach((a, k) => o.push(box('台座', cx - 392, cy - 392, F1, 784, 784, 20 + k * .5, { angle: a, faces: { front: 'assets/image/IMG_9807.jpeg' }, tint: '120;120;126' })));
-  [0, 22.5, 45, 67.5].forEach((a, k) => o.push(box(DECOR_PROP, cx - 167, cy - 167, F1, 334, 334, 22 + k * .5, { angle: a, tint: '46;150;235', mat: 'Basic' })));
 
   // --- 引き出し室(2階南西): トラックレール照明 ---
   for (const ry of [1060, 1595, 2190]) {
