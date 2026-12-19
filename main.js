@@ -11,7 +11,7 @@ const REPEAT_OBJECTS = new Set(['大理石', '壁2', 'Floor', '屋根', '黒壁�
 // 面の画像の向き。多くの立方体は 'Z'(縦面で画像の上が上)。壁2のみ 'Y'。
 const ORIENT_Y = new Set(['壁2']);
 // 半透明で描くもの
-const GLASS = new Set(['ガラス', '窓', '自動ドア']);
+const GLASS = new Set(['ガラス', '窓']);
 // 当たり判定を持つ立方体
 const SOLID = new Set(['黒壁白壁', '壁2', '外壁', '外壁正面', '大理石', 'トイレ', 'ガラス', '家具']);
 // 描画しない(プレイヤーの目印)
@@ -167,13 +167,7 @@ function carpetTexture() {
   g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 2; g.strokeRect(1, 1, 254, 254); g.beginPath(); g.moveTo(128, 0); g.lineTo(128, 256); g.moveTo(0, 128); g.lineTo(256, 128); g.stroke();
   return toTex(c);
 }
-const doorData = data.instances.filter(i => i.kind === 'cube' && i.name === '自動ドア');
-const interiorDoorData = data.instances.filter(i => i.kind === 'cube' && i.name === 'ドア');
-const cubes = data.instances.filter(i => i.kind === 'cube' && !HIDDEN.has(i.name) && !['自動ドア', 'ドア'].includes(i.name));
-for (const i of cubes) {
-  // 2階南側の引き出し棚は正面が室内側を向いていたため、180度反転して通路側へ向ける
-  if (i.name === '商品棚' && i.y >= 700 && i.y <= 900 && i.angle === 180) i.angle = 0;
-}
+const cubes = data.instances.filter(i => i.kind === 'cube' && !HIDDEN.has(i.name));
 // 実物の写真に合わせた補正 (不要なら該当行を消すと元データどおりに戻る)
 const hash01 = i => Math.abs(Math.sin(i.x * 12.9898 + i.y * 78.233 + i.z * 37.719) * 43758.5453) % 1;
 // 実物: 最下段=無地の扉 / 下の2〜3段=空の窓が多い / 上の段=ラベル(通路の片側は青、反対側はオレンジ)
@@ -185,7 +179,7 @@ function drawerVariant(i) {
   return h < .12 ? 2 : label;
 }
 for (const i of cubes) {
-  if (i.name === '商品棚') i.faces = { ...i.faces, bottom: 'proc:drawer' + drawerVariant(i), top: i.faces.front };   // 前面=窓付き、背面(top)は無地の段ボール色             // 引き出しの前面(通路側)に窓とラベル
+  if (i.name === '商品棚') { const face = i.angle === 180 ? 'top' : 'bottom'; const opposite = face === 'top' ? 'bottom' : 'top'; i.faces = { ...i.faces, [face]: 'proc:drawer' + drawerVariant(i), [opposite]: i.faces.front }; }   // 前面=窓付き、背面(top)は無地の段ボール色             // 引き出しの前面(通路側)に窓とラベル
   else if (i.name === '屋根' && i.z >= 450) {                                                         // 天井(下側): 内装仕上リストの階別色
     i.visible = { ...i.visible, back: true };
     const tex = i.x < -3000 ? 'proc:concrete' : i.z < 750 ? 'proc:ceiling' : i.z < 1250 ? 'proc:ceilGreen' : 'proc:ceilBlue';   // 2F黒 / 3F緑 / 4F濃青
@@ -200,12 +194,9 @@ for (const i of cubes) {
   else if (i.name === 'Floor') i.faces = { ...i.faces, front: 'proc:carpet' };                          // 灰色の市松カーペット
   else if (i.name === '大理石' && i.d <= 30 && i.rx % 180 === 0) i.faces = { ...i.faces, front: '' };      // 階段の踏面は白(大理石は蹴上げ側)
 }
-cubes.push(...buildProps().filter(i => i.name !== '台座'));
+cubes.push(...buildProps());
 cubes.push(...buildDrawerFrames(cubes.filter(i => i.name === '商品棚' && i.z > 60)));      // 引き出しの飛び出した枠                                                              // 2階の家具・装飾(props.js)
-const texPaths = [...new Set([
-  ...cubes.flatMap(i => Object.entries(i.faces).filter(([f, p]) => p && i.visible[f]).map(([, p]) => p)),
-  ...interiorDoorData.flatMap(i => Object.values(i.faces || {}).filter(Boolean))
-])];
+const texPaths = [...new Set(cubes.flatMap(i => Object.entries(i.faces).filter(([f, p]) => p && i.visible[f]).map(([, p]) => p)))];
 let n = 0;
 const texs = new Map();
 await Promise.all(texPaths.map(async p => { texs.set(p, await loadTex(p)); loadtext.textContent = `画像を読み込み中… ${++n}/${texPaths.length}`; }));
@@ -256,22 +247,6 @@ for (const b of batches.values()) {
   mesh.frustumCulled = false;       // 焼き込みメッシュは範囲が広いので常時描画
   if (GLASS.has(b.meta.i.name)) mesh.renderOrder = 2;
   world.add(mesh);
-}
-
-
-// ---------------- 1階 螺旋階段の円形台座 ----------------
-// props.js 側の四角形を重ねた台座は除外し、円形の大理石台と水盤に置き換える。
-{
-  const marble = new THREE.MeshStandardMaterial({ color: 0x88888f, roughness: .72 });
-  const water = new THREE.MeshStandardMaterial({ color: 0x2e96eb, roughness: .22, metalness: .12 });
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(392, 392, 22, 64), marble);
-  base.rotation.x = Math.PI / 2;
-  base.position.set(225, -479, 1500);
-  world.add(base);
-  const basin = new THREE.Mesh(new THREE.CylinderGeometry(167, 167, 24, 64), water);
-  basin.rotation.x = Math.PI / 2;
-  basin.position.set(225, -467, 1500);
-  world.add(basin);
 }
 
 
@@ -448,123 +423,6 @@ for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEve
 document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 document.addEventListener('contextmenu', e => e.preventDefault());
 
-
-// ---------------- タップ操作: 引き出し / 自動ドア / エレベーター ----------------
-const raycaster = new THREE.Raycaster();
-const pointerNdc = new THREE.Vector2();
-const interactiveDrawers = data.instances.filter(i => i.name === '商品棚' && i.z >= 60 && i.z <= 300);
-const openDrawers = new Map();
-let activeDoor = false;
-let doorSlide = 0;
-const doorPanels = [];
-// 自動ドアは個別メッシュ化して、開閉時に左右へスライドできるようにする
-for (const i of doorData) {
-  const geo = new THREE.BoxGeometry(i.w, i.d, i.h);
-  const mat = new THREE.MeshStandardMaterial({ color: 0xcce7ef, transparent: true, opacity: .16, roughness: .08, metalness: .05, side: THREE.DoubleSide });
-  const panel = new THREE.Mesh(geo, mat);
-  panel.position.set(i.x + i.w/2, i.z + i.d/2, i.y + i.h/2);
-  panel.userData.baseX = panel.position.x;
-  panel.userData.side = doorPanels.length === 0 ? -1 : 1;
-  
-world.add(panel); doorPanels.push(panel);
-}
-const interiorDoors = [];
-for (const i of interiorDoorData) {
-  const path = i.faces?.front;
-  const material = new THREE.MeshStandardMaterial({ color: 0xffffff, map: path ? texs.get(path) || null : null, side: THREE.DoubleSide, roughness: .85 });
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(i.w, i.h, i.d), material);
-  mesh.position.set(i.x + i.w/2, i.z + i.d/2, i.y + i.h/2);
-  mesh.rotation.z = i.angle * D2R;
-  mesh.userData.baseX = mesh.position.x; mesh.userData.open = false; mesh.userData.slide = 0;
-  world.add(mesh); interiorDoors.push(mesh);
-}
-
-// 既存の自動ドア箱は上で個別表示したので、通常の一括メッシュから除外
-// エレベーターの乗り場位置(1F/2F/3F/4F)。ボタン付近でタップすると次階へ移動。
-const elevatorButton = { x: -230, y: 25, z: 200, w: 30, h: 2, d: 120 };
-let elevatorFloor = 0;
-function nearestDrawer() {
-  const p = camera.position;
-  let best = null, bestD = Infinity;
-  for (const d of interactiveDrawers) {
-    const cx = (d.x + d.w/2)/100, cy = (d.y + d.h/2)/100, cz = (d.z + d.d/2)/100;
-    const dist = Math.hypot(p.x-cx, p.z-cy, p.y-cz);
-    if (dist < bestD) { bestD = dist; best = d; }
-  }
-  return bestD < 2.8 ? best : null;
-}
-function makeDrawerOverlay(d) {
-  const key = d;
-  const cx = d.x + d.w/2, cy = d.y + d.h/2, cz = d.z + d.d/2;
-  const a = d.angle * D2R;
-  const nx = Math.sin(a), ny = Math.cos(a); // GDの前方向
-  const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(d.w, d.h, d.d),
-    new THREE.MeshStandardMaterial({ color: 0xd9a95c, roughness: .86 })
-  );
-  // local axes -> world: x, height, depth
-  mesh.position.set(cx, cz, cy);
-  mesh.rotation.z = a;
-  mesh.userData.drawer = d; mesh.userData.nx = nx; mesh.userData.ny = ny;
-  world.add(mesh);
-  return mesh;
-}
-function toggleNearestDrawer() {
-  const d = nearestDrawer(); if (!d) return false;
-  const existing = openDrawers.get(d);
-  if (existing) {
-    existing.userData.target = 0;
-    existing.userData.closing = true;
-  } else {
-    const mesh = makeDrawerOverlay(d);
-    mesh.userData.target = 48; mesh.userData.offset = 0;
-    openDrawers.set(d, mesh);
-  }
-  return true;
-}
-function nearElevatorButton() {
-  const x = elevatorButton.x/100, z = elevatorButton.y/100;
-  return Math.hypot(camera.position.x-x, camera.position.z-z) < 3.2;
-}
-function useElevator() {
-  if (!nearElevatorButton()) return false;
-  elevatorFloor = (elevatorFloor + 1) % 4;
-  const heights = [0, 5, 10, 15];
-  feetY = heights[elevatorFloor];
-  camera.position.y = feetY + EYE_HEIGHT; vy = 0;
-  status.textContent = `エレベーター ${elevatorFloor+1}F`;
-  return true;
-}
-function toggleEntranceDoor() {
-  // 入口ドアの近くで操作した場合のみ開閉
-  const near = Math.hypot(camera.position.x - 13.0, camera.position.z - 17.0) < 3.2;
-  if (!near) return false;
-  activeDoor = !activeDoor;
-  return true;
-}
-function interactAtPointer(e) {
-  const rect = renderer.domElement.getBoundingClientRect();
-  pointerNdc.set(((e.clientX-rect.left)/rect.width)*2-1, -((e.clientY-rect.top)/rect.height)*2+1);
-  raycaster.setFromCamera(pointerNdc, camera);
-  const hits = raycaster.intersectObjects(scene.children, true);
-  // クリック位置を向いている時に近くの引き出しを操作
-  if (hits.length && toggleNearestDrawer()) return true;
-  if (hits.length) {
-    const doorHit = interiorDoors.find(d => hits.some(h => h.object === d));
-    if (doorHit) { doorHit.userData.open = !doorHit.userData.open; return true; }
-  }
-  if (useElevator()) return true;
-  if (toggleEntranceDoor()) return true;
-  return false;
-}
-renderer.domElement.addEventListener('pointerup', e => {
-  if (e.pointerType === 'touch' || e.pointerType === 'mouse') {
-    // 視点ドラッグ中は誤操作しない
-    if (e.pointerType === 'touch' && lookId !== null) return;
-    interactAtPointer(e);
-  }
-});
-
 const clock = new THREE.Clock();
 const fwd = new THREE.Vector3(), right = new THREE.Vector3();
 let frames = 0, fpsT = 0;
@@ -582,21 +440,6 @@ function animate() {
   camera.position.addScaledVector(fwd, f * WALK_SPEED * dt).addScaledVector(right, s * WALK_SPEED * dt);
   collide();
   updateVertical(dt);
-  for (const [d, mesh] of [...openDrawers.entries()]) {
-    const target = mesh.userData.target || 0;
-    mesh.userData.offset += (target - mesh.userData.offset) * Math.min(1, dt * 9);
-    const nx = mesh.userData.nx, ny = mesh.userData.ny;
-    const cx = d.x + d.w/2, cy = d.y + d.h/2, cz = d.z + d.d/2;
-    mesh.position.set(cx + nx * mesh.userData.offset, cz, cy + ny * mesh.userData.offset);
-    if (mesh.userData.closing && mesh.userData.offset < 1.5) { world.remove(mesh); openDrawers.delete(d); }
-  }
-  doorSlide += ((activeDoor ? 145 : 0) - doorSlide) * Math.min(1, dt * 5);
-  doorPanels.forEach(p => { p.position.x = p.userData.baseX + p.userData.side * doorSlide; });
-  for (const d of interiorDoors) {
-    const target = d.userData.open ? 120 : 0;
-    d.userData.slide += (target - d.userData.slide) * Math.min(1, dt * 5);
-    d.position.x = d.userData.baseX + d.userData.slide;
-  }
   renderer.render(scene, camera);
 }
 animate();

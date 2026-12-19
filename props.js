@@ -38,7 +38,9 @@ export function buildDrawerFrames(drawers) {
   for (const d of drawers) {
     const c = Math.cos(d.angle * D), s = Math.sin(d.angle * D);
     const cx = d.x + d.w / 2, cy = d.y + d.h / 2, cz = d.z + d.d / 2;
-    for (const [lx, ly, lz, w, h, dd] of BARS) {
+    const direction = d.angle === 180 ? -1 : 1;
+    for (const [lx, ly0, lz, w, h, dd] of BARS) {
+      const ly = ly0 * direction;
       const wx = cx + lx * c - ly * s, wy = cy + lx * s + ly * c;
       out.push(box(FRAME, wx - w / 2, wy - h / 2, cz + lz - dd / 2, w, h, dd, { angle: d.angle, tint: '198;142;68', hide: ['back'] }));
     }
@@ -115,9 +117,18 @@ export function buildProps() {
   o.push(box(DECOR_PROP, 1040, 2520, F1 + 190, 90, 30, 14, { tint: '78;46;36' }));
   for (const dx of [22, 38, 52]) o.push(box(DECOR_PROP, 1040 + dx, 2528, F1 + 204, 9, 9, 12, { tint: '224;130;160' }));
   o.push(box(DECOR_PROP, 1000, 2532, F1 + 260, 20, 18, 20, { tint: '236;234;228' }));
-  // 螺旋階段の足元の丸い大理石の台座(16角形)と水盤
-  const cx = 225, cy = 1500;
-  [0, 22.5, 45, 67.5].forEach((a, k) => o.push(box('台座', cx - 392, cy - 392, F1, 784, 784, 20 + k * .5, { angle: a, faces: { front: 'assets/image/IMG_9807.jpeg' }, tint: '120;120;126' })));
+  // 螺旋階段の足元: 32分割で円形に見える大理石台座と水盤
+  const cx = 225, cy = 1500, N = 32;
+  for (let k = 0; k < N; k++) {
+    const a = k * 360 / N, rad = a * Math.PI / 180;
+    const x = cx + Math.cos(rad) * 185, y = cy + Math.sin(rad) * 185;
+    o.push(box('台座', x - 82, y - 82, F1, 164, 164, 22, { angle: a, faces: { front: 'assets/image/IMG_9807.jpeg' }, tint: '120;120;126' }));
+  }
+  for (let k = 0; k < N; k++) {
+    const a = k * 360 / N, rad = a * Math.PI / 180;
+    const x = cx + Math.cos(rad) * 78, y = cy + Math.sin(rad) * 78;
+    o.push(box(DECOR_PROP, x - 32, y - 32, F1 + 22, 64, 64, 3, { angle: a, tint: '46;150;235', mat: 'Basic' }));
+  }
 
   // --- 引き出し室(2階南西): トラックレール照明 ---
   for (const ry of [1060, 1595, 2190]) {
