@@ -179,7 +179,13 @@ function drawerVariant(i) {
   return h < .12 ? 2 : label;
 }
 for (const i of cubes) {
-  if (i.name === '商品棚') { const frontByAngle = { 0: 'bottom', 90: 'left', 180: 'top', 270: 'right' }; const face = frontByAngle[((i.angle % 360) + 360) % 360] || 'bottom'; const opposite = ({ bottom: 'top', top: 'bottom', left: 'right', right: 'left' })[face]; i.faces = { ...i.faces, [face]: 'proc:drawer' + drawerVariant(i), [opposite]: i.faces.front }; }   // 前面=窓付き、背面(top)は無地の段ボール色             // 引き出しの前面(通路側)に窓とラベル
+  if (i.name === '商品棚') {
+    // 棚の向きに合わせて利用者側の面へ引き出し正面を配置する
+    const faceByAngle = { 0: 'bottom', 90: 'left', 180: 'top', 270: 'right' };
+    const face = faceByAngle[((i.angle % 360) + 360) % 360] || 'bottom';
+    const opposite = ({ bottom: 'top', top: 'bottom', left: 'right', right: 'left' })[face];
+    i.faces = { ...i.faces, [face]: 'proc:drawer' + drawerVariant(i), [opposite]: i.faces.front };
+  }   // 前面=窓付き、反対面=無地
   else if (i.name === '屋根' && i.z >= 450) {                                                         // 天井(下側): 内装仕上リストの階別色
     i.visible = { ...i.visible, back: true };
     const tex = i.x < -3000 ? 'proc:concrete' : i.z < 750 ? 'proc:ceiling' : i.z < 1250 ? 'proc:ceilGreen' : 'proc:ceilBlue';   // 2F黒 / 3F緑 / 4F濃青

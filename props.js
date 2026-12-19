@@ -117,18 +117,18 @@ export function buildProps() {
   o.push(box(DECOR_PROP, 1040, 2520, F1 + 190, 90, 30, 14, { tint: '78;46;36' }));
   for (const dx of [22, 38, 52]) o.push(box(DECOR_PROP, 1040 + dx, 2528, F1 + 204, 9, 9, 12, { tint: '224;130;160' }));
   o.push(box(DECOR_PROP, 1000, 2532, F1 + 260, 20, 18, 20, { tint: '236;234;228' }));
-  // 螺旋階段の足元: 円形の石縁と水盤。階段の昇降側を避けるため奥側へ移動。
-  const cx = 225, cy = 1370, N = 48;
+  // 螺旋階段の足元: 小さな石材を円周に並べた円形台座。通行側へ張り出さないよう奥側へ移動。
+  const cx = 225, cy = 1370, N = 40;
   for (let k = 0; k < N; k++) {
     const a = k * 360 / N, rad = a * Math.PI / 180;
-    const x = cx + Math.cos(rad) * 178, y = cy + Math.sin(rad) * 178;
-    // 円周に沿った細い石材を並べ、角張った大きな台座にならないようにする
-    o.push(box('台座', x - 18, y - 18, F1, 36, 36, 22, { angle: a, faces: { front: 'assets/image/IMG_9807.jpeg' }, tint: '120;120;126' }));
+    const x = cx + Math.cos(rad) * 172, y = cy + Math.sin(rad) * 172;
+    o.push(box('台座', x - 22, y - 27, F1, 44, 54, 22, { angle: a + 90, faces: { front: 'assets/image/IMG_9807.jpeg' }, tint: '120;120;126' }));
   }
+  // 水面は円形の内側に収め、階段の昇降ラインにはみ出さないようにする
   for (let k = 0; k < N; k++) {
     const a = k * 360 / N, rad = a * Math.PI / 180;
-    const x = cx + Math.cos(rad) * 72, y = cy + Math.sin(rad) * 72;
-    o.push(box(DECOR_PROP, x - 12, y - 12, F1 + 22, 24, 24, 3, { angle: a, tint: '46;150;235', mat: 'Basic' }));
+    const x = cx + Math.cos(rad) * 62, y = cy + Math.sin(rad) * 62;
+    o.push(box(DECOR_PROP, x - 9, y - 9, F1 + 22, 18, 18, 3, { angle: a, tint: '46;150;235', mat: 'Basic' }));
   }
 
   // --- 引き出し室(2階南西): トラックレール照明 ---
