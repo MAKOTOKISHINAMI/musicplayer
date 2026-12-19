@@ -180,12 +180,14 @@ function drawerVariant(i) {
 }
 for (const i of cubes) {
   if (i.name === '商品棚') {
-    // 棚の向きに合わせて利用者側の面へ引き出し正面を配置する
-    const faceByAngle = { 0: 'bottom', 90: 'left', 180: 'top', 270: 'right' };
-    const face = faceByAngle[((i.angle % 360) + 360) % 360] || 'bottom';
+    // 右側通路の棚(元角度270)は引き出しが通路側を向くよう180度反転し、90度向きへ。
+    // GDのローカル前面(+Y)は 0=bottom / 90=left / 180=top / 270=right。
+    if (((i.angle % 360) + 360) % 360 === 270) i.angle = 90;
+    const frontByAngle = { 0: 'bottom', 90: 'left', 180: 'top', 270: 'right' };
+    const face = frontByAngle[((i.angle % 360) + 360) % 360] || 'bottom';
     const opposite = ({ bottom: 'top', top: 'bottom', left: 'right', right: 'left' })[face];
     i.faces = { ...i.faces, [face]: 'proc:drawer' + drawerVariant(i), [opposite]: i.faces.front };
-  }   // 前面=窓付き、反対面=無地
+  }
   else if (i.name === '屋根' && i.z >= 450) {                                                         // 天井(下側): 内装仕上リストの階別色
     i.visible = { ...i.visible, back: true };
     const tex = i.x < -3000 ? 'proc:concrete' : i.z < 750 ? 'proc:ceiling' : i.z < 1250 ? 'proc:ceilGreen' : 'proc:ceilBlue';   // 2F黒 / 3F緑 / 4F濃青
@@ -198,7 +200,12 @@ for (const i of cubes) {
   }
   else if (i.name === '車庫') i.faces = { ...i.faces, bottom: 'garage:' + (i.x < -3000 ? 0 : i.x < -2000 ? 1 : 2) };   // 立体駐車場のゲート(実物写真)
   else if (i.name === 'Floor') i.faces = { ...i.faces, front: 'proc:carpet' };                          // 灰色の市松カーペット
-  else if (i.name === '大理石' && i.d <= 30 && i.rx % 180 === 0) i.faces = { ...i.faces, front: '' };      // 階段の踏面は白(大理石は蹴上げ側)
+  else if (i.name === '大理石' && i.d <= 30 && i.x > -700 && i.x < 500 && i.y > 1450 && i.z < 0) {
+    // 1階螺旋階段: 添付写真に合わせて踏面を黒い大理石調にする
+    i.tint = '82;82;90';
+    i.faces = { ...i.faces, front: 'assets/image/IMG_9807.jpeg' };
+  }
+  else if (i.name === '大理石' && i.d <= 30 && i.rx % 180 === 0) i.faces = { ...i.faces, front: '' };      // その他の階段の踏面は白
 }
 cubes.push(...buildProps());
 cubes.push(...buildDrawerFrames(cubes.filter(i => i.name === '商品棚' && i.z > 60)));      // 引き出しの飛び出した枠                                                              // 2階の家具・装飾(props.js)
