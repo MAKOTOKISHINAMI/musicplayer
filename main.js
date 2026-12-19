@@ -180,12 +180,15 @@ function drawerVariant(i) {
 }
 for (const i of cubes) {
   if (i.name === '商品棚') {
-    // 右側通路の棚(元角度270)は引き出しが通路側を向くよう180度反転し、90度向きへ。
+    // 商品棚は一体型の両面棚ではなく、独立した棚が通路を挟んで対面する配置。
+    // 各棚の元の角度を保持し、その棚自身の正面だけに引き出し面を付ける。
     // GDのローカル前面(+Y)は 0=bottom / 90=left / 180=top / 270=right。
-    if (((i.angle % 360) + 360) % 360 === 270) i.angle = 90;
+    // 角度を90度へ書き換えると、棚本体・引き出し面・枠の向きがずれるため回転補正しない。
+    const angle = ((i.angle % 360) + 360) % 360;
     const frontByAngle = { 0: 'bottom', 90: 'left', 180: 'top', 270: 'right' };
-    const face = frontByAngle[((i.angle % 360) + 360) % 360] || 'bottom';
+    const face = frontByAngle[angle] || 'bottom';
     const opposite = ({ bottom: 'top', top: 'bottom', left: 'right', right: 'left' })[face];
+    // 棚ごとに独立した引き出し面。向かい側の棚には別のインスタンスとして同じ処理を行う。
     i.faces = { ...i.faces, [face]: 'proc:drawer' + drawerVariant(i), [opposite]: i.faces.front };
   }
   else if (i.name === '屋根' && i.z >= 450) {                                                         // 天井(下側): 内装仕上リストの階別色
