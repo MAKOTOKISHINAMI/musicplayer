@@ -11,7 +11,7 @@ const REPEAT_OBJECTS = new Set(['大理石', '壁2', 'Floor', '屋根', '黒壁�
 // 面の画像の向き。多くの立方体は 'Z'(縦面で画像の上が上)。壁2のみ 'Y'。
 const ORIENT_Y = new Set(['壁2']);
 // 半透明で描くもの
-const GLASS = new Set(['ガラス', '窓']);
+const GLASS = new Set(['ガラス', '窓', '自動ドア']);
 // 当たり判定を持つ立方体
 const SOLID = new Set(['黒壁白壁', '壁2', '外壁', '外壁正面', '大理石', 'トイレ', 'ガラス', '家具']);
 // 描画しない(プレイヤーの目印)
@@ -179,7 +179,7 @@ function drawerVariant(i) {
   return h < .12 ? 2 : label;
 }
 for (const i of cubes) {
-  if (i.name === '商品棚') { const face = i.angle === 180 ? 'top' : 'bottom'; const opposite = face === 'top' ? 'bottom' : 'top'; i.faces = { ...i.faces, [face]: 'proc:drawer' + drawerVariant(i), [opposite]: i.faces.front }; }   // 前面=窓付き、背面(top)は無地の段ボール色             // 引き出しの前面(通路側)に窓とラベル
+  if (i.name === '商品棚') { const frontByAngle = { 0: 'bottom', 90: 'left', 180: 'top', 270: 'right' }; const face = frontByAngle[((i.angle % 360) + 360) % 360] || 'bottom'; const opposite = ({ bottom: 'top', top: 'bottom', left: 'right', right: 'left' })[face]; i.faces = { ...i.faces, [face]: 'proc:drawer' + drawerVariant(i), [opposite]: i.faces.front }; }   // 前面=窓付き、背面(top)は無地の段ボール色             // 引き出しの前面(通路側)に窓とラベル
   else if (i.name === '屋根' && i.z >= 450) {                                                         // 天井(下側): 内装仕上リストの階別色
     i.visible = { ...i.visible, back: true };
     const tex = i.x < -3000 ? 'proc:concrete' : i.z < 750 ? 'proc:ceiling' : i.z < 1250 ? 'proc:ceilGreen' : 'proc:ceilBlue';   // 2F黒 / 3F緑 / 4F濃青
