@@ -245,13 +245,35 @@ texs.set('proc:ceilGreen', solidTexture('#9fc233'));
 texs.set('proc:ceilBlue', solidTexture('#1e3a78'));
 texs.set('proc:charcoal', solidTexture('#46423f'));
 texs.set('proc:wood', woodWallTexture());
+// エレベーター乗り場: 元画像の外枠を固定し、中央の扉面だけを左右に動かす。
+{
+  const src = texs.get('assets/image/IMG_0349 (1).png')?.image;
+  if (src) {
+    const w = src.naturalWidth || src.width, h = src.naturalHeight || src.height;
+    const frame = document.createElement('canvas'); frame.width = w; frame.height = h;
+    const fg = frame.getContext('2d'); fg.drawImage(src, 0, 0, w, h);
+    // 元画像の外周(枠・上枠・下枠)を残し、開口部だけを暗い昇降路色に置換。
+    const x0 = Math.round(w * .09), x1 = Math.round(w * .91);
+    const y0 = Math.round(h * .045), y1 = Math.round(h * .955);
+    const gap = fg.createLinearGradient(x0, 0, x1, 0);
+    gap.addColorStop(0, '#090909'); gap.addColorStop(.5, '#151514'); gap.addColorStop(1, '#090909');
+    fg.fillStyle = gap; fg.fillRect(x0, y0, x1 - x0, y1 - y0);
+    const left = document.createElement('canvas'); left.width = Math.round(w * .42); left.height = y1 - y0;
+    left.getContext('2d').drawImage(src, x0, y0, Math.round(w * .42), y1 - y0, 0, 0, left.width, left.height);
+    const right = document.createElement('canvas'); right.width = Math.round(w * .42); right.height = y1 - y0;
+    right.getContext('2d').drawImage(src, Math.round(w * .50), y0, Math.round(w * .42), y1 - y0, 0, 0, right.width, right.height);
+    texs.set('proc:elevFrame', toTex(frame));
+    texs.set('proc:elevLeft', toTex(left));
+    texs.set('proc:elevRight', toTex(right));
+  }
+}
 texs.set('proc:timeline', timelineTexture());
 texs.set('proc:poster0', posterTexture(0));
 texs.set('proc:poster1', posterTexture(1));
 texs.set('proc:tv', tvTexture());
 texs.set('proc:painting', paintingTexture());
 const TILE = { 'proc:carpet': { w: 160, h: 160 }, 'proc:ceiling': { w: 200, h: 200 }, 'proc:concrete': { w: 200, h: 200 }, 'proc:ceilGreen': { w: 200, h: 200 }, 'proc:ceilBlue': { w: 200, h: 200 },
-  'assets/image/IMG_9807.jpeg': { w: 110, h: 113 } };   // カーペットタイル(1枚=80)・大理石(400mm角相当)の実寸
+  'assets/image/IMG_9807.jpeg': { w: 110, h: 113 }, 'proc:elevFrame': { w: 110, h: 192 }, 'proc:elevLeft': { w: 46, h: 175 }, 'proc:elevRight': { w: 46, h: 175 } };   // カーペットタイル(1枚=80)・大理石(400mm角相当)の実寸
 const texInfo = p => TILE[p] ? TILE[p] : TEX[p] && texs.get(p) ? { w: TEX[p].w, h: TEX[p].h } : null;
 
 // ---------------- 立方体(マテリアルごとに1メッシュへ焼き込み) ----------------
@@ -263,7 +285,7 @@ function getMaterial(b) {
   if (matCache.has(key)) return matCache.get(key);
   const glass = GLASS.has(i.name);
   const opts = { color: parseTint(i.tint).multiply(i.name === 'wood' ? new THREE.Color(1.15, 1.0, 1.0) : new THREE.Color(1, 1, 1)), map: path ? texs.get(path) || null : null, side: THREE.FrontSide };
-  if (i.name === 'wood') { opts.polygonOffset = true; opts.polygonOffsetFactor = -1; opts.polygonOffsetUnits = -1; }
+  if (i.name === 'wood') { opts.polygonOffset = true; opts.polygonOffsetFactor = -2; opts.polygonOffsetUnits = -2; }
   if (glass) { opts.transparent = true; opts.depthWrite = false; if (!path) opts.opacity = .32; }
   else if (/\.png$/i.test(path)) opts.alphaTest = .05;
   const m = i.materialType === 'Basic' ? new THREE.MeshBasicMaterial(opts)
@@ -459,8 +481,8 @@ for (const i of doorInsts.filter(i => i.name !== '自動ドア')) {
   const ab = instanceAABB(i), spanX = ab.maxx - ab.minx, spanY = ab.maxy - ab.miny;
   const grp = bakeInstanceGroup(i);
   // クリーム色の開き戸(IMG_0349): 横幅の端を蝶番軸にして水平に開閉。
-  if (i.name === '扉' && Object.values(i.faces || {}).includes('assets/image/IMG_0349 (1).png') && i.z > 500) {
-    const hingeX = ab.maxx; // 画像上の蝶番がある右端
+  if (i.name === 'ドア' && Object.values(i.faces || {}).includes('assets/image/IMG_3748.png')) { // cream door: hinge at the right edge; elevator photo doors are handled separately
+    const hingeX = ab.maxx; // IMG_3748の蝶番側(画像右端)
     const hinge = new THREE.Group();
     grp.position.set(ab.cx - hingeX, 0, 0);
     hinge.add(grp);
@@ -476,15 +498,23 @@ for (const i of doorInsts.filter(i => i.name !== '自動ドア')) {
     doorRecs.push({ group: grp, kind: 'door', axis: ax, dir, len: ax === 'x' ? spanX : spanY, aabb: ab });
   }
 }
-for (const i of elevDoorInsts) {                                // エレベーターの乗り場の扉(中央から左右に開く)
-  const k = i.z < -100 ? 0 : 1, hw = i.w / 2;
-  doorsByFloor[k] = { aabb: instanceAABB(i) };
-  [[i.x, -1], [i.x + hw, 1]].forEach(([x, dir]) => {
-    const half = { ...i, x, w: hw }, hab = instanceAABB(half), grp = bakeInstanceGroup(half);
-    cropDoorHalf(grp, dir < 0 ? 0 : 1);
-    grp.position.set(hab.cx, hab.cy, hab.cz);
-    doorRecs.push({ group: grp, kind: 'elev', axis: 'x', dir, len: hw, aabb: hab, elevIdx: k });
-  });
+for (const i of elevDoorInsts) {                                // 枠は固定し、内側の左右扉だけ開閉
+  const k = i.z < -100 ? 0 : 1, full = instanceAABB(i);
+  doorsByFloor[k] = { aabb: full };
+  // 固定枠: 元画像の外周を残し、中央だけを昇降路の暗色に置き換えたテクスチャ。
+  const frameInst = { ...i, faces: Object.fromEntries(Object.keys(i.faces || {}).map(f => [f, 'proc:elevFrame'])) };
+  const frameGroup = bakeInstanceGroup(frameInst);
+  frameGroup.position.set(full.cx, full.cy, full.cz);
+  world.add(frameGroup);
+  // 内扉2枚: 写真の中央部分だけを切り出し、枠とは独立した可動パネルにする。
+  const leafW = i.w * .42, leafH = i.h * .91;
+  for (const side of [-1, 1]) {
+    const leaf = { ...i, x: i.x + i.w * (side < 0 ? .08 : .50), y: i.y + i.h * .045,
+      w: leafW, h: leafH, faces: Object.fromEntries(Object.keys(i.faces || {}).map(f => [f, side < 0 ? 'proc:elevLeft' : 'proc:elevRight'])) };
+    const lab = instanceAABB(leaf), grp = bakeInstanceGroup(leaf);
+    grp.position.set(lab.cx, lab.cy, lab.cz);
+    doorRecs.push({ group: grp, kind: 'elev', axis: 'x', dir: side, len: i.w * .205, aabb: lab, elevIdx: k });
+  }
 }
 const elev = createElevator(world, { x0: -612, x1: -135, y0: -436, y1: -61, doorX0: -502, doorX1: -275, startIdx: 1,
   floors: [{ name: '1F', top: -490 }, { name: '2F', top: 60 }] }, solids, floorBoxes, doorsByFloor);
