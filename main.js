@@ -415,14 +415,27 @@ if (entranceParts.length) {
   doorRecs.push({ group: hinge, kind: 'hinge', hingeSign: 1, axis: 'y', dir: 0, len: 0, aabb: ab });
 }
 for (const i of doorInsts.filter(i => i.name !== '自動ドア')) {
-  const ab = instanceAABB(i), ax = (ab.maxx - ab.minx) >= (ab.maxy - ab.miny) ? 'x' : 'y';
-  const c = ax === 'x' ? ab.cx : ab.cy;
-  const mate = doorInsts.find(o => o !== i && o.name === i.name && Math.abs(instanceAABB(o).cx - ab.cx) < 400 && Math.abs(instanceAABB(o).cy - ab.cy) < 400 && Math.abs(instanceAABB(o).cz - ab.cz) < 100);
-  const mb = mate ? instanceAABB(mate) : null;
-  const dir = mb ? (c < (ax === 'x' ? mb.cx : mb.cy) ? -1 : 1) : 1;
+  const ab = instanceAABB(i), spanX = ab.maxx - ab.minx, spanY = ab.maxy - ab.miny;
   const grp = bakeInstanceGroup(i);
-  grp.position.set(ab.cx, ab.cy, ab.cz);
-  doorRecs.push({ group: grp, kind: 'door', axis: ax, dir, len: ax === 'x' ? ab.maxx - ab.minx : ab.maxy - ab.miny, aabb: ab });
+  // クリーム色の開き戸(IMG_3748)は、プレイヤー側の端を蝶番にして回転開閉。
+  if (i.name === 'ドア' && Object.values(i.faces || {}).includes('assets/image/IMG_3748.png')) {
+    const axis = spanX >= spanY ? 'x' : 'y';
+    const px = axis === 'x' ? ab.maxx : ab.cx;
+    const py = axis === 'y' ? ab.maxy : ab.cy;
+    const hinge = new THREE.Group();
+    grp.position.set(ab.cx - px, ab.cy - py, 0);
+    hinge.add(grp);
+    hinge.position.set(px, py, ab.cz);
+    doorRecs.push({ group: hinge, kind: 'hinge', hingeSign: 1, axis: 'y', dir: 0, len: 0, aabb: ab });
+  } else {
+    const ax = spanX >= spanY ? 'x' : 'y';
+    const c = ax === 'x' ? ab.cx : ab.cy;
+    const mate = doorInsts.find(o => o !== i && o.name === i.name && Math.abs(instanceAABB(o).cx - ab.cx) < 400 && Math.abs(instanceAABB(o).cy - ab.cy) < 400 && Math.abs(instanceAABB(o).cz - ab.cz) < 100);
+    const mb = mate ? instanceAABB(mate) : null;
+    const dir = mb ? (c < (ax === 'x' ? mb.cx : mb.cy) ? -1 : 1) : 1;
+    grp.position.set(ab.cx, ab.cy, ab.cz);
+    doorRecs.push({ group: grp, kind: 'door', axis: ax, dir, len: ax === 'x' ? spanX : spanY, aabb: ab });
+  }
 }
 for (const i of elevDoorInsts) {                                // エレベーターの乗り場の扉(中央から左右に開く)
   const k = i.z < -100 ? 0 : 1, hw = i.w / 2;
@@ -448,7 +461,7 @@ const elevPick = [...elev.pickables, ...doorRecs.filter(d => d.kind === 'elev').
   const podium = new THREE.Mesh(g, [sideM, new THREE.MeshStandardMaterial({ map: texs.get('assets/image/IMG_9807.jpeg'), color: 0xb0b0b8, roughness: .8, metalness: 0 }), sideM]);
   podium.position.set(cx, cy, z0 + H / 2); world.add(podium);
   const pg = new THREE.CylinderGeometry(167, 167, 1.5, 64); pg.rotateX(Math.PI / 2);
-  const pool = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0x3d97e6 })); pool.position.set(cx, cy, z0 + H + .75); world.add(pool);
+  const pool = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0x3d97e6 })); pool.position.set(cx, cy + 200, z0 + H + .75); world.add(pool); // 水盤を奥側へ寄せ、手前から見えない位置に移動
   floorBoxes.push({ cx, cy, r: R, top: (z0 + H) / 100 });
 }
 // タップ/クリックで操作
