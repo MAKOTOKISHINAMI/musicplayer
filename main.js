@@ -179,11 +179,11 @@ function drawerVariant(i) {
   return h < .12 ? 2 : label;
 }
 for (const i of cubes) {
-if (i.name === '商品棚') {
-  // 引き出しの正面は棚ローカル +Y 側。
-  // BoxGeometry の +Y 面は bottom に対応する。
+
+ BoxGeometry の +Y 面は bottom に対応する。
   // 引き出し枠と同じ側へ札を表示する。
   i.faces = { ...i.faces, bottom: 'proc:drawer' + drawerVariant(i) };
+  i.visible = { ...i.visible, bottom: true };
   i.visible = { ...i.visible, bottom: true };
 }                                        // 天井(下側): 内装仕上リストの階別色
     i.visible = { ...i.visible, back: true };
