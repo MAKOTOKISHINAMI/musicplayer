@@ -183,6 +183,7 @@ for (const i of cubes) {
 if (i.name === '商品棚') {
   // 引き出し札は棚のローカル背面(back)に統一
   i.faces = { ...i.faces, back: 'proc:drawer' + drawerVariant(i) };
+  i.visible = { ...i.visible, front: false, back: true };
 }
 
     i.visible = { ...i.visible, front: false, back: true };
