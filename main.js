@@ -204,7 +204,7 @@ cubes.push(...buildProps());
 // 動くもの: 引き出し / ドア / エレベーターは焼き込まず個別に作る
 const drawerInsts = cubes.filter(i => i.name === '商品棚');
 for (const i of drawerInsts) { i.angle = (i.angle + 180) % 360; i.variant = drawerVariant(i); }   // 元データは正面が内側 → 180°回して通路側へ
-const doorInsts = cubes.filter(i => i.name === '自動ドア' || i.name === 'ドア' || (i.name === '扉' && i.z > 500));
+const doorInsts = cubes.filter(i => i.name === '自動ドア' || i.name === 'ドア');
 const elevDoorInsts = cubes.filter(i => i.name === '扉' && i.x > -700 && i.x < -200 && i.z < 300);
 const elevFloorInsts = cubes.filter(i => i.name === 'エレベーター床');
 const dynInsts = new Set([...drawerInsts, ...doorInsts, ...elevDoorInsts, ...elevFloorInsts]);
@@ -324,17 +324,6 @@ const solids = bakeList.filter(i => SOLID.has(i.name)).map(i => ({
   cx: i.x + i.w / 2, cy: i.y + i.h / 2, hw: i.w / 2, hh: i.h / 2, a: i.angle * D2R, z0: i.z, z1: i.z + i.d,
   rotated: i.rx % 360 !== 0 || i.ry % 360 !== 0,
 }));
-// 動的生成される2階の商品棚について、積み重なった引き出しを棚単位の当たり判定にまとめる。
-{
-  const stacks = new Map();
-  for (const d of drawerInsts) {
-    const key = [d.x, d.y, d.w, d.h, d.angle].join('|');
-    let r = stacks.get(key);
-    if (!r) { r = { cx: d.x + d.w / 2, cy: d.y + d.h / 2, hw: d.w / 2, hh: d.h / 2, a: d.angle * D2R, z0: d.z, z1: d.z + d.d, open: false }; stacks.set(key, r); }
-    else { r.z0 = Math.min(r.z0, d.z); r.z1 = Math.max(r.z1, d.z + d.d); }
-  }
-  solids.push(...stacks.values());
-}
 
 // ---------------- 3Dモデル (元GLBを軽量化して頂点カラーに焼き込んだもの) ----------------
 const b64 = str => { const bin = atob(str), u = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k); return u.buffer; };
@@ -407,7 +396,7 @@ function glassDoorGroup(ab) {                                   // 透明ガラ�
   return grp;
 }
 const doorRecs = [], doorsByFloor = [];
-// 入口正面の自動ドア: 2枚のガラス扉が中央から左右へスライドする両開き式。
+// 入口は2つのデータ片を1枚のガラス扉としてまとめ、手前側へ蝶番開閉させる。
 const entranceParts = doorInsts.filter(i => i.name === '自動ドア');
 if (entranceParts.length) {
   const boxes = entranceParts.map(instanceAABB);
@@ -417,27 +406,27 @@ if (entranceParts.length) {
     z0: Math.min(...boxes.map(b => b.z0)), z1: Math.max(...boxes.map(b => b.z1)),
   };
   ab.cx = (ab.minx + ab.maxx) / 2; ab.cy = (ab.miny + ab.maxy) / 2; ab.cz = (ab.z0 + ab.z1) / 2;
-  const half = (ab.maxx - ab.minx) / 2, sy = ab.maxy - ab.miny, sz = ab.z1 - ab.z0;
-  for (const dir of [-1, 1]) {
-    const leaf = glassDoorGroup({ minx: -half / 2, maxx: half / 2, miny: -sy / 2, maxy: sy / 2, z0: -sz / 2, z1: sz / 2 });
-    leaf.position.set(ab.cx + dir * half / 2, ab.cy, ab.cz);
-    doorRecs.push({ group: leaf, kind: 'door', axis: 'x', dir, len: half, aabb: {
-      minx: ab.cx + dir * half / 2 - half / 2, maxx: ab.cx + dir * half / 2 + half / 2,
-      miny: ab.miny, maxy: ab.maxy, z0: ab.z0, z1: ab.z1
-    } });
-  }
+  const sx = ab.maxx - ab.minx, sy = ab.maxy - ab.miny, sz = ab.z1 - ab.z0;
+  const hinge = new THREE.Group();
+  hinge.position.set(ab.cx, ab.miny, ab.cz);
+  const leaf = glassDoorGroup({ minx: -sx / 2, maxx: sx / 2, miny: -sy / 2, maxy: sy / 2, z0: -sz / 2, z1: sz / 2 });
+  leaf.position.y = sy / 2;
+  hinge.add(leaf);
+  doorRecs.push({ group: hinge, kind: 'hinge', hingeSign: 1, axis: 'y', dir: 0, len: 0, aabb: ab });
 }
 for (const i of doorInsts.filter(i => i.name !== '自動ドア')) {
   const ab = instanceAABB(i), spanX = ab.maxx - ab.minx, spanY = ab.maxy - ab.miny;
   const grp = bakeInstanceGroup(i);
-  // クリーム色の開き戸(IMG_0349): 横幅の端を蝶番軸にして水平に開閉。
-  if (i.name === '扉' && Object.values(i.faces || {}).includes('assets/image/IMG_0349 (1).png') && i.z > 500) {
-    const hingeX = ab.maxx; // 画像上の蝶番がある右端
+  // クリーム色の開き戸(IMG_3748)は、プレイヤー側の端を蝶番にして回転開閉。
+  if (i.name === 'ドア' && Object.values(i.faces || {}).includes('assets/image/IMG_3748.png')) {
+    const axis = spanX >= spanY ? 'x' : 'y';
+    const px = axis === 'x' ? ab.maxx : ab.cx;
+    const py = axis === 'y' ? ab.maxy : ab.cy;
     const hinge = new THREE.Group();
-    grp.position.set(ab.cx - hingeX, 0, 0);
+    grp.position.set(ab.cx - px, ab.cy - py, 0);
     hinge.add(grp);
-    hinge.position.set(hingeX, ab.cy, ab.cz);
-    doorRecs.push({ group: hinge, kind: 'hinge', hingeSign: 1, axis: 'z', dir: 0, len: 0, aabb: ab });
+    hinge.position.set(px, py, ab.cz);
+    doorRecs.push({ group: hinge, kind: 'hinge', hingeSign: 1, axis: 'y', dir: 0, len: 0, aabb: ab });
   } else {
     const ax = spanX >= spanY ? 'x' : 'y';
     const c = ax === 'x' ? ab.cx : ab.cy;
