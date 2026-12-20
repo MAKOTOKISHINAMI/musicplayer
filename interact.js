@@ -69,7 +69,7 @@ export function createDoors(world, doors, solids) {
           d.target = want; d.amt = clamp01(d.amt + Math.sign(want - d.amt) * dt * 2.6);
         }
         d.group.position.copy(d.base);
-        if (d.kind === 'hinge') d.group.rotation.z = (d.hingeSign || 1) * d.amt * Math.PI / 2;
+        if (d.kind === 'hinge') d.group.rotation.y = (d.hingeSign || 1) * d.amt * Math.PI / 2;
         else d.group.position[d.axis] += d.dir * d.len * d.amt;
         d.solid.open = d.amt > .55;
       }

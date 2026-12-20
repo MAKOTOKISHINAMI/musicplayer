@@ -238,6 +238,8 @@ function getMaterial(b) {
   if (matCache.has(key)) return matCache.get(key);
   const glass = GLASS.has(i.name);
   const opts = { color: parseTint(i.tint).multiply(i.name === 'wood' ? new THREE.Color(1.9, 1.2, 1.0) : new THREE.Color(1, 1, 1)), map: path ? texs.get(path) || null : null, side: THREE.FrontSide };
+  // 木目壁の表面と下地壁の深度競合(ちらつき)を抑える。
+  if (i.name === 'wood' || path === 'assets/image/IMG_3740 (1).jpg') { opts.polygonOffset = true; opts.polygonOffsetFactor = -1; opts.polygonOffsetUnits = -2; }
   if (glass) { opts.transparent = true; opts.depthWrite = false; if (!path) opts.opacity = .32; }
   else if (/\.png$/i.test(path)) opts.alphaTest = .05;
   const m = i.materialType === 'Basic' ? new THREE.MeshBasicMaterial(opts)
@@ -324,6 +326,17 @@ const solids = bakeList.filter(i => SOLID.has(i.name)).map(i => ({
   cx: i.x + i.w / 2, cy: i.y + i.h / 2, hw: i.w / 2, hh: i.h / 2, a: i.angle * D2R, z0: i.z, z1: i.z + i.d,
   rotated: i.rx % 360 !== 0 || i.ry % 360 !== 0,
 }));
+// 動的生成される2階の商品棚について、積み重なった引き出しを棚単位の当たり判定にまとめる。
+{
+  const stacks = new Map();
+  for (const d of drawerInsts) {
+    const key = [d.x, d.y, d.w, d.h, d.angle].join('|');
+    let r = stacks.get(key);
+    if (!r) { r = { cx: d.x + d.w / 2, cy: d.y + d.h / 2, hw: d.w / 2, hh: d.h / 2, a: d.angle * D2R, z0: d.z, z1: d.z + d.d, open: false }; stacks.set(key, r); }
+    else { r.z0 = Math.min(r.z0, d.z); r.z1 = Math.max(r.z1, d.z + d.d); }
+  }
+  solids.push(...stacks.values());
+}
 
 // ---------------- 3Dモデル (元GLBを軽量化して頂点カラーに焼き込んだもの) ----------------
 const b64 = str => { const bin = atob(str), u = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k); return u.buffer; };
@@ -419,6 +432,8 @@ for (const i of doorInsts.filter(i => i.name !== '自動ドア')) {
   const grp = bakeInstanceGroup(i);
   // クリーム色の開き戸(IMG_3748)は、プレイヤー側の端を蝶番にして回転開閉。
   if (i.name === 'ドア' && Object.values(i.faces || {}).includes('assets/image/IMG_3748.png')) {
+    // 開口との細い隙間を覆うため、扉面をわずかに大きくする。
+    grp.scale.set(1.012, 1.012, 1.012);
     const axis = spanX >= spanY ? 'x' : 'y';
     const px = axis === 'x' ? ab.maxx : ab.cx;
     const py = axis === 'y' ? ab.maxy : ab.cy;
