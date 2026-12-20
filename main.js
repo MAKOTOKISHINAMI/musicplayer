@@ -203,6 +203,7 @@ function drawerVariant(i) {
   return h < .12 ? 2 : label;
 }
 for (const i of cubes) {
+  if (i.name === 'wood') i.faces = { ...i.faces, front: 'proc:wood', back: 'proc:wood', left: 'proc:wood', right: 'proc:wood', top: 'proc:wood', bottom: 'proc:wood' };
   if (i.name === '商品棚') { /* 動く引き出しとして別途作成 */ }   // 前面=窓付き、背面(top)は無地の段ボール色             // 引き出しの前面(通路側)に窓とラベル
   else if (i.name === '屋根' && i.z >= 450) {                                                         // 天井(下側): 内装仕上リストの階別色
     i.visible = { ...i.visible, back: true };
@@ -242,7 +243,8 @@ texs.set('proc:ceiling', ceilingTexture());
 texs.set('proc:concrete', concreteTexture());
 texs.set('proc:ceilGreen', solidTexture('#9fc233'));
 texs.set('proc:ceilBlue', solidTexture('#1e3a78'));
-texs.set('proc:charcoal', solidTexture('#46423f'));\ntexs.set('proc:wood', woodWallTexture());
+texs.set('proc:charcoal', solidTexture('#46423f'));
+texs.set('proc:wood', woodWallTexture());
 texs.set('proc:timeline', timelineTexture());
 texs.set('proc:poster0', posterTexture(0));
 texs.set('proc:poster1', posterTexture(1));
