@@ -179,14 +179,13 @@ function drawerVariant(i) {
   return h < .12 ? 2 : label;
 }
 for (const i of cubes) {
-  if (i.name === '商品棚') {
-    // 引き出し札を棚の反対側（ローカル back 面）へ配置する。
-    // 前回のfront面指定では、実画面で棚の裏側に札が出ていたため、
-    // front側の元画像を消し、back側を表示対象にする。
-    i.faces = { ...i.faces, front: '', back: 'proc:drawer' + drawerVariant(i) };
-    i.visible = { ...i.visible, front: false, back: true };
-  }
-  else if (i.name === '屋根' && i.z >= 450) {                                                         // 天井(下側): 内装仕上リストの階別色
+if (i.name === '商品棚') {
+  // 引き出しの正面は棚ローカル +Y 側。
+  // BoxGeometry の +Y 面は bottom に対応する。
+  // 引き出し枠と同じ側へ札を表示する。
+  i.faces = { ...i.faces, bottom: 'proc:drawer' + drawerVariant(i) };
+  i.visible = { ...i.visible, bottom: true };
+}                                        // 天井(下側): 内装仕上リストの階別色
     i.visible = { ...i.visible, back: true };
     const tex = i.x < -3000 ? 'proc:concrete' : i.z < 750 ? 'proc:ceiling' : i.z < 1250 ? 'proc:ceilGreen' : 'proc:ceilBlue';   // 2F黒 / 3F緑 / 4F濃青
     i.faces = { ...i.faces, back: tex };
