@@ -43,6 +43,14 @@ scene.add(world);
 
 // ---------------- データ ----------------
 const data = await fetch('./scene-data.json').then(r => r.json());
+// 1Fの商品棚は壁面沿いではなく左奥の壁の交点に寄せる。
+for (const inst of data.instances || []) {
+  if (inst.name === '棚' && inst.model === 'assets/model3D/tana3.glb' && Math.abs(inst.x + 650) < 2 && Math.abs(inst.y - 590) < 2 && Math.abs(inst.z + 250) < 2) {
+    inst.x = -850;
+    inst.y = 650;
+    inst.angle = 90;
+  }
+}
 const enc = p => encodeURI(p);
 
 // テクスチャ(縮小画像を textures.json に内蔵。元画像サイズはタイル計算用に保持)
@@ -480,9 +488,10 @@ if (entranceParts.length) {
 for (const i of doorInsts.filter(i => i.name !== '自動ドア')) {
   const ab = instanceAABB(i), spanX = ab.maxx - ab.minx, spanY = ab.maxy - ab.miny;
   const grp = bakeInstanceGroup(i);
-  // クリーム色の開き戸(IMG_0349): 横幅の端を蝶番軸にして水平に開閉。
-  if (i.name === 'ドア' && Object.values(i.faces || {}).includes('assets/image/IMG_3748.png')) { // cream door: hinge at the right edge; elevator photo doors are handled separately
-    const hingeX = ab.maxx; // IMG_3748の蝶番側(画像右端)
+  // クリーム色の開き戸(1F・x=-513): 扉の左端を蝶番軸にして手前へ横開き。
+  // エレベーター乗り場の「扉」画像とは寸法・位置で厳密に区別する。
+  if (i.name === '扉' && i.z > 500 && Math.abs(i.x + 513) < 2 && Math.abs(i.w - 250) < 2 && Math.abs(i.h - 500) < 2) {
+    const hingeX = ab.minx; // 扉の左端
     const hinge = new THREE.Group();
     grp.position.set(ab.cx - hingeX, 0, 0);
     hinge.add(grp);
@@ -502,17 +511,18 @@ for (const i of elevDoorInsts) {                                // 枠は固定�
   const k = i.z < -100 ? 0 : 1, full = instanceAABB(i);
   doorsByFloor[k] = { aabb: full };
   // 固定枠: 元画像の外周を残し、中央だけを昇降路の暗色に置き換えたテクスチャ。
-  const frameInst = { ...i, faces: Object.fromEntries(Object.keys(i.faces || {}).map(f => [f, 'proc:elevFrame'])) };
+  // 枠は元画像と同じ幅・高さのまま奥側に固定。薄くして内扉との面の重なりをなくす。
+  const frameInst = { ...i, d: 2, faces: Object.fromEntries(Object.keys(i.faces || {}).map(f => [f, 'proc:elevFrame'])) };
   const frameGroup = bakeInstanceGroup(frameInst);
-  frameGroup.position.set(full.cx, full.cy, full.cz);
+  frameGroup.position.set(full.cx, full.cy, full.cz - 3);
   world.add(frameGroup);
-  // 内扉2枚: 写真の中央部分だけを切り出し、枠とは独立した可動パネルにする。
+  // 内扉2枚だけを枠より手前に配置。枠の横幅・高さは一切変更しない。
   const leafW = i.w * .42, leafH = i.h * .91;
   for (const side of [-1, 1]) {
-    const leaf = { ...i, x: i.x + i.w * (side < 0 ? .08 : .50), y: i.y + i.h * .045,
-      w: leafW, h: leafH, faces: Object.fromEntries(Object.keys(i.faces || {}).map(f => [f, side < 0 ? 'proc:elevLeft' : 'proc:elevRight'])) };
+    const leaf = { ...i, x: i.x + i.w * (side < 0 ? .08 : .50), y: i.y + i.h * .045, z: i.z + i.d * .5 - 2,
+      w: leafW, h: leafH, d: 4, faces: Object.fromEntries(Object.keys(i.faces || {}).map(f => [f, side < 0 ? 'proc:elevLeft' : 'proc:elevRight'])) };
     const lab = instanceAABB(leaf), grp = bakeInstanceGroup(leaf);
-    grp.position.set(lab.cx, lab.cy, lab.cz);
+    grp.position.set(lab.cx, lab.cy, full.cz + 1);
     doorRecs.push({ group: grp, kind: 'elev', axis: 'x', dir: side, len: i.w * .205, aabb: lab, elevIdx: k });
   }
 }
