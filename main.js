@@ -1,17 +1,18 @@
 import * as THREE from 'three';
-import { bakeCubes, placeModel, instanceSize, parseTint, GD_TO_THREE, D2R } from './gd.js';
-import { buildProps, buildDrawerFrames } from './props.js';
+import { bakeCubes, placeModel, instanceSize, parseTint, GD_TO_THREE, D2R, instanceAABB } from './gd.js';
+import { createDrawers, createDoors, createElevator } from './interact.js';
+import { buildProps } from './props.js';
 
 const $ = s => document.querySelector(s);
 const status = $('#status'), loadtext = $('#loadtext');
 
-// ---------------- 元プロジェクトから取れなかった設定(必要ならここを調整) ----------------12
+// ---------------- 元プロジェクトから取れなかった設定(必要ならここを調整) ----------------
 // 面テクスチャを「タイル状に繰り返す」立方体。scene-data.json には繰り返し設定が含まれていないため推定。
 const REPEAT_OBJECTS = new Set(['大理石', '壁2', 'Floor', '屋根', '黒壁白壁', '台座']);
 // 面の画像の向き。多くの立方体は 'Z'(縦面で画像の上が上)。壁2のみ 'Y'。
 const ORIENT_Y = new Set(['壁2']);
 // 半透明で描くもの
-const GLASS = new Set(['ガラス', '窓', '自動ドア']);
+const GLASS = new Set(['ガラス', '窓']);
 // 当たり判定を持つ立方体
 const SOLID = new Set(['黒壁白壁', '壁2', '外壁', '外壁正面', '大理石', 'トイレ', 'ガラス', '家具']);
 // 描画しない(プレイヤーの目印)
@@ -179,12 +180,7 @@ function drawerVariant(i) {
   return h < .12 ? 2 : label;
 }
 for (const i of cubes) {
-
-if (i.name === '商品棚') {
-  // 引き出し札は棚のローカル背面(back)に統一
-  i.faces = { ...i.faces, back: 'proc:drawer' + drawerVariant(i) };
-  i.visible = { ...i.visible, front: false, back: true };
-}
+  if (i.name === '商品棚') { /* 動く引き出しとして別途作成 */ }   // 前面=窓付き、背面(top)は無地の段ボール色             // 引き出しの前面(通路側)に窓とラベル
   else if (i.name === '屋根' && i.z >= 450) {                                                         // 天井(下側): 内装仕上リストの階別色
     i.visible = { ...i.visible, back: true };
     const tex = i.x < -3000 ? 'proc:concrete' : i.z < 750 ? 'proc:ceiling' : i.z < 1250 ? 'proc:ceilGreen' : 'proc:ceilBlue';   // 2F黒 / 3F緑 / 4F濃青
@@ -197,16 +193,23 @@ if (i.name === '商品棚') {
   }
   else if (i.name === '車庫') i.faces = { ...i.faces, bottom: 'garage:' + (i.x < -3000 ? 0 : i.x < -2000 ? 1 : 2) };   // 立体駐車場のゲート(実物写真)
   else if (i.name === 'Floor') i.faces = { ...i.faces, front: 'proc:carpet' };                          // 灰色の市松カーペット
-  else if (i.name === '大理石' && i.d <= 30 && i.x > -700 && i.x < 500 && i.y > 1450 && i.z < 0) {
-    // 1階螺旋階段: 添付写真に合わせて踏面を黒い大理石調にする
-    i.tint = '82;82;90';
-    i.faces = { ...i.faces, front: 'assets/image/IMG_9807.jpeg' };
-  }
-  else if (i.name === '大理石' && i.d <= 30 && i.rx % 180 === 0) i.faces = { ...i.faces, front: '' };      // その他の階段の踏面は白
+  else if (i.name === '大理石' && i.d <= 30 && i.rx % 180 === 0) { i.faces = { ...i.faces, top: i.faces.front }; i.visible = { ...i.visible, top: true }; }   // 階段: 上面・蹴上げ(前後)を大理石に、側面は白
 }
 cubes.push(...buildProps());
-cubes.push(...buildDrawerFrames(cubes.filter(i => i.name === '商品棚' && i.z > 60)));      // 引き出しの飛び出した枠                                                              // 2階の家具・装飾(props.js)
-const texPaths = [...new Set(cubes.flatMap(i => Object.entries(i.faces).filter(([f, p]) => p && i.visible[f]).map(([, p]) => p)))];
+// 1階のエレベーター前の壁は扉の位置までつながっていて乗り場が塞がっているため、扉の幅(x -502〜-275)だけ開口をあける
+{
+  const k = cubes.findIndex(i => i.name === '黒壁白壁' && i.z < -400 && Math.abs(i.x + 805) < 2 && Math.abs(i.y + 75) < 2 && i.w > 800);
+  if (k >= 0) { const w = cubes[k]; cubes.splice(k, 1, { ...w, w: -502 - w.x }, { ...w, x: -275, w: w.x + w.w + 275 }, { ...w, x: -502, w: 227, z: -75, d: 75 }); }
+}
+// 動くもの: 引き出し / ドア / エレベーターは焼き込まず個別に作る
+const drawerInsts = cubes.filter(i => i.name === '商品棚');
+for (const i of drawerInsts) { i.angle = (i.angle + 180) % 360; i.variant = drawerVariant(i); }   // 元データは正面が内側 → 180°回して通路側へ
+const doorInsts = cubes.filter(i => i.name === '自動ドア' || i.name === 'ドア');
+const elevDoorInsts = cubes.filter(i => i.name === '扉' && i.x > -700 && i.x < -200 && i.z < 300);
+const elevFloorInsts = cubes.filter(i => i.name === 'エレベーター床');
+const dynInsts = new Set([...drawerInsts, ...doorInsts, ...elevDoorInsts, ...elevFloorInsts]);
+const bakeList = cubes.filter(i => !dynInsts.has(i));
+const texPaths = [...new Set([...bakeList, ...doorInsts, ...elevDoorInsts].flatMap(i => Object.entries(i.faces).filter(([f, p]) => p && i.visible[f]).map(([, p]) => p)).concat(['assets/image/IMG_3736 (1).png']))];
 let n = 0;
 const texs = new Map();
 await Promise.all(texPaths.map(async p => { texs.set(p, await loadTex(p)); loadtext.textContent = `画像を読み込み中… ${++n}/${texPaths.length}`; }));
@@ -241,19 +244,30 @@ function getMaterial(b) {
     : new THREE.MeshStandardMaterial({ ...opts, roughness: .9, metalness: 0 });
   matCache.set(key, m); return m;
 }
-const batches = bakeCubes(cubes, {
+const bakeOpts = {
   texInfo,
   orientationOf: name => ORIENT_Y.has(name) ? 'Y' : 'Z',
   repeatOf: name => REPEAT_OBJECTS.has(name),
   matKey: (i, face) => [i.faces[face] || '-', i.materialType, i.tint, GLASS.has(i.name) ? 'g' : '', REPEAT_OBJECTS.has(i.name) ? 'r' : ''].join('|'),
-});
-for (const b of batches.values()) {
+};
+function geoFromBatch(b) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nrm, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
   g.setIndex(b.idx.length > 65535 ? new THREE.Uint32BufferAttribute(b.idx, 1) : new THREE.Uint16BufferAttribute(b.idx, 1));
-  const mesh = new THREE.Mesh(g, getMaterial(b));
+  return g;
+}
+/** 1個のインスタンスを、中心が原点のグループとして作る(ドアなど動かすもの用) */
+function bakeInstanceGroup(inst) {
+  const c = { ...inst, x: -inst.w / 2, y: -inst.h / 2, z: -inst.d / 2 };
+  const grp = new THREE.Group();
+  for (const b of bakeCubes([c], bakeOpts).values()) { const mesh = new THREE.Mesh(geoFromBatch(b), getMaterial(b)); mesh.frustumCulled = false; grp.add(mesh); }
+  return grp;
+}
+const batches = bakeCubes(bakeList, bakeOpts);
+for (const b of batches.values()) {
+  const mesh = new THREE.Mesh(geoFromBatch(b), getMaterial(b));
   mesh.frustumCulled = false;       // 焼き込みメッシュは範囲が広いので常時描画
   if (GLASS.has(b.meta.i.name)) mesh.renderOrder = 2;
   world.add(mesh);
@@ -284,7 +298,7 @@ for (const b of batches.values()) {
 }
 
 // ---------------- 当たり判定(壁のOBB, GD座標) ----------------
-const solids = cubes.filter(i => SOLID.has(i.name)).map(i => ({
+const solids = bakeList.filter(i => SOLID.has(i.name)).map(i => ({
   cx: i.x + i.w / 2, cy: i.y + i.h / 2, hw: i.w / 2, hh: i.h / 2, a: i.angle * D2R, z0: i.z, z1: i.z + i.d,
   rotated: i.rx % 360 !== 0 || i.ry % 360 !== 0,
 }));
@@ -335,14 +349,81 @@ $('#clipBtn').onclick = () => setClip(!clip);
 
 // ---------------- 床の当たり判定: 上面が水平な立方体の上に立つ(段差・階段・落下) ----------------
 const NOT_FLOOR = new Set(['商品棚', 'Camera', 'ガラス', '窓', '屋根', '家具', '装飾', '引出枠']);
-const floorBoxes = cubes.filter(i => !NOT_FLOOR.has(i.name) && i.rx % 180 === 0 && i.ry % 180 === 0 && i.w > 5 && i.h > 5).map(i => ({
+const floorBoxes = bakeList.filter(i => !NOT_FLOOR.has(i.name) && i.rx % 180 === 0 && i.ry % 180 === 0 && i.w > 5 && i.h > 5).map(i => ({
   cx: i.x + i.w / 2, cy: i.y + i.h / 2, hw: i.w / 2, hh: i.h / 2, a: i.angle * D2R, top: (i.z + i.d) / 100,
 }));
 const STEP_UP = 0.6, GRAVITY = 24, FALL_LIMIT = -60;
+
+// ---------------- 動くもの: 引き出し / ドア / エレベーター / 円形の台座 ----------------
+// 引き出し: 1個ずつ。近くでタップすると前に飛び出す(もう一度で閉まる)
+const brownTex = texs.get('assets/image/IMG_3736 (1).png');
+const drawerSys = createDrawers(world, drawerInsts, {
+  side: new THREE.MeshStandardMaterial({ map: brownTex, roughness: .9, metalness: 0 }),
+  front: [0, 1, 2, 3].map(v => new THREE.MeshStandardMaterial({ map: texs.get('proc:drawer' + v), roughness: .9, metalness: 0 })),
+  frame: new THREE.MeshStandardMaterial({ color: 0xc68e44, roughness: .9, metalness: 0 }),
+});
+// ドア
+const glassMat = new THREE.MeshStandardMaterial({ color: 0xcfe9f2, transparent: true, opacity: .2, roughness: .05, metalness: 0, depthWrite: false });
+const chromeMat = new THREE.MeshStandardMaterial({ color: 0xbfc4ca, roughness: .35, metalness: 0 });
+function glassDoorGroup(ab) {                                   // 透明ガラス + 銀色の枠
+  const sx = ab.maxx - ab.minx, sy = ab.maxy - ab.miny, sz = ab.z1 - ab.z0, grp = new THREE.Group();
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), glassMat); glass.renderOrder = 2; grp.add(glass);
+  const bar = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), chromeMat); m.position.set(x, y, z); grp.add(m); };
+  if (sy >= sx) { for (const k of [-1, 1]) bar(sx + 2, 7, sz, 0, k * (sy / 2 - 3.5), 0); for (const k of [-1, 1]) bar(sx + 2, sy, 8, 0, 0, k * (sz / 2 - 4)); }
+  else { for (const k of [-1, 1]) bar(7, sy + 2, sz, k * (sx / 2 - 3.5), 0, 0); for (const k of [-1, 1]) bar(sx, sy + 2, 8, 0, 0, k * (sz / 2 - 4)); }
+  return grp;
+}
+const doorRecs = [], doorsByFloor = [];
+for (const i of doorInsts) { i._ab = instanceAABB(i); i._axis = (i._ab.maxx - i._ab.minx) >= (i._ab.maxy - i._ab.miny) ? 'x' : 'y'; }
+for (const i of doorInsts) {
+  const ab = i._ab, ax = i._axis, c = ax === 'x' ? ab.cx : ab.cy;
+  const mate = doorInsts.find(o => o !== i && o.name === i.name && Math.abs(o._ab.cx - ab.cx) < 400 && Math.abs(o._ab.cy - ab.cy) < 400 && Math.abs(o._ab.cz - ab.cz) < 100);
+  const dir = mate ? (c < (ax === 'x' ? mate._ab.cx : mate._ab.cy) ? -1 : 1) : 1;            // 両開きは左右反対へ
+  const grp = i.name === '自動ドア' ? glassDoorGroup(ab) : bakeInstanceGroup(i);
+  grp.position.set(ab.cx, ab.cy, ab.cz);
+  doorRecs.push({ group: grp, kind: i.name === '自動ドア' ? 'auto' : 'door', axis: ax, dir, len: ax === 'x' ? ab.maxx - ab.minx : ab.maxy - ab.miny, aabb: ab });
+}
+for (const i of elevDoorInsts) {                                // エレベーターの乗り場の扉(左右に割れて開く)
+  const k = i.z < -100 ? 0 : 1, hw = i.w / 2;
+  doorsByFloor[k] = { aabb: instanceAABB(i) };
+  [[i.x, -1], [i.x + hw, 1]].forEach(([x, dir]) => {
+    const half = { ...i, x, w: hw }, hab = instanceAABB(half), grp = bakeInstanceGroup(half);
+    grp.position.set(hab.cx, hab.cy, hab.cz);
+    doorRecs.push({ group: grp, kind: 'elev', axis: 'x', dir, len: hw, aabb: hab, elevIdx: k });
+  });
+}
+const elev = createElevator(world, { x0: -612, x1: -135, y0: -436, y1: -61, doorX0: -502, doorX1: -275, startIdx: 1,
+  floors: [{ name: '1F', top: -490 }, { name: '2F', top: 60 }] }, solids, floorBoxes, doorsByFloor);
+const doorSys = createDoors(world, doorRecs, solids);
+const elevPick = [...elev.pickables, ...doorRecs.filter(d => d.kind === 'elev').map(d => d.group)];
+// 螺旋階段の足元の円形の台座と水盤
+{
+  const R = 400, cx = 225, cy = 1500, z0 = -490, H = 20;
+  const g = new THREE.CylinderGeometry(R, R, H, 96); g.rotateX(Math.PI / 2);
+  const pos = g.getAttribute('position'), nor = g.getAttribute('normal'), uv = g.getAttribute('uv');
+  for (let k = 0; k < pos.count; k++) if (nor.getZ(k) > .9) uv.setXY(k, (pos.getX(k) + cx) / 110, (pos.getY(k) + cy) / 113);   // 上面は大理石をタイル状に
+  const sideM = new THREE.MeshStandardMaterial({ color: 0x3a3a40, roughness: .9, metalness: 0 });
+  const podium = new THREE.Mesh(g, [sideM, new THREE.MeshStandardMaterial({ map: texs.get('assets/image/IMG_9807.jpeg'), color: 0xb0b0b8, roughness: .8, metalness: 0 }), sideM]);
+  podium.position.set(cx, cy, z0 + H / 2); world.add(podium);
+  const pg = new THREE.CylinderGeometry(167, 167, 1.5, 64); pg.rotateX(Math.PI / 2);
+  const pool = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0x3d97e6 })); pool.position.set(cx, cy, z0 + H + .75); world.add(pool);
+  floorBoxes.push({ cx, cy, r: R, top: (z0 + H) / 100 });
+}
+// タップ/クリックで操作
+const raycaster = new THREE.Raycaster(); raycaster.far = 5;
+function interactAt(nx, ny) {
+  raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
+  const dh = raycaster.intersectObjects(drawerSys.pickables, false)[0], eh = raycaster.intersectObjects(elevPick, true)[0];
+  if (eh && (!dh || eh.distance < dh.distance)) { elev.callHere(); return true; }
+  return dh ? drawerSys.toggleHit(dh) : false;
+}
+let ridingLock = false;
+
 function groundHeight(x, z) {                      // x,z: three座標(m)。足元+STEP_UP以下で最も高い上面
   const gx = x * 100, gy = z * 100; let best = null;
   for (const f of floorBoxes) {
     if (f.top > feetY + STEP_UP || (best !== null && f.top <= best)) continue;
+    if (f.r) { if (Math.hypot(gx - f.cx, gy - f.cy) <= f.r) best = f.top; continue; }     // 円形の台座
     const c = Math.cos(-f.a), sn = Math.sin(-f.a), dx = gx - f.cx, dy = gy - f.cy;
     if (Math.abs(dx * c - dy * sn) <= f.hw && Math.abs(dx * sn + dy * c) <= f.hh) best = f.top;
   }
@@ -363,7 +444,7 @@ function collide() {
   const r = PLAYER_RADIUS * 100, zlo = feetY * 100 + 62, zhi = (feetY + EYE_HEIGHT) * 100;
   let x = px, y = py;
   for (let pass = 0; pass < 2; pass++) for (const s of solids) {
-    if (s.z1 < zlo || s.z0 > zhi) continue;
+    if (s.open || s.z1 < zlo || s.z0 > zhi) continue;
     const c = Math.cos(-s.a), sn = Math.sin(-s.a);
     const dx = x - s.cx, dy = y - s.cy;
     const lx = dx * c - dy * sn, ly = dx * sn + dy * c;
@@ -385,10 +466,10 @@ function collide() {
 loadtext.parentElement.style.display = 'none';
 status.textContent = '';
 const keys = {};
-addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyC') setClip(!clip); if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); });
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyC') setClip(!clip); if (e.code === 'KeyE') interactAt(0, 0); if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); });
 addEventListener('keyup', e => keys[e.code] = false);
 let locked = false;
-renderer.domElement.addEventListener('click', () => { if (matchMedia('(pointer:fine)').matches) renderer.domElement.requestPointerLock?.(); });
+renderer.domElement.addEventListener('click', () => { if (!matchMedia('(pointer:fine)').matches) return; if (document.pointerLockElement === renderer.domElement) interactAt(0, 0); else renderer.domElement.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => locked = document.pointerLockElement === renderer.domElement);
 document.addEventListener('mousemove', e => { if (locked) { yaw -= e.movementX * .0022; pitch -= e.movementY * .0022; pitch = Math.max(-1.45, Math.min(1.45, pitch)); camera.rotation.set(pitch, yaw, 0); } });
 // ---- タッチ操作: 画面左40%=移動(押した場所にスティックが出る) / 右60%=見回し ----
@@ -407,8 +488,10 @@ function endTouch(e) {
   if (e.pointerId === lookId) lookId = null;
 }
 const cv = renderer.domElement;
+const taps = new Map();
 cv.addEventListener('pointerdown', e => {
   if (e.pointerType !== 'touch') return;
+  taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), moved: false });
   if (e.clientX < innerWidth * .4 && joyId === null) {
     joyId = e.pointerId; jox = e.clientX; joy0 = e.clientY;
     joy.style.display = 'block'; joy.style.opacity = '.9';
@@ -419,6 +502,7 @@ cv.addEventListener('pointerdown', e => {
   }
 });
 cv.addEventListener('pointermove', e => {
+  const tp = taps.get(e.pointerId); if (tp && Math.hypot(e.clientX - tp.x, e.clientY - tp.y) > 12) tp.moved = true;
   if (e.pointerId === joyId) setJoy(e);
   else if (e.pointerId === lookId) {
     yaw -= (e.clientX - lastX) * LOOK_SENS; pitch -= (e.clientY - lastY) * LOOK_SENS;
@@ -426,7 +510,8 @@ cv.addEventListener('pointermove', e => {
     lastX = e.clientX; lastY = e.clientY;
   }
 });
-cv.addEventListener('pointerup', endTouch); cv.addEventListener('pointercancel', endTouch);
+cv.addEventListener('pointerup', e => { const tp = taps.get(e.pointerId); taps.delete(e.pointerId); if (tp && !tp.moved && performance.now() - tp.t < 450) interactAt(tp.x / innerWidth * 2 - 1, -(tp.y / innerHeight) * 2 + 1); endTouch(e); });
+cv.addEventListener('pointercancel', e => { taps.delete(e.pointerId); endTouch(e); });
 cv.addEventListener('lostpointercapture', endTouch);
 // iPad Safariのピンチ拡大・スクロール・長押しメニューが操作を奪うのを防ぐ
 for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault());
@@ -445,14 +530,25 @@ function animate() {
   if (keys.KeyW || keys.ArrowUp) f += 1; if (keys.KeyS || keys.ArrowDown) f -= 1;
   if (keys.KeyD || keys.ArrowRight) s += 1; if (keys.KeyA || keys.ArrowLeft) s -= 1;
   f += -jy; s += jx;
+  if (ridingLock) { f = 0; s = 0; }
   const len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
   fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw)); right.set(Math.cos(yaw), 0, -Math.sin(yaw));
   camera.position.addScaledVector(fwd, f * WALK_SPEED * dt).addScaledVector(right, s * WALK_SPEED * dt);
   collide();
   updateVertical(dt);
+  const P = { gx: camera.position.x * 100, gy: camera.position.z * 100, feetZ: feetY * 100 };
+  doorSys.update(dt, P, elev);
+  const es = elev.update(dt, P);
+  drawerSys.update(dt);
+  ridingLock = es.riding;
+  if (es.riding) { feetY = es.cabZ / 100; vy = 0; camera.position.y = feetY + EYE_HEIGHT; }
   renderer.render(scene, camera);
 }
 animate();
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 $('#helpBtn').onclick = () => $('#help').style.display = 'block'; $('#closeHelp').onclick = () => $('#help').style.display = 'none';
-window.__daio = { camera, world, scene, data };   // デバッグ用
+window.__daio = {                                   // デバッグ用
+  camera, world, scene, data, keys, elev, doorSys, drawerSys, solids, floorBoxes, interactAt,
+  tp: (gx, gy, fz, ang = 0) => { camera.position.set(gx / 100, fz / 100 + EYE_HEIGHT, gy / 100); feetY = fz / 100; vy = 0; yaw = ang; pitch = 0; camera.rotation.set(0, yaw, 0); },
+  get feetY() { return feetY; }, setClip,
+};

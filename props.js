@@ -38,7 +38,6 @@ export function buildDrawerFrames(drawers) {
   for (const d of drawers) {
     const c = Math.cos(d.angle * D), s = Math.sin(d.angle * D);
     const cx = d.x + d.w / 2, cy = d.y + d.h / 2, cz = d.z + d.d / 2;
-    // 枠は常に棚ローカルの前面(+Y)へ置く。角度で向きを二重反転させない。
     for (const [lx, ly, lz, w, h, dd] of BARS) {
       const wx = cx + lx * c - ly * s, wy = cy + lx * s + ly * c;
       out.push(box(FRAME, wx - w / 2, wy - h / 2, cz + lz - dd / 2, w, h, dd, { angle: d.angle, tint: '198;142;68', hide: ['back'] }));
@@ -102,52 +101,20 @@ export function buildProps() {
   o.push(box(SOLID_PROP, -710, 2000, F1 + 45, 85, 20, 32, { tint: BLACK }));
   o.push(box(SOLID_PROP, -710, 2170, F1 + 45, 85, 20, 32, { tint: BLACK }));
   o.push(box(DECOR_PROP, -712, 1998, F1 + 8, 3, 194, 5, { tint: CHROME }));
-  // 観葉植物 2鉢(入口の窓際): 籐かご+パキラ / 白鉢+木
-  plant(o, 1200, 1470, F1, '176;142;92');
-  plant(o, 1200, 2230, F1, WHITE);
+  // 観葉植物 2鉢(入口の右手=南側): 籐かご+パキラ / 白鉢+木
+  plant(o, 1200, 2230, F1, '176;142;92');
+  plant(o, 1215, 2410, F1, WHITE);
   // 入口マット(屋内・屋外)
   o.push(box(DECOR_PROP, 1120, 1710, F1, 170, 280, 4, { tint: '104;104;108' }));
   o.push(box(DECOR_PROP, 1338, 1720, F1, 150, 260, 4, { tint: '62;62;66' }));
-  // --- 受付の壁付け棚: 入口写真に合わせ、正面から見て左角へ移設 ---
-  const shelfX = -650; // 旧位置 1020 から左側へ移動
-  o.push(box(SOLID_PROP, shelfX, 2505, F1, 210, 45, 100, { tint: '84;50;38' }));
-  o.push(box(DECOR_PROP, shelfX, 2490, F1 + 100, 210, 60, 5, { tint: '70;42;32' }));
-  for (const [dx, tint, h] of [[10, '240;240;236', 24], [28, '220;70;60', 18], [46, '240;240;236', 22], [150, '235;228;210', 26], [170, '90;110;150', 20]]) o.push(box(DECOR_PROP, shelfX + dx, 2515, F1 + 105, 14, 8, h, { tint }));
-  o.push(box(DECOR_PROP, shelfX + 80, 2505, F1 + 105, 26, 24, 9, { tint: '30;30;34' }));
-  o.push(box(DECOR_PROP, shelfX + 20, 2520, F1 + 190, 90, 30, 14, { tint: '78;46;36' }));
-  for (const dx of [22, 38, 52]) o.push(box(DECOR_PROP, shelfX + 20 + dx, 2528, F1 + 204, 9, 9, 12, { tint: '224;130;160' }));
-  o.push(box(DECOR_PROP, shelfX - 20, 2532, F1 + 260, 20, 18, 20, { tint: '236;234;228' }));
-
-  // 螺旋階段の足元: 階段の最下段の中心に合わせた黒い大理石円形台座。
-  // 参照写真のように階段の踏面が台座へ自然につながり、内側は水面として見える構成。
-  const cx = 225, cy = 1700, N = 96;
-  const outerR = 238, innerR = 178;
-  for (let k = 0; k < N; k++) {
-    const a = k * 360 / N, rad = a * Math.PI / 180;
-    const mid = (outerR + innerR) / 2;
-    const x = cx + Math.cos(rad) * mid, y = cy + Math.sin(rad) * mid;
-    o.push(box('台座', x - 9, y - 29, F1, 18, 58, 34,
-      { angle: a + 90, faces: { front: 'assets/image/IMG_9807.jpeg' }, tint: '58;58;64' }));
-  }
-  // 円形水盤の内側を細かな水色面で全面充填。色の揺らぎと反射筋で水が溜まって見えるようにする。
-  const waterStep = 12, waterR = innerR - 5;
-  for (let x = -waterR; x <= waterR; x += waterStep) {
-    for (let y = -waterR; y <= waterR; y += waterStep) {
-      const r2 = x * x + y * y;
-      if (r2 <= waterR * waterR) {
-        const wave = Math.sin(x * 0.055 + y * 0.027) + Math.cos(y * 0.061 - x * 0.019);
-        const tint = wave > 0.85 ? '65;157;184' : wave < -0.85 ? '18;83;112' : '28;119;151';
-        o.push(box(DECOR_PROP, cx + x - waterStep / 2, cy + y - waterStep / 2, F1 + 28, waterStep, waterStep, 3,
-          { tint, mat: 'Basic' }));
-      }
-    }
-  }
-  // 水面の細い反射。水盤の内側にだけ配置。
-  for (const [x, y, w, a] of [[-72, -42, 74, -12], [18, 34, 92, 8], [48, -78, 48, -18], [-98, 70, 42, 14]]) {
-    o.push(box(DECOR_PROP, cx + x, cy + y, F1 + 31, w, 2, 1,
-      { angle: a, tint: '142;203;211', mat: 'Basic' }));
-  }
-
+  // 受付の壁付け棚: 入口の左手(北側)の木目壁(x=1284)の西面に付ける。台 + 天板 + パンフレット・電話・小さな花棚・白いライト
+  o.push(box(SOLID_PROP, 1236, 1200, F1, 48, 210, 100, { tint: '84;50;38' }));
+  o.push(box(DECOR_PROP, 1224, 1200, F1 + 100, 60, 210, 5, { tint: '70;42;32' }));
+  for (const [dy, tint, h] of [[10, '240;240;236', 24], [28, '220;70;60', 18], [46, '240;240;236', 22], [150, '235;228;210', 26], [170, '90;110;150', 20]]) o.push(box(DECOR_PROP, 1250, 1200 + dy, F1 + 105, 8, 14, h, { tint }));
+  o.push(box(DECOR_PROP, 1245, 1295, F1 + 105, 24, 26, 9, { tint: '30;30;34' }));
+  o.push(box(DECOR_PROP, 1254, 1240, F1 + 190, 30, 90, 14, { tint: '78;46;36' }));
+  for (const dy of [22, 38, 52]) o.push(box(DECOR_PROP, 1262, 1240 + dy, F1 + 204, 9, 9, 12, { tint: '224;130;160' }));
+  o.push(box(DECOR_PROP, 1266, 1215, F1 + 260, 18, 20, 20, { tint: '236;234;228' }));
 
   // --- 引き出し室(2階南西): トラックレール照明 ---
   for (const ry of [1060, 1595, 2190]) {

@@ -109,11 +109,7 @@ export function bakeCubes(cubes, opt) {
         b.pos.push(v.x, v.y, v.z);
         v.set(SRC_NRM[o], SRC_NRM[o + 1], SRC_NRM[o + 2]).applyMatrix3(nm).normalize();
         b.nrm.push(v.x, v.y, v.z);
-        const baseUV = rep ? repeatUV(m, lp, size, tex.w, tex.h, orient) : plainUV(m, k, orient);
-        // 商品棚の引き出し札はGD→Three座標反射の影響で上下が逆に見えるため、
-        // 今回の配置先であるローカル背面(back / -GD-Y)の札テクスチャをV反転する。
-        const uv = (i.name === '商品棚' && face === 'back' && path && path.startsWith('proc:drawer'))
-          ? [baseUV[0], 1 - baseUV[1]] : baseUV;
+        const uv = rep ? repeatUV(m, lp, size, tex.w, tex.h, orient) : plainUV(m, k, orient);
         b.uv.push(uv[0], uv[1]);
       }
       for (let t = 0; t < 6; t++) b.idx.push(base + SRC_IDX[m * 6 + t] - m * 4);
@@ -159,4 +155,14 @@ export function placeModel(modelScene, inst, objCfg, size) {
 export function instanceSize(i) {
   const d = i.defaultSize || [100, 100, 100];
   return [i.w || d[0], i.h || d[1], i.d || d[2]];
+}
+
+/** インスタンスの回転後の外接箱 (GD座標) と中心 */
+export function instanceAABB(i) {
+  const c = new THREE.Vector3(i.x + i.w / 2, i.y + i.h / 2, i.z + i.d / 2);
+  const m = new THREE.Matrix4().makeRotationFromEuler(instanceRotation(i));
+  const box = new THREE.Box3();
+  for (const sx of [-.5, .5]) for (const sy of [-.5, .5]) for (const sz of [-.5, .5])
+    box.expandByPoint(new THREE.Vector3(sx * i.w, sy * i.h, sz * i.d).applyMatrix4(m).add(c));
+  return { minx: box.min.x, maxx: box.max.x, miny: box.min.y, maxy: box.max.y, z0: box.min.z, z1: box.max.z, cx: c.x, cy: c.y, cz: c.z };
 }
