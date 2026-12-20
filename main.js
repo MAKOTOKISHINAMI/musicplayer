@@ -265,6 +265,28 @@ function bakeInstanceGroup(inst) {
   for (const b of bakeCubes([c], bakeOpts).values()) { const mesh = new THREE.Mesh(geoFromBatch(b), getMaterial(b)); mesh.frustumCulled = false; grp.add(mesh); }
   return grp;
 }
+// エレベーター写真は左右2枚を1枚の写真から切り出す。元画像・共有マテリアルは変更しない。
+function cropDoorHalf(grp, side) {
+  grp.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    const source = Array.isArray(o.material) ? o.material : [o.material];
+    const cropped = source.map(m => {
+      const cm = m.clone();
+      if (m.map) {
+        const map = m.map.clone();
+        map.wrapS = THREE.ClampToEdgeWrapping;
+        map.wrapT = THREE.ClampToEdgeWrapping;
+        map.repeat.set(.5, 1);
+        map.offset.set(side * .5, 0);
+        map.needsUpdate = true;
+        cm.map = map;
+      }
+      cm.needsUpdate = true;
+      return cm;
+    });
+    o.material = Array.isArray(o.material) ? cropped : cropped[0];
+  });
+}
 const batches = bakeCubes(bakeList, bakeOpts);
 for (const b of batches.values()) {
   const mesh = new THREE.Mesh(geoFromBatch(b), getMaterial(b));
@@ -374,20 +396,40 @@ function glassDoorGroup(ab) {                                   // 透明ガラ�
   return grp;
 }
 const doorRecs = [], doorsByFloor = [];
-for (const i of doorInsts) { i._ab = instanceAABB(i); i._axis = (i._ab.maxx - i._ab.minx) >= (i._ab.maxy - i._ab.miny) ? 'x' : 'y'; }
-for (const i of doorInsts) {
-  const ab = i._ab, ax = i._axis, c = ax === 'x' ? ab.cx : ab.cy;
-  const mate = doorInsts.find(o => o !== i && o.name === i.name && Math.abs(o._ab.cx - ab.cx) < 400 && Math.abs(o._ab.cy - ab.cy) < 400 && Math.abs(o._ab.cz - ab.cz) < 100);
-  const dir = mate ? (c < (ax === 'x' ? mate._ab.cx : mate._ab.cy) ? -1 : 1) : 1;            // 両開きは左右反対へ
-  const grp = i.name === '自動ドア' ? glassDoorGroup(ab) : bakeInstanceGroup(i);
-  grp.position.set(ab.cx, ab.cy, ab.cz);
-  doorRecs.push({ group: grp, kind: i.name === '自動ドア' ? 'auto' : 'door', axis: ax, dir, len: ax === 'x' ? ab.maxx - ab.minx : ab.maxy - ab.miny, aabb: ab });
+// 入口は2つのデータ片を1枚のガラス扉としてまとめ、手前側へ蝶番開閉させる。
+const entranceParts = doorInsts.filter(i => i.name === '自動ドア');
+if (entranceParts.length) {
+  const boxes = entranceParts.map(instanceAABB);
+  const ab = {
+    minx: Math.min(...boxes.map(b => b.minx)), maxx: Math.max(...boxes.map(b => b.maxx)),
+    miny: Math.min(...boxes.map(b => b.miny)), maxy: Math.max(...boxes.map(b => b.maxy)),
+    z0: Math.min(...boxes.map(b => b.z0)), z1: Math.max(...boxes.map(b => b.z1)),
+  };
+  ab.cx = (ab.minx + ab.maxx) / 2; ab.cy = (ab.miny + ab.maxy) / 2; ab.cz = (ab.z0 + ab.z1) / 2;
+  const sx = ab.maxx - ab.minx, sy = ab.maxy - ab.miny, sz = ab.z1 - ab.z0;
+  const hinge = new THREE.Group();
+  hinge.position.set(ab.cx, ab.miny, ab.cz);
+  const leaf = glassDoorGroup({ minx: -sx / 2, maxx: sx / 2, miny: -sy / 2, maxy: sy / 2, z0: -sz / 2, z1: sz / 2 });
+  leaf.position.y = sy / 2;
+  hinge.add(leaf);
+  doorRecs.push({ group: hinge, kind: 'hinge', hingeSign: 1, axis: 'y', dir: 0, len: 0, aabb: ab });
 }
-for (const i of elevDoorInsts) {                                // エレベーターの乗り場の扉(左右に割れて開く)
+for (const i of doorInsts.filter(i => i.name !== '自動ドア')) {
+  const ab = instanceAABB(i), ax = (ab.maxx - ab.minx) >= (ab.maxy - ab.miny) ? 'x' : 'y';
+  const c = ax === 'x' ? ab.cx : ab.cy;
+  const mate = doorInsts.find(o => o !== i && o.name === i.name && Math.abs(instanceAABB(o).cx - ab.cx) < 400 && Math.abs(instanceAABB(o).cy - ab.cy) < 400 && Math.abs(instanceAABB(o).cz - ab.cz) < 100);
+  const mb = mate ? instanceAABB(mate) : null;
+  const dir = mb ? (c < (ax === 'x' ? mb.cx : mb.cy) ? -1 : 1) : 1;
+  const grp = bakeInstanceGroup(i);
+  grp.position.set(ab.cx, ab.cy, ab.cz);
+  doorRecs.push({ group: grp, kind: 'door', axis: ax, dir, len: ax === 'x' ? ab.maxx - ab.minx : ab.maxy - ab.miny, aabb: ab });
+}
+for (const i of elevDoorInsts) {                                // エレベーターの乗り場の扉(中央から左右に開く)
   const k = i.z < -100 ? 0 : 1, hw = i.w / 2;
   doorsByFloor[k] = { aabb: instanceAABB(i) };
   [[i.x, -1], [i.x + hw, 1]].forEach(([x, dir]) => {
     const half = { ...i, x, w: hw }, hab = instanceAABB(half), grp = bakeInstanceGroup(half);
+    cropDoorHalf(grp, dir < 0 ? 0 : 1);
     grp.position.set(hab.cx, hab.cy, hab.cz);
     doorRecs.push({ group: grp, kind: 'elev', axis: 'x', dir, len: hw, aabb: hab, elevIdx: k });
   });
