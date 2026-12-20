@@ -239,7 +239,7 @@ function getMaterial(b) {
   const glass = GLASS.has(i.name);
   const opts = { color: parseTint(i.tint).multiply(i.name === 'wood' ? new THREE.Color(1.9, 1.2, 1.0) : new THREE.Color(1, 1, 1)), map: path ? texs.get(path) || null : null, side: THREE.FrontSide };
   // 木目壁の表面と下地壁の深度競合(ちらつき)を抑える。
-  if (i.name === 'wood' || path === 'assets/image/IMG_3740 (1).jpg') { opts.polygonOffset = true; opts.polygonOffsetFactor = -1; opts.polygonOffsetUnits = -2; }
+  if (i.name === 'wood' || path === 'assets/image/IMG_3740 (1).jpg') { opts.polygonOffset = true; opts.polygonOffsetFactor = -4; opts.polygonOffsetUnits = -4; }
   if (glass) { opts.transparent = true; opts.depthWrite = false; if (!path) opts.opacity = .32; }
   else if (/\.png$/i.test(path)) opts.alphaTest = .05;
   const m = i.materialType === 'Basic' ? new THREE.MeshBasicMaterial(opts)
