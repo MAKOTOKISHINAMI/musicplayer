@@ -204,7 +204,7 @@ cubes.push(...buildProps());
 // 動くもの: 引き出し / ドア / エレベーターは焼き込まず個別に作る
 const drawerInsts = cubes.filter(i => i.name === '商品棚');
 for (const i of drawerInsts) { i.angle = (i.angle + 180) % 360; i.variant = drawerVariant(i); }   // 元データは正面が内側 → 180°回して通路側へ
-const doorInsts = cubes.filter(i => i.name === '自動ドア' || i.name === 'ドア');
+const doorInsts = cubes.filter(i => i.name === '自動ドア' || i.name === 'ドア' || (i.name === '扉' && i.z > 500));
 const elevDoorInsts = cubes.filter(i => i.name === '扉' && i.x > -700 && i.x < -200 && i.z < 300);
 const elevFloorInsts = cubes.filter(i => i.name === 'エレベーター床');
 const dynInsts = new Set([...drawerInsts, ...doorInsts, ...elevDoorInsts, ...elevFloorInsts]);
@@ -238,8 +238,6 @@ function getMaterial(b) {
   if (matCache.has(key)) return matCache.get(key);
   const glass = GLASS.has(i.name);
   const opts = { color: parseTint(i.tint).multiply(i.name === 'wood' ? new THREE.Color(1.9, 1.2, 1.0) : new THREE.Color(1, 1, 1)), map: path ? texs.get(path) || null : null, side: THREE.FrontSide };
-  // 木目壁の表面と下地壁の深度競合(ちらつき)を抑える。
-  if (i.name === 'wood' || path === 'assets/image/IMG_3740 (1).jpg') { opts.polygonOffset = true; opts.polygonOffsetFactor = -4; opts.polygonOffsetUnits = -4; }
   if (glass) { opts.transparent = true; opts.depthWrite = false; if (!path) opts.opacity = .32; }
   else if (/\.png$/i.test(path)) opts.alphaTest = .05;
   const m = i.materialType === 'Basic' ? new THREE.MeshBasicMaterial(opts)
@@ -430,18 +428,14 @@ if (entranceParts.length) {
 for (const i of doorInsts.filter(i => i.name !== '自動ドア')) {
   const ab = instanceAABB(i), spanX = ab.maxx - ab.minx, spanY = ab.maxy - ab.miny;
   const grp = bakeInstanceGroup(i);
-  // クリーム色の開き戸(IMG_3748)は、プレイヤー側の端を蝶番にして回転開閉。
-  if (i.name === 'ドア' && Object.values(i.faces || {}).includes('assets/image/IMG_3748.png')) {
-    // 開口との細い隙間を覆うため、扉面をわずかに大きくする。
-    grp.scale.set(1.012, 1.012, 1.012);
-    const axis = spanX >= spanY ? 'x' : 'y';
-    const px = axis === 'x' ? ab.maxx : ab.cx;
-    const py = axis === 'y' ? ab.maxy : ab.cy;
+  // クリーム色の開き戸(IMG_0349): 横幅の端を蝶番軸にして水平に開閉。
+  if (i.name === '扉' && Object.values(i.faces || {}).includes('assets/image/IMG_0349 (1).png') && i.z > 500) {
+    const hingeX = ab.maxx; // 画像上の蝶番がある右端
     const hinge = new THREE.Group();
-    grp.position.set(ab.cx - px, ab.cy - py, 0);
+    grp.position.set(ab.cx - hingeX, 0, 0);
     hinge.add(grp);
-    hinge.position.set(px, py, ab.cz);
-    doorRecs.push({ group: hinge, kind: 'hinge', hingeSign: 1, axis: 'y', dir: 0, len: 0, aabb: ab });
+    hinge.position.set(hingeX, ab.cy, ab.cz);
+    doorRecs.push({ group: hinge, kind: 'hinge', hingeSign: 1, axis: 'z', dir: 0, len: 0, aabb: ab });
   } else {
     const ax = spanX >= spanY ? 'x' : 'y';
     const c = ax === 'x' ? ab.cx : ab.cy;
