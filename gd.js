@@ -111,8 +111,8 @@ export function bakeCubes(cubes, opt) {
         b.nrm.push(v.x, v.y, v.z);
         const baseUV = rep ? repeatUV(m, lp, size, tex.w, tex.h, orient) : plainUV(m, k, orient);
         // 商品棚の引き出し札はGD→Three座標反射の影響で上下が逆に見えるため、
-        // ローカル正面(front / +GD-Y)に貼る札テクスチャだけV方向を反転する。
-        const uv = (i.name === '商品棚' && face === 'front' && path && path.startsWith('proc:drawer'))
+        // 今回の配置先であるローカル背面(back / -GD-Y)の札テクスチャをV反転する。
+        const uv = (i.name === '商品棚' && face === 'back' && path && path.startsWith('proc:drawer'))
           ? [baseUV[0], 1 - baseUV[1]] : baseUV;
         b.uv.push(uv[0], uv[1]);
       }

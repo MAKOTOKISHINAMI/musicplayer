@@ -180,14 +180,11 @@ function drawerVariant(i) {
 }
 for (const i of cubes) {
   if (i.name === '商品棚') {
-    // 重要: faces のキーはワールド方向ではなく、箱のローカル面名。
-    // GDevelopのFACE_BY_MATERIALでは front がローカル +Y 面に対応し、
-    // インスタンスの angle (0/180/270度など) は描画時に箱全体へ適用される。
-    // したがって angle から bottom/top/left/right へキーを付け替えると、
-    // 回転が二重に考慮され、対面する棚の正面が側面や背面へ移ってしまう。
-    // 各棚は独立したインスタンスのまま、必ずローカル front に引き出しを貼る。
-    // angle=0 と angle=180 の棚は、回転によってそれぞれ反対向きの通路側を向く。
-    i.faces = { ...i.faces, front: 'proc:drawer' + drawerVariant(i) };
+    // 引き出し札を棚の反対側（ローカル back 面）へ配置する。
+    // 前回のfront面指定では、実画面で棚の裏側に札が出ていたため、
+    // front側の元画像を消し、back側を表示対象にする。
+    i.faces = { ...i.faces, front: '', back: 'proc:drawer' + drawerVariant(i) };
+    i.visible = { ...i.visible, front: false, back: true };
   }
   else if (i.name === '屋根' && i.z >= 450) {                                                         // 天井(下側): 内装仕上リストの階別色
     i.visible = { ...i.visible, back: true };
