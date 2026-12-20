@@ -5,7 +5,7 @@ import { buildProps, buildDrawerFrames } from './props.js';
 const $ = s => document.querySelector(s);
 const status = $('#status'), loadtext = $('#loadtext');
 
-// ---------------- 元プロジェクトから取れなかった設定(必要ならここを調整) ----------------11
+// ---------------- 元プロジェクトから取れなかった設定(必要ならここを調整) ----------------12
 // 面テクスチャを「タイル状に繰り返す」立方体。scene-data.json には繰り返し設定が含まれていないため推定。
 const REPEAT_OBJECTS = new Set(['大理石', '壁2', 'Floor', '屋根', '黒壁白壁', '台座']);
 // 面の画像の向き。多くの立方体は 'Z'(縦面で画像の上が上)。壁2のみ 'Y'。
@@ -181,13 +181,9 @@ function drawerVariant(i) {
 for (const i of cubes) {
 
 if (i.name === '商品棚') {
-  const a = ((i.angle % 360) + 360) % 360;
-  const face = {
-    0: 'bottom',
-    90: 'left',
-    180: 'top',
-    270: 'right'
-  }[a] || 'bottom';
+  // 引き出し札は棚のローカル背面(back)に統一
+  i.faces = { ...i.faces, back: 'proc:drawer' + drawerVariant(i) };
+}
 
   i.faces = { ...i.faces, [face]: 'proc:drawer' + drawerVariant(i) };
 }
