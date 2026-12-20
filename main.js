@@ -186,7 +186,7 @@ if (i.name === '商品棚') {
   i.visible = { ...i.visible, front: false, back: true };
 }
 
-    i.visible = { ...i.visible, front: false, back: true };
+   
   }
   else if (i.name === '屋根' && i.z >= 450) {                                                         // 天井(下側): 内装仕上リストの階別色
     i.visible = { ...i.visible, back: true };
