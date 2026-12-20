@@ -263,7 +263,7 @@ function getMaterial(b) {
   if (matCache.has(key)) return matCache.get(key);
   const glass = GLASS.has(i.name);
   const opts = { color: parseTint(i.tint).multiply(i.name === 'wood' ? new THREE.Color(1.15, 1.0, 1.0) : new THREE.Color(1, 1, 1)), map: path ? texs.get(path) || null : null, side: THREE.FrontSide };
-  if (i.name === 'wood') { opts.polygonOffset = true; opts.polygonOffsetFactor = -2; opts.polygonOffsetUnits = -2; }
+  if (i.name === 'wood') { opts.polygonOffset = true; opts.polygonOffsetFactor = -1; opts.polygonOffsetUnits = -1; }
   if (glass) { opts.transparent = true; opts.depthWrite = false; if (!path) opts.opacity = .32; }
   else if (/\.png$/i.test(path)) opts.alphaTest = .05;
   const m = i.materialType === 'Basic' ? new THREE.MeshBasicMaterial(opts)
@@ -459,7 +459,7 @@ for (const i of doorInsts.filter(i => i.name !== '自動ドア')) {
   const ab = instanceAABB(i), spanX = ab.maxx - ab.minx, spanY = ab.maxy - ab.miny;
   const grp = bakeInstanceGroup(i);
   // クリーム色の開き戸(IMG_0349): 横幅の端を蝶番軸にして水平に開閉。
-  if (i.name === '扉' && Object.values(i.faces || {}).includes('assets/image/IMG_0349 (1).png') && i.z > 500) { // cream hinged door only; entrance glass sliders are handled above
+  if (i.name === '扉' && Object.values(i.faces || {}).includes('assets/image/IMG_0349 (1).png') && i.z > 500) {
     const hingeX = ab.maxx; // 画像上の蝶番がある右端
     const hinge = new THREE.Group();
     grp.position.set(ab.cx - hingeX, 0, 0);
