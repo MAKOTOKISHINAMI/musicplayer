@@ -20,7 +20,7 @@ const EYE_HEIGHT = 2.2;       // 床上面からの目の高さ(m)
 const PLAYER_RADIUS = 0.45;
 const WALK_SPEED = 4.2;
 
-// ---------------- three.js 基本 ----------------
+// ---------------- three.js 基本 ----------------10
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer:coarse)').matches ? 1.25 : 1.7));
 renderer.setSize(innerWidth, innerHeight);
@@ -179,13 +179,13 @@ function drawerVariant(i) {
   return h < .12 ? 2 : label;
 }
 for (const i of cubes) {
-
- BoxGeometry の +Y 面は bottom に対応する。
+  BoxGeometry の +Y 面は bottom に対応する。
   // 引き出し枠と同じ側へ札を表示する。
   i.faces = { ...i.faces, bottom: 'proc:drawer' + drawerVariant(i) };
   i.visible = { ...i.visible, bottom: true };
-  i.visible = { ...i.visible, bottom: true };
-}                                        // 天井(下側): 内装仕上リストの階別色
+    i.visible = { ...i.visible, front: false, back: true };
+  }
+  else if (i.name === '屋根' && i.z >= 450) {                                                         // 天井(下側): 内装仕上リストの階別色
     i.visible = { ...i.visible, back: true };
     const tex = i.x < -3000 ? 'proc:concrete' : i.z < 750 ? 'proc:ceiling' : i.z < 1250 ? 'proc:ceilGreen' : 'proc:ceilBlue';   // 2F黒 / 3F緑 / 4F濃青
     i.faces = { ...i.faces, back: tex };
