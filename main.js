@@ -185,9 +185,6 @@ if (i.name === '商品棚') {
   i.faces = { ...i.faces, back: 'proc:drawer' + drawerVariant(i) };
   i.visible = { ...i.visible, front: false, back: true };
 }
-
-   
-  }
   else if (i.name === '屋根' && i.z >= 450) {                                                         // 天井(下側): 内装仕上リストの階別色
     i.visible = { ...i.visible, back: true };
     const tex = i.x < -3000 ? 'proc:concrete' : i.z < 750 ? 'proc:ceiling' : i.z < 1250 ? 'proc:ceilGreen' : 'proc:ceilBlue';   // 2F黒 / 3F緑 / 4F濃青
