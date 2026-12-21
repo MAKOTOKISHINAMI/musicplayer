@@ -258,8 +258,14 @@ texs.set('proc:wood', woodWallTexture());
   const src = texs.get('assets/image/IMG_0349 (1).png')?.image;
   if (src) {
     const w = src.naturalWidth || src.width, h = src.naturalHeight || src.height;
-    const frame = document.createElement('canvas'); frame.width = w; frame.height = h;
-    const fg = frame.getContext('2d'); fg.drawImage(src, 0, 0, w, h);
+    // 1F枠(227x350)の比率に合わせたキャンバスへ元画像を縦横比維持で配置。
+    // 枠の3D寸法は変更せず、写真自体の横伸びだけを防ぐ。
+    const frame = document.createElement('canvas'); frame.width = 125; frame.height = 192;
+    const fg = frame.getContext('2d');
+    fg.fillStyle = '#080808'; fg.fillRect(0, 0, frame.width, frame.height);
+    const drawW = Math.round(h * (w / h));
+    const padX = Math.round((frame.width - w) / 2);
+    fg.drawImage(src, padX, 0, w, h);
     // 元画像の外周(枠・上枠・下枠)を残し、開口部だけを暗い昇降路色に置換。
     const x0 = Math.round(w * .09), x1 = Math.round(w * .91);
     const y0 = Math.round(h * .045), y1 = Math.round(h * .955);
@@ -281,7 +287,7 @@ texs.set('proc:poster1', posterTexture(1));
 texs.set('proc:tv', tvTexture());
 texs.set('proc:painting', paintingTexture());
 const TILE = { 'proc:carpet': { w: 160, h: 160 }, 'proc:ceiling': { w: 200, h: 200 }, 'proc:concrete': { w: 200, h: 200 }, 'proc:ceilGreen': { w: 200, h: 200 }, 'proc:ceilBlue': { w: 200, h: 200 },
-  'assets/image/IMG_9807.jpeg': { w: 110, h: 113 }, 'proc:elevFrame': { w: 110, h: 192 }, 'proc:elevLeft': { w: 46, h: 175 }, 'proc:elevRight': { w: 46, h: 175 } };   // カーペットタイル(1枚=80)・大理石(400mm角相当)の実寸
+  'assets/image/IMG_9807.jpeg': { w: 110, h: 113 }, 'proc:elevFrame': { w: 125, h: 192 }, 'proc:elevLeft': { w: 46, h: 175 }, 'proc:elevRight': { w: 46, h: 175 } };   // カーペットタイル(1枚=80)・大理石(400mm角相当)の実寸
 const texInfo = p => TILE[p] ? TILE[p] : TEX[p] && texs.get(p) ? { w: TEX[p].w, h: TEX[p].h } : null;
 
 // ---------------- 立方体(マテリアルごとに1メッシュへ焼き込み) ----------------
@@ -487,11 +493,15 @@ if (entranceParts.length) {
 }
 for (const i of doorInsts.filter(i => i.name !== '自動ドア')) {
   const ab = instanceAABB(i), spanX = ab.maxx - ab.minx, spanY = ab.maxy - ab.miny;
+  // クリーム色の実扉はIMG_3748の「ドア」(x=-679,y=-363)。元データの誤った画像割当をここで補正。
+  const isCreamHingedDoor = i.name === 'ドア' && Math.abs(i.x + 679) < 2 && Math.abs(i.y + 363) < 2 && Math.abs(i.w - 139) < 2 && Math.abs(i.h - 310) < 2;
+  if (isCreamHingedDoor) {
+    i.faces = { ...i.faces, front: 'assets/image/IMG_3748.png', back: 'assets/image/IMG_3748.png' };
+  }
   const grp = bakeInstanceGroup(i);
-  // クリーム色の開き戸(1F・x=-513): 扉の左端を蝶番軸にして手前へ横開き。
-  // エレベーター乗り場の「扉」画像とは寸法・位置で厳密に区別する。
-  if (i.name === '扉' && i.z > 500 && Math.abs(i.x + 513) < 2 && Math.abs(i.w - 250) < 2 && Math.abs(i.h - 500) < 2) {
-    const hingeX = ab.minx; // 扉の左端
+  // クリーム色の扉は左端を蝶番にした手前開き。ガラス自動ドアの処理には触れない。
+  if (isCreamHingedDoor) {
+    const hingeX = ab.minx;
     const hinge = new THREE.Group();
     grp.position.set(ab.cx - hingeX, 0, 0);
     hinge.add(grp);
