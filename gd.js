@@ -156,13 +156,3 @@ export function instanceSize(i) {
   const d = i.defaultSize || [100, 100, 100];
   return [i.w || d[0], i.h || d[1], i.d || d[2]];
 }
-
-/** インスタンスの回転後の外接箱 (GD座標) と中心 */
-export function instanceAABB(i) {
-  const c = new THREE.Vector3(i.x + i.w / 2, i.y + i.h / 2, i.z + i.d / 2);
-  const m = new THREE.Matrix4().makeRotationFromEuler(instanceRotation(i));
-  const box = new THREE.Box3();
-  for (const sx of [-.5, .5]) for (const sy of [-.5, .5]) for (const sz of [-.5, .5])
-    box.expandByPoint(new THREE.Vector3(sx * i.w, sy * i.h, sz * i.d).applyMatrix4(m).add(c));
-  return { minx: box.min.x, maxx: box.max.x, miny: box.min.y, maxy: box.max.y, z0: box.min.z, z1: box.max.z, cx: c.x, cy: c.y, cz: c.z };
-}
