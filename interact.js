@@ -68,7 +68,9 @@ export function createDoors(world, doors, solids) {
           if (sameFloor && dist < 230) want = 1; else if (!sameFloor || dist > 330) want = 0;
           d.target = want; d.amt = clamp01(d.amt + Math.sign(want - d.amt) * dt * 2.6);
         }
-        d.group.position.copy(d.base); d.group.position[d.axis] += d.dir * d.len * d.amt;
+        d.group.position.copy(d.base);
+        if (d.kind === 'hinge') d.group.rotation.z = (d.hingeSign || 1) * d.amt * Math.PI / 2;
+        else d.group.position[d.axis] += d.dir * d.len * d.amt;
         d.solid.open = d.amt > .55;
       }
     },
