@@ -50,7 +50,7 @@ export function createDrawers(world, drawers, mats) {
 }
 
 /* ------------------------------------------------------------------ ドア */
-// doors: [{ group, kind:'auto'|'door'|'elev', axis:'x'|'y', dir:±1, len, aabb:{minx,maxx,miny,maxy,z0,z1}, elevIdx }]
+// doors: [{ group, kind:'auto'(スライド)|'swing'(開き戸: center,nrm が必要)|'elev', axis:'x'|'y', dir:±1, len, aabb:{minx,maxx,miny,maxy,z0,z1}, elevIdx }]
 export function createDoors(world, doors, solids) {
   for (const d of doors) {
     d.amt = 0; d.base = d.group.position.clone();
@@ -66,11 +66,12 @@ export function createDoors(world, doors, solids) {
           const dist = distXY(P, d.aabb), sameFloor = P.feetZ >= d.aabb.z0 - 120 && P.feetZ <= d.aabb.z1;
           let want = d.target ?? 0;
           if (sameFloor && dist < 230) want = 1; else if (!sameFloor || dist > 330) want = 0;
-          d.target = want; d.amt = clamp01(d.amt + Math.sign(want - d.amt) * dt * 2.6);
+          // 開き戸: 開き始めた瞬間に、プレイヤーのいる側(手前)へ開く向きを決める
+          if (d.kind === 'swing' && want === 1 && (d.target ?? 0) === 0) d.swing = Math.sign((P.gx - d.center.x) * d.nrm.x + (P.gy - d.center.y) * d.nrm.y) || 1;
+          d.target = want; d.amt = clamp01(d.amt + Math.sign(want - d.amt) * dt * (d.kind === 'swing' ? 1.9 : 2.6));
         }
-        d.group.position.copy(d.base);
-        if (d.kind === 'hinge') d.group.rotation.z = (d.hingeSign || 1) * d.amt * Math.PI / 2;
-        else d.group.position[d.axis] += d.dir * d.len * d.amt;
+        if (d.kind === 'swing') d.group.rotation.z = (d.swing || 1) * d.amt * Math.PI / 2;               // 蝶番まわりに90°まで回転
+        else { d.group.position.copy(d.base); d.group.position[d.axis] += d.dir * d.len * d.amt; }          // スライド
         d.solid.open = d.amt > .55;
       }
     },
