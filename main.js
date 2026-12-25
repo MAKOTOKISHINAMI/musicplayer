@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { bakeCubes, placeModel, instanceSize, parseTint, GD_TO_THREE, D2R, instanceAABB } from './gd.js';
-import { createDrawers, createDoors, createElevator } from './interact.js';
+import { createDrawers, createDoors, createElevator, drawerRuns } from './interact.js';
 import { buildProps } from './props.js';
 
 const $ = s => document.querySelector(s);
@@ -375,6 +375,15 @@ const STEP_UP = 0.6, GRAVITY = 24, FALL_LIMIT = -60;
 // ---------------- 動くもの: 引き出し / ドア / エレベーター / 円形の台座 ----------------
 // 引き出し: 1個ずつ。近くでタップすると前に飛び出す(もう一度で閉まる)
 const brownTex = texs.get('assets/image/IMG_3736 (1).png');
+// 引き出しの列: 当たり判定(壁と同じ扱い)と、列の上の天板
+{
+  const topMat = new THREE.MeshStandardMaterial({ map: texs.get('assets/image/IMG_3736 (1).png'), roughness: .9, metalness: 0 });
+  for (const r of drawerRuns(drawerInsts, instanceAABB)) {
+    solids.push({ cx: (r.minx + r.maxx) / 2, cy: (r.miny + r.maxy) / 2, hw: (r.maxx - r.minx) / 2, hh: (r.maxy - r.miny) / 2, a: 0, z0: r.z0, z1: r.z1, open: false });
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(r.maxx - r.minx + 2, r.maxy - r.miny + 2, 5), topMat);
+    lid.position.set((r.minx + r.maxx) / 2, (r.miny + r.maxy) / 2, r.z1 + 2.5); world.add(lid);
+  }
+}
 const drawerSys = createDrawers(world, drawerInsts, {
   side: new THREE.MeshStandardMaterial({ map: brownTex, roughness: .9, metalness: 0 }),
   front: [0, 1, 2, 3].map(v => new THREE.MeshStandardMaterial({ map: texs.get('proc:drawer' + v), roughness: .9, metalness: 0 })),

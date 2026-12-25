@@ -12,6 +12,25 @@ const BARS = [[0, 57, 12.5, 60, 4, 5], [0, 57, -12.5, 60, 4, 5], [-27.5, 57, 0, 
 const DRAWER_TRAVEL = 46, DRAWER_SPEED = 3.4;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _zAxis = new THREE.Vector3(0, 0, 1);
 
+
+/** 引き出し本体: 前面パネル(窓付きの絵) + 底 + 左右の側板 + 背板。上は開いていて物を入れられる */
+function trayGeometry() {
+  const parts = [], isFront = [];
+  const add = (w, h, d, x, y, z, front = false) => {
+    const g = new THREE.BoxGeometry(w, h, d), uv = g.getAttribute('uv');
+    for (let m = 0; m < 6; m++) for (let k = 0; k < 4; k++) { const [u, v] = plainUV(m, k, 'Z'); uv.setXY(m * 4 + k, u, v); }
+    g.translate(x, y, z); parts.push(g); isFront.push(front);
+  };
+  add(60, 5, 30, 0, 52.5, 0, true);                      // 前面パネル (y 50..55)
+  add(54, 105, 3, 0, -2.5, -13.5);                       // 底 (z -15..-12)
+  add(3, 105, 30, -28.5, -2.5, 0); add(3, 105, 30, 28.5, -2.5, 0);   // 側板
+  add(54, 3, 30, 0, -53.5, 0);                           // 背板
+  const merged = mergeGeometries(parts, false); merged.clearGroups();
+  let off = 0;
+  parts.forEach((g, i) => { const n = g.index.count; if (isFront[i]) for (let f = 0; f < 6; f++) merged.addGroup(off + f * 6, 6, f === 2 ? 1 : 0); else merged.addGroup(off, n, 0); off += n; });
+  return merged;
+}
+
 export function createDrawers(world, drawers, mats) {
   const pickables = [], active = new Set();
   const frameGeo = mergeGeometries(BARS.map(([lx, ly, lz, w, h, d]) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(lx, ly, lz); return g; }));
@@ -24,10 +43,8 @@ export function createDrawers(world, drawers, mats) {
   }
   for (let v = 0; v < 4; v++) {
     const list = drawers.filter(d => d.variant === v); if (!list.length) continue;
-    const g = new THREE.BoxGeometry(60, 110, 30);                       // 局所: x=幅60 / y=奥行110(+y=前面) / z=高さ30
-    const uv = g.getAttribute('uv');
-    for (let m = 0; m < 6; m++) for (let k = 0; k < 4; k++) { const [u, w] = plainUV(m, k, 'Z'); uv.setXY(m * 4 + k, u, w); }
-    const mesh = new THREE.InstancedMesh(g, [mats.side, mats.side, mats.front[v], mats.side, mats.side, mats.side], list.length);
+    const g = trayGeometry();                                           // 局所: x=幅60 / y=奥行110(+y=前面) / z=高さ30。上が開いた箱
+    const mesh = new THREE.InstancedMesh(g, [mats.side, mats.front[v]], list.length);
     const fm = v !== 3 ? new THREE.InstancedMesh(frameGeo, mats.frame, list.length) : null;
     const recs = list.map((d, id) => { const r = { mesh, fm, id, cx: d.x + d.w / 2, cy: d.y + d.h / 2, cz: d.z + d.d / 2, a: d.angle * Math.PI / 180, amt: 0, target: 0 }; write(r); return r; });
     for (const o of [mesh, fm]) if (o) { o.frustumCulled = false; o.userData.drawerRecs = recs; world.add(o); pickables.push(o); o.computeBoundingSphere(); }
@@ -153,4 +170,22 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
       return { inside, riding: inside && (cab.moving || cab.pending !== null), cabZ: cab.z };
     },
   };
+}
+
+/** 引き出しを列ごとに連結した外接箱(当たり判定・天板用)。aabbOf(i) は gd.js の instanceAABB */
+export function drawerRuns(drawers, aabbOf) {
+  const cols = new Map();
+  for (const d of drawers) {
+    const ab = aabbOf(d), alongX = (d.angle % 180) === 0;
+    const key = (alongX ? 'x|' + Math.round(ab.cy) : 'y|' + Math.round(ab.cx));
+    const c = cols.get(key) || cols.set(key, { alongX, ivs: [], z0: 1e9, z1: -1e9, cross: alongX ? [ab.miny, ab.maxy] : [ab.minx, ab.maxx] }).get(key);
+    c.ivs.push(alongX ? [ab.minx, ab.maxx] : [ab.miny, ab.maxy]); c.z0 = Math.min(c.z0, ab.z0); c.z1 = Math.max(c.z1, ab.z1);
+  }
+  const runs = [];
+  for (const c of cols.values()) {
+    c.ivs.sort((a, b) => a[0] - b[0]);
+    let cur = null;
+    for (const iv of c.ivs) { if (cur && iv[0] <= cur[1] + 2) cur[1] = Math.max(cur[1], iv[1]); else { cur = [iv[0], iv[1]]; runs.push({ alongX: c.alongX, a0: cur[0], a1: cur[1], cross: c.cross, z0: c.z0, z1: c.z1, iv: cur }); } }
+  }
+  return runs.map(r => r.alongX ? { minx: r.iv[0], maxx: r.iv[1], miny: r.cross[0], maxy: r.cross[1], z0: r.z0, z1: r.z1 } : { minx: r.cross[0], maxx: r.cross[1], miny: r.iv[0], maxy: r.iv[1], z0: r.z0, z1: r.z1 });
 }
