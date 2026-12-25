@@ -203,7 +203,7 @@ for (const i of cubes) {
   else if (i.name === '黒壁白壁') {                                                                     // 引き出し室(貯蔵室)の壁は炭色のアクセント
     const inWing = i.x >= -3700 && i.x + i.w <= -840 && i.y >= 740 && i.y + i.h <= 2800;
     if (inWing) i.tint = '66;62;60';
-    else if (i.y >= 640 && i.y < 760 && i.h <= 120 && i.w > 300 && i.x < -600) i.faces = { ...i.faces, bottom: 'proc:charcoal' };   // 仕切り壁の南面
+    else if (i.y >= 640 && i.y < 760 && i.h <= 120 && i.w > 300 && i.x < -600) i.faces = { ...i.faces, [Math.cos(i.angle * D2R) >= 0 ? 'bottom' : 'top']: 'proc:charcoal' };   // 仕切り壁の南面
   }
   else if (i.name === '車庫') i.faces = { ...i.faces, bottom: 'garage:' + (i.x < -3000 ? 0 : i.x < -2000 ? 1 : 2) };   // 立体駐車場のゲート(実物写真)
   else if (i.name === 'Floor') i.faces = { ...i.faces, front: 'proc:carpet' };                          // 灰色の市松カーペット
@@ -253,6 +253,9 @@ function getMaterial(b) {
   if (matCache.has(key)) return matCache.get(key);
   const glass = GLASS.has(i.name);
   const opts = { color: parseTint(i.tint).multiply(i.name === 'wood' ? new THREE.Color(1.9, 1.2, 1.0) : new THREE.Color(1, 1, 1)), map: path ? texs.get(path) || null : null, side: THREE.FrontSide };
+  const white = (i.tint || '255;255;255') === '255;255;255';
+  const prio = path ? 2 : white ? 0 : 1;                          // 同じ位置の重なり面: 貼り付き > 色付き > 白
+  if (prio) { opts.polygonOffset = true; opts.polygonOffsetFactor = -prio; opts.polygonOffsetUnits = -prio; }
   if (glass) { opts.transparent = true; opts.depthWrite = false; if (!path) opts.opacity = .32; }
   else if (/\.png$/i.test(path)) opts.alphaTest = .05;
   const m = i.materialType === 'Basic' ? new THREE.MeshBasicMaterial(opts)
