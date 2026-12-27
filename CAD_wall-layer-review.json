@@ -1,0 +1,77 @@
+{
+  "source": "本社(1).svg",
+  "layers": [
+    "cls-23: black architectural outline/wall lines",
+    "cls-31: gray filled polylines"
+  ],
+  "assignment": "floor band by element bbox center in original left-to-right five-floor drawing; no transform applied",
+  "floors": [
+    {
+      "floor": "1F",
+      "cls23_architecture_lines": 100,
+      "cls31_gray_wall_polylines": 176,
+      "bbox_svg": [
+        54.72,
+        137.7,
+        686.28,
+        1035.42
+      ],
+      "svg": "CAD_1F_wall-layer-review.svg",
+      "png": "CAD_1F_wall-layer-review.png"
+    },
+    {
+      "floor": "2F",
+      "cls23_architecture_lines": 109,
+      "cls31_gray_wall_polylines": 172,
+      "bbox_svg": [
+        916.72,
+        137.7,
+        1548.28,
+        1035.42
+      ],
+      "svg": "CAD_2F_wall-layer-review.svg",
+      "png": "CAD_2F_wall-layer-review.png"
+    },
+    {
+      "floor": "3F",
+      "cls23_architecture_lines": 234,
+      "cls31_gray_wall_polylines": 337,
+      "bbox_svg": [
+        1778.72,
+        137.7,
+        2410.28,
+        1035.42
+      ],
+      "svg": "CAD_3F_wall-layer-review.svg",
+      "png": "CAD_3F_wall-layer-review.png"
+    },
+    {
+      "floor": "4F",
+      "cls23_architecture_lines": 111,
+      "cls31_gray_wall_polylines": 430,
+      "bbox_svg": [
+        2647.14,
+        137.7,
+        3272.28,
+        1035.42
+      ],
+      "svg": "CAD_4F_wall-layer-review.svg",
+      "png": "CAD_4F_wall-layer-review.png"
+    },
+    {
+      "floor": "5F",
+      "cls23_architecture_lines": 98,
+      "cls31_gray_wall_polylines": 196,
+      "bbox_svg": [
+        3509.14,
+        137.7,
+        4134.28,
+        1035.42
+      ],
+      "svg": "CAD_5F_wall-layer-review.svg",
+      "png": "CAD_5F_wall-layer-review.png"
+    }
+  ],
+  "total_cls31": 1311,
+  "note": "cls-31 is visibly composed of repeated wall-shaped gray polylines. It is a wall-body candidate layer, not yet converted to 3D; openings and exact closed-region topology still require validation."
+}
