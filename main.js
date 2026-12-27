@@ -374,8 +374,9 @@ const setClip = v => { clip = v; $('#clipBtn').textContent = '壁: ' + (v ? 'ON'
 $('#clipBtn').onclick = () => setClip(!clip);
 
 // ---------------- 床の当たり判定: 上面が水平な立方体の上に立つ(段差・階段・落下) ----------------
+// 4F(z=1000)・5F(z=1500)の屋根兼床スラブも歩行面として登録する。
 const NOT_FLOOR = new Set(['商品棚', 'Camera', 'ガラス', '窓', '屋根', '家具', '装飾', '引出枠']);
-const floorBoxes = bakeList.filter(i => !NOT_FLOOR.has(i.name) || (i.name === '屋根' && i.z >= 450 && i.z <= 520) && i.rx % 180 === 0 && i.ry % 180 === 0 && i.w > 5 && i.h > 5).map(i => ({
+const floorBoxes = bakeList.filter(i => !NOT_FLOOR.has(i.name) || (i.name === '屋根' && i.z >= 450 && i.z <= 1520) && i.rx % 180 === 0 && i.ry % 180 === 0 && i.w > 5 && i.h > 5).map(i => ({
   cx: i.x + i.w / 2, cy: i.y + i.h / 2, hw: i.w / 2, hh: i.h / 2, a: i.angle * D2R, top: (i.z + i.d) / 100,
 }));
 const STEP_UP = 0.6, GRAVITY = 24, FALL_LIMIT = -60;
