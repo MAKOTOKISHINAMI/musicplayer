@@ -1,0 +1,49 @@
+{
+  "source": "本社(1).svg",
+  "layer": "cls-31",
+  "input_triangles": 1311,
+  "method": "Shapely union of filled triangular polylines; no extrapolation or rectangle filling",
+  "floors": [
+    {
+      "floor": "1F",
+      "input_triangles": 176,
+      "merged_components": 9,
+      "union_area_svg_units2": 42401.85,
+      "svg": "CAD_1F_wall-union.svg",
+      "png": "CAD_1F_wall-union.png"
+    },
+    {
+      "floor": "2F",
+      "input_triangles": 172,
+      "merged_components": 7,
+      "union_area_svg_units2": 44673.07,
+      "svg": "CAD_2F_wall-union.svg",
+      "png": "CAD_2F_wall-union.png"
+    },
+    {
+      "floor": "3F",
+      "input_triangles": 337,
+      "merged_components": 11,
+      "union_area_svg_units2": 39073.14,
+      "svg": "CAD_3F_wall-union.svg",
+      "png": "CAD_3F_wall-union.png"
+    },
+    {
+      "floor": "4F",
+      "input_triangles": 430,
+      "merged_components": 11,
+      "union_area_svg_units2": 38884.52,
+      "svg": "CAD_4F_wall-union.svg",
+      "png": "CAD_4F_wall-union.png"
+    },
+    {
+      "floor": "5F",
+      "input_triangles": 196,
+      "merged_components": 12,
+      "union_area_svg_units2": 29489.82,
+      "svg": "CAD_5F_wall-union.svg",
+      "png": "CAD_5F_wall-union.png"
+    }
+  ],
+  "warning": "The source layer is gray filled geometry, interpreted as wall-mass candidates. Union preserves only the supplied filled areas; architectural meaning still requires visual confirmation."
+}
