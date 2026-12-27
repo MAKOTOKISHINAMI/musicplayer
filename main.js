@@ -456,7 +456,10 @@ const elevPick = [...elev.pickables, ...doorRecs.filter(d => d.kind === 'elev').
   const podium = new THREE.Mesh(g, [sideM, new THREE.MeshStandardMaterial({ map: texs.get('assets/image/IMG_9807.jpeg'), color: 0xb0b0b8, roughness: .8, metalness: 0 }), sideM]);
   podium.position.set(cx, cy, z0 + H / 2); world.add(podium);
   const pg = new THREE.CylinderGeometry(130, 130, 1.5, 64); pg.rotateX(Math.PI / 2);
-  const pool = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0x3d97e6 })); pool.position.set(cx, cy + 190, z0 + H + .75); world.add(pool);
+  const pool = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0x3d97e6 }));
+  // 水盤は円形台の中心に配置。階段の最下段（中心 y≈1588）に重ならないようにし、
+  // 台座の床判定（半径 R）を維持して水盤上へ落下しない構造にする。
+  pool.position.set(cx, cy, z0 + H + .75); world.add(pool);
   floorBoxes.push({ cx, cy, r: R, top: (z0 + H) / 100 });
 }
 // タップ/クリックで操作
