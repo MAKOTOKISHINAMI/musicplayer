@@ -219,7 +219,15 @@ cubes.push(...buildProps());
 const drawerInsts = cubes.filter(i => i.name === '商品棚');
 for (const i of drawerInsts) { i.angle = (i.angle + 180) % 360; i.variant = drawerVariant(i); }   // 元データは正面が内側 → 180°回して通路側へ
 const doorInsts = cubes.filter(i => i.name === '自動ドア' || i.name === 'ドア');
-const elevDoorInsts = cubes.filter(i => i.name === '扉' && i.x > -700 && i.x < -200 && i.z < 1000);
+// エレベーター乗り場扉。元データにある1〜3Fの扉形状を基準に、図面にある4F・5Fの停止階にも同じ寸法で設置。
+const elevDoorTemplate = cubes.find(i => i.name === '扉' && i.x > -700 && i.x < -200 && i.z > 600 && i.z < 800);
+if (elevDoorTemplate) {
+  for (const z of [1190, 1690]) {
+    if (!cubes.some(i => i.name === '扉' && i.x > -700 && i.x < -200 && Math.abs(i.z - z) < 30))
+      cubes.push({ ...elevDoorTemplate, z });
+  }
+}
+const elevDoorInsts = cubes.filter(i => i.name === '扉' && i.x > -700 && i.x < -200 && i.z < 1800);
 const elevFloorInsts = cubes.filter(i => i.name === 'エレベーター床');
 const dynInsts = new Set([...drawerInsts, ...doorInsts, ...elevDoorInsts, ...elevFloorInsts]);
 const bakeList = cubes.filter(i => !dynInsts.has(i));
@@ -433,7 +441,8 @@ for (const i of doorInsts) {
   doorRecs.push({ group: pivot, kind: 'swing', axis: ax, dir: 1, len: 0, aabb: ab, center: { x: ab.cx, y: ab.cy }, nrm: { x: -u.y, y: u.x } });
 }
 for (const i of elevDoorInsts) {                                // エレベーターの乗り場の扉(左右に割れて開く)
-  const k = i.z < -100 ? 0 : i.z < 300 ? 1 : 2, hw = i.w / 2;
+  const landingCenters = [-280, 225, 690, 1190, 1690];
+  const k = landingCenters.reduce((best, z, idx) => Math.abs(i.z - z) < Math.abs(i.z - landingCenters[best]) ? idx : best, 0), hw = i.w / 2;
   doorsByFloor[k] = { aabb: instanceAABB(i) };
   [[i.x, -1], [i.x + hw, 1]].forEach(([x, dir]) => {
     const half = { ...i, x, w: hw }, hab = instanceAABB(half), grp = bakeInstanceGroup(half);
@@ -443,7 +452,7 @@ for (const i of elevDoorInsts) {                                // エレベー�
   });
 }
 const elev = createElevator(world, { x0: -612, x1: -135, y0: -436, y1: -61, doorX0: -502, doorX1: -275, startIdx: 1,
-  floors: [{ name: '1F', top: -490 }, { name: '2F', top: 60 }, { name: '3F', top: 510 }] }, solids, floorBoxes, doorsByFloor);
+  floors: [{ name: '1F', top: -490 }, { name: '2F', top: 60 }, { name: '3F', top: 510 }, { name: '4F', top: 1010 }, { name: '5F', top: 1510 }] }, solids, floorBoxes, doorsByFloor);
 const doorSys = createDoors(world, doorRecs, solids);
 const elevPick = [...elev.pickables, ...doorRecs.filter(d => d.kind === 'elev').map(d => d.group)];
 // 螺旋階段の足元の円形の台座と水盤
