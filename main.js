@@ -448,7 +448,7 @@ const doorSys = createDoors(world, doorRecs, solids);
 const elevPick = [...elev.pickables, ...doorRecs.filter(d => d.kind === 'elev').map(d => d.group)];
 // 螺旋階段の足元の円形の台座と水盤
 {
-  const R = 400, cx = 225, cy = 1330, z0 = -490, H = 20;
+  const R = 400, cx = 225, cy = 1230, z0 = -490, H = 20; // 円形台座を奥へ約1m移動
   const g = new THREE.CylinderGeometry(R, R, H, 96); g.rotateX(Math.PI / 2);
   const pos = g.getAttribute('position'), nor = g.getAttribute('normal'), uv = g.getAttribute('uv');
   for (let k = 0; k < pos.count; k++) if (nor.getZ(k) > .9) uv.setXY(k, (pos.getX(k) + cx) / 110, (pos.getY(k) + cy) / 113);   // 上面は大理石をタイル状に
@@ -456,7 +456,8 @@ const elevPick = [...elev.pickables, ...doorRecs.filter(d => d.kind === 'elev').
   const podium = new THREE.Mesh(g, [sideM, new THREE.MeshStandardMaterial({ map: texs.get('assets/image/IMG_9807.jpeg'), color: 0xb0b0b8, roughness: .8, metalness: 0 }), sideM]);
   podium.position.set(cx, cy, z0 + H / 2); world.add(podium);
   const pg = new THREE.CylinderGeometry(130, 130, 1.5, 64); pg.rotateX(Math.PI / 2);
-  const pool = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0x3d97e6 })); pool.position.set(cx, cy + 190, z0 + H + .75); world.add(pool);
+  // 水盤は台座の下に隠し、青い水面が見えないようにする
+  const pool = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0x3d97e6 })); pool.position.set(cx, cy + 190, z0 - 2); world.add(pool);
   floorBoxes.push({ cx, cy, r: R, top: (z0 + H) / 100 });
 }
 // タップ/クリックで操作
