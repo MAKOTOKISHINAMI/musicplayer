@@ -219,15 +219,7 @@ cubes.push(...buildProps());
 const drawerInsts = cubes.filter(i => i.name === '商品棚');
 for (const i of drawerInsts) { i.angle = (i.angle + 180) % 360; i.variant = drawerVariant(i); }   // 元データは正面が内側 → 180°回して通路側へ
 const doorInsts = cubes.filter(i => i.name === '自動ドア' || i.name === 'ドア');
-// エレベーター乗り場扉。元データにある1〜3Fの扉形状を基準に、図面にある4F・5Fの停止階にも同じ寸法で設置。
-const elevDoorTemplate = cubes.find(i => i.name === '扉' && i.x > -700 && i.x < -200 && i.z > 600 && i.z < 800);
-if (elevDoorTemplate) {
-  for (const z of [1190, 1690]) {
-    if (!cubes.some(i => i.name === '扉' && i.x > -700 && i.x < -200 && Math.abs(i.z - z) < 30))
-      cubes.push({ ...elevDoorTemplate, z });
-  }
-}
-const elevDoorInsts = cubes.filter(i => i.name === '扉' && i.x > -700 && i.x < -200 && i.z < 1800);
+const elevDoorInsts = cubes.filter(i => i.name === '扉' && i.x > -700 && i.x < -200 && i.z < 1000);
 const elevFloorInsts = cubes.filter(i => i.name === 'エレベーター床');
 const dynInsts = new Set([...drawerInsts, ...doorInsts, ...elevDoorInsts, ...elevFloorInsts]);
 const bakeList = cubes.filter(i => !dynInsts.has(i));
@@ -374,9 +366,8 @@ const setClip = v => { clip = v; $('#clipBtn').textContent = '壁: ' + (v ? 'ON'
 $('#clipBtn').onclick = () => setClip(!clip);
 
 // ---------------- 床の当たり判定: 上面が水平な立方体の上に立つ(段差・階段・落下) ----------------
-// 4F(z=1000)・5F(z=1500)の屋根兼床スラブも歩行面として登録する。
 const NOT_FLOOR = new Set(['商品棚', 'Camera', 'ガラス', '窓', '屋根', '家具', '装飾', '引出枠']);
-const floorBoxes = bakeList.filter(i => !NOT_FLOOR.has(i.name) || (i.name === '屋根' && i.z >= 450 && i.z <= 1520) && i.rx % 180 === 0 && i.ry % 180 === 0 && i.w > 5 && i.h > 5).map(i => ({
+const floorBoxes = bakeList.filter(i => !NOT_FLOOR.has(i.name) || (i.name === '屋根' && i.z >= 450 && i.z <= 520) && i.rx % 180 === 0 && i.ry % 180 === 0 && i.w > 5 && i.h > 5).map(i => ({
   cx: i.x + i.w / 2, cy: i.y + i.h / 2, hw: i.w / 2, hh: i.h / 2, a: i.angle * D2R, top: (i.z + i.d) / 100,
 }));
 const STEP_UP = 0.6, GRAVITY = 24, FALL_LIMIT = -60;
@@ -442,8 +433,7 @@ for (const i of doorInsts) {
   doorRecs.push({ group: pivot, kind: 'swing', axis: ax, dir: 1, len: 0, aabb: ab, center: { x: ab.cx, y: ab.cy }, nrm: { x: -u.y, y: u.x } });
 }
 for (const i of elevDoorInsts) {                                // エレベーターの乗り場の扉(左右に割れて開く)
-  const landingCenters = [-280, 225, 690, 1190, 1690];
-  const k = landingCenters.reduce((best, z, idx) => Math.abs(i.z - z) < Math.abs(i.z - landingCenters[best]) ? idx : best, 0), hw = i.w / 2;
+  const k = i.z < -100 ? 0 : i.z < 300 ? 1 : 2, hw = i.w / 2;
   doorsByFloor[k] = { aabb: instanceAABB(i) };
   [[i.x, -1], [i.x + hw, 1]].forEach(([x, dir]) => {
     const half = { ...i, x, w: hw }, hab = instanceAABB(half), grp = bakeInstanceGroup(half);
@@ -453,7 +443,7 @@ for (const i of elevDoorInsts) {                                // エレベー�
   });
 }
 const elev = createElevator(world, { x0: -612, x1: -135, y0: -436, y1: -61, doorX0: -502, doorX1: -275, startIdx: 1,
-  floors: [{ name: '1F', top: -490 }, { name: '2F', top: 60 }, { name: '3F', top: 510 }, { name: '4F', top: 1010 }, { name: '5F', top: 1510 }] }, solids, floorBoxes, doorsByFloor);
+  floors: [{ name: '1F', top: -490 }, { name: '2F', top: 60 }, { name: '3F', top: 510 }] }, solids, floorBoxes, doorsByFloor);
 const doorSys = createDoors(world, doorRecs, solids);
 const elevPick = [...elev.pickables, ...doorRecs.filter(d => d.kind === 'elev').map(d => d.group)];
 // 螺旋階段の足元の円形の台座と水盤
@@ -466,10 +456,7 @@ const elevPick = [...elev.pickables, ...doorRecs.filter(d => d.kind === 'elev').
   const podium = new THREE.Mesh(g, [sideM, new THREE.MeshStandardMaterial({ map: texs.get('assets/image/IMG_9807.jpeg'), color: 0xb0b0b8, roughness: .8, metalness: 0 }), sideM]);
   podium.position.set(cx, cy, z0 + H / 2); world.add(podium);
   const pg = new THREE.CylinderGeometry(130, 130, 1.5, 64); pg.rotateX(Math.PI / 2);
-  const pool = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0x3d97e6 }));
-  // 水盤は円形台の中心に配置。階段の最下段（中心 y≈1588）に重ならないようにし、
-  // 台座の床判定（半径 R）を維持して水盤上へ落下しない構造にする。
-  pool.position.set(cx, cy, z0 + H + .75); world.add(pool);
+  const pool = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0x3d97e6 })); pool.position.set(cx, cy + 190, z0 + H + .75); world.add(pool);
   floorBoxes.push({ cx, cy, r: R, top: (z0 + H) / 100 });
 }
 // タップ/クリックで操作
