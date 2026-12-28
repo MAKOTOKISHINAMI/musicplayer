@@ -446,17 +446,17 @@ const elev = createElevator(world, { x0: -612, x1: -135, y0: -436, y1: -61, door
   floors: [{ name: '1F', top: -490 }, { name: '2F', top: 60 }, { name: '3F', top: 510 }, { name: '4F', top: 1010 }, { name: '5F', top: 1510 }] }, solids, floorBoxes, doorsByFloor);
 const doorSys = createDoors(world, doorRecs, solids);
 const elevPick = [...elev.pickables, ...doorRecs.filter(d => d.kind === 'elev').map(d => d.group)];
-// 螺旋階段の足元の円形の台座と水盤
+// 1F：正面自動ドアから入って左側（階段側）へ移動した円形台座と水盤
 {
-  const R = 150, cx = 225, cy = 1230, z0 = -490, H = 20; // 台座直径3m。既存位置を維持
+  const R = 225, cx = 225, cy = 1650, z0 = -490, H = 20; // 1F正面自動ドアから入って左側（階段側）へ移動。台座直径4.5m
   const g = new THREE.CylinderGeometry(R, R, H, 96); g.rotateX(Math.PI / 2);
   const pos = g.getAttribute('position'), nor = g.getAttribute('normal'), uv = g.getAttribute('uv');
   for (let k = 0; k < pos.count; k++) if (nor.getZ(k) > .9) uv.setXY(k, (pos.getX(k) + cx) / 110, (pos.getY(k) + cy) / 113);   // 上面は大理石をタイル状に
   const sideM = new THREE.MeshStandardMaterial({ color: 0x3a3a40, roughness: .9, metalness: 0 });
   const podium = new THREE.Mesh(g, [sideM, new THREE.MeshStandardMaterial({ map: texs.get('assets/image/IMG_9807.jpeg'), color: 0xb0b0b8, roughness: .8, metalness: 0 }), sideM]);
   podium.position.set(cx, cy, z0 + H / 2); world.add(podium);
-  const pg = new THREE.CylinderGeometry(75, 75, 1.5, 64); pg.rotateX(Math.PI / 2);
-  // 直径1.5mの水盤を台座の中央・上面に表示
+  const pg = new THREE.CylinderGeometry(112.5, 112.5, 1.5, 64); pg.rotateX(Math.PI / 2);
+  // 直径2.25mの水盤を台座の中央・上面に表示
   const pool = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color: 0x3d97e6 })); pool.position.set(cx, cy, z0 + H + 0.75); world.add(pool);
   floorBoxes.push({ cx, cy, r: R, top: (z0 + H + 1.5) / 100 });
 }
