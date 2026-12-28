@@ -6,6 +6,15 @@ import { buildProps } from './props.js';
 
 const $ = s => document.querySelector(s);
 const status = $('#status'), loadtext = $('#loadtext');
+const BUILD_VERSION = 'Ver.31';
+// 読み込み失敗時に無限ローディングにならないよう、通信に上限時間を設ける。
+async function fetchJSON(path, timeoutMs = 20000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try { const r = await fetch(path + (path.includes('?') ? '&' : '?') + 'v=31', { cache: 'no-store', signal: controller.signal }); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return await r.json(); }
+  finally { clearTimeout(timer); }
+}
+function showLoadError(err) { console.error(err); const e = $('#loaderror'); if (e) { e.style.display = 'block'; e.textContent = '読み込みに失敗しました。通信状態を確認して再読み込みしてください。 (' + (err?.message || '不明なエラー') + ')'; } if (loadtext) loadtext.textContent = '読み込みエラー'; }
 
 // ---------------- 元プロジェクトから取れなかった設定(必要ならここを調整) ----------------
 // 面テクスチャを「タイル状に繰り返す」立方体。scene-data.json には繰り返し設定が含まれていないため推定。
@@ -43,11 +52,11 @@ world.matrix.copy(GD_TO_THREE);
 scene.add(world);
 
 // ---------------- データ ----------------
-const data = await fetch('./scene-data.json').then(r => r.json());
+const data = await fetchJSON('./scene-data.json');
 const enc = p => encodeURI(p);
 
 // テクスチャ(縮小画像を textures.json に内蔵。元画像サイズはタイル計算用に保持)
-const TEX = await fetch('./textures.json').then(r => r.json());
+const TEX = await fetchJSON('./textures.json');
 const texLoader = new THREE.TextureLoader();
 const texCache = new Map();
 const anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
@@ -454,7 +463,7 @@ const solids = bakeList.filter(i => SOLID.has(i.name)).map(i => ({
 // ---------------- 3Dモデル (元GLBを軽量化して頂点カラーに焼き込んだもの) ----------------
 const b64 = str => { const bin = atob(str), u = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k); return u.buffer; };
 const lin = new Float32Array(256); for (let k = 0; k < 256; k++) { const c = k / 255; lin[k] = c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); }
-const MODELS = await fetch('./models.json').then(r => r.json());
+const MODELS = await fetchJSON('./models.json');
 const modelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, metalness: 0, side: THREE.DoubleSide });
 const KEEP_MODELS = new Set(['棚', '棚黒', '扉2']);          // ガンダム・車・機械などのGLBは一旦削除
 const modelInsts = data.instances.filter(i => i.kind === 'model' && i.model && MODELS[i.model] && KEEP_MODELS.has(i.name));
@@ -485,7 +494,7 @@ for (const i of modelInsts) {
 const passatInst = data.instances.find(i => i.kind === 'model' && i.name === 'パサート' && i.model);
 if (passatInst) {
   try {
-    const gltf = await new GLTFLoader().loadAsync('./' + encodeURI(passatInst.model));
+    const gltf = await Promise.race([new GLTFLoader().loadAsync('./' + encodeURI(passatInst.model)), new Promise((_, reject) => setTimeout(() => reject(new Error('車両モデルの読み込みがタイムアウトしました')), 12000))]);
     const car = placeModel(gltf.scene, passatInst, data.objects[passatInst.name], instanceSize(passatInst));
     car.name = 'passat-display';
     driveCar = car; car.userData.driveYaw = car.rotation.y;
