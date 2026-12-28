@@ -6,12 +6,12 @@ import { buildProps } from './props.js';
 
 const $ = s => document.querySelector(s);
 const status = $('#status'), loadtext = $('#loadtext');
-const BUILD_VERSION = 'Ver.31';
+const BUILD_VERSION = 'Ver.32';
 // 読み込み失敗時に無限ローディングにならないよう、通信に上限時間を設ける。
 async function fetchJSON(path, timeoutMs = 20000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try { const r = await fetch(path + (path.includes('?') ? '&' : '?') + 'v=31', { cache: 'no-store', signal: controller.signal }); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return await r.json(); }
+  try { const r = await fetch(path + (path.includes('?') ? '&' : '?') + 'v=32', { cache: 'no-store', signal: controller.signal }); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return await r.json(); }
   finally { clearTimeout(timer); }
 }
 function showLoadError(err) { console.error(err); const e = $('#loaderror'); if (e) { e.style.display = 'block'; e.textContent = '読み込みに失敗しました。通信状態を確認して再読み込みしてください。 (' + (err?.message || '不明なエラー') + ')'; } if (loadtext) loadtext.textContent = '読み込みエラー'; }
@@ -63,9 +63,12 @@ const anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
 async function loadTex(path) {
   if (texCache.has(path)) return texCache.get(path);
   const e = TEX[path];
-  const p = e ? texLoader.loadAsync(e.src).then(t => {
+  const p = e ? Promise.race([
+    texLoader.loadAsync(e.src),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('画像読み込みタイムアウト: ' + path)), 12000))
+  ]).then(t => {
     t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anisotropy; return t;
-  }).catch(() => null) : Promise.resolve(null);
+  }).catch(err => { console.warn('テクスチャをスキップします', path, err); return null; }) : Promise.resolve(null);
   texCache.set(path, p); return p;
 }
 
