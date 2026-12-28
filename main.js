@@ -198,7 +198,7 @@ for (const i of cubes) {
     i.visible = { ...i.visible, back: true };
     const tex = i.x < -3000 ? 'proc:concrete' : i.z < 750 ? 'proc:ceiling' : i.z < 1250 ? 'proc:ceilGreen' : 'proc:ceilBlue';   // 2F黒 / 3F緑 / 4F濃青
     i.faces = { ...i.faces, back: tex };
-    if (i.z <= 520) i.faces.front = 'proc:walnut';                                                    // 3階の床(上面)
+    i.faces.front = 'proc:walnut';                                                                    // 3F〜5Fの床上面。ベランダと室内の木目を連続させる
   }
   else if (i.name === '黒壁白壁') {                                                                     // 引き出し室(貯蔵室)の壁は炭色のアクセント
     const inWing = i.x >= -3700 && i.x + i.w <= -840 && i.y >= 740 && i.y + i.h <= 2800;
