@@ -6,12 +6,12 @@ import { buildProps } from './props.js';
 
 const $ = s => document.querySelector(s);
 const status = $('#status'), loadtext = $('#loadtext');
-const BUILD_VERSION = 'Ver.36';
+const BUILD_VERSION = 'Ver.37';
 // 読み込み失敗時に無限ローディングにならないよう、通信に上限時間を設ける。
 async function fetchJSON(path, timeoutMs = 20000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try { const r = await fetch(path + (path.includes('?') ? '&' : '?') + 'v=36', { cache: 'no-store', signal: controller.signal }); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return await r.json(); }
+  try { const r = await fetch(path + (path.includes('?') ? '&' : '?') + 'v=37', { cache: 'no-store', signal: controller.signal }); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return await r.json(); }
   finally { clearTimeout(timer); }
 }
 function showLoadError(err) { console.error(err); const e = $('#loaderror'); if (e) { e.style.display = 'block'; e.textContent = '読み込みに失敗しました。通信状態を確認して再読み込みしてください。 (' + (err?.message || '不明なエラー') + ')'; } if (loadtext) loadtext.textContent = '読み込みエラー'; }
@@ -209,6 +209,16 @@ function carpetTexture() {
   return toTex(c);
 }
 const cubes = data.instances.filter(i => i.kind === 'cube' && !HIDDEN.has(i.name));
+// 道路と重なっていた1Fのクリーム色Floorを分割し、道路の下に残らないようにする。
+// 対象は実データのFloor (-3500,700,0,2625,1925,50)。道路部分だけを切り欠く。
+for (let n=cubes.length-1;n>=0;n--) {
+  const f=cubes[n];
+  if (f.name==='Floor' && f.x===-3500 && f.y===700 && f.w===2625 && f.h===1925) {
+    cubes.splice(n,1);
+    const add=(x,y,w,h)=>{ if(w>1&&h>1) cubes.push({...f,x,y,w,h}); };
+    add(f.x,f.y,f.w,300);                 // 北側の残り床
+  }
+}
 // 昇降式駐車台は固定メッシュに焼き込まず、操作で上下する独立3D部品として生成する。
 const garageLiftInsts = cubes.filter(i => i.name === '車庫');
 // 実物の写真に合わせた補正 (不要なら該当行を消すと元データどおりに戻る)
@@ -331,36 +341,29 @@ for (const b of batches.values()) {
 
 
 
-// ---------------- Bang & Olufsen風ステレオ（1F階高の約1/3） ----------------
+// ---------------- Bang & Olufsen風ステレオ（GD座標・1F階高の約1/3） ----------------
 {
+  // worldはGD座標を100分の1に変換するため、寸法・位置ともGD単位で指定する。
   const rig = new THREE.Group();
   const black = new THREE.MeshStandardMaterial({color:0x101113,metalness:.48,roughness:.28});
   const black2 = new THREE.MeshStandardMaterial({color:0x292c2f,metalness:.62,roughness:.24});
   const silver = new THREE.MeshStandardMaterial({color:0xb8bec2,metalness:.86,roughness:.2});
   const cone = new THREE.MeshStandardMaterial({color:0x050607,metalness:.35,roughness:.4});
-  const z0=0.60, H=1.80; // 1F階高のおよそ1/3（GD換算で約180）
-  // 中央のメインユニット
-  const center=new THREE.Mesh(new THREE.BoxGeometry(.48,.34,H),black); center.position.set(-2.15,.35,z0+H/2); rig.add(center);
-  const trim=new THREE.Mesh(new THREE.BoxGeometry(.50,.025,H*.96),silver); trim.position.set(-2.15,.18,z0+H/2); rig.add(trim);
-  // 中央ユニットの6つの円形ドライバー（縦一列）
-  for(let k=0;k<6;k++){
-    const r=k<2?.115:.09, z=z0+H-.22-k*.27;
-    const ring=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.035,40),silver); ring.rotation.x=Math.PI/2; ring.position.set(-2.15,.145,z); rig.add(ring);
-    const diaphragm=new THREE.Mesh(new THREE.CylinderGeometry(r*.78,r*.78,.04,40),cone); diaphragm.rotation.x=Math.PI/2; diaphragm.position.set(-2.15,.12,z); rig.add(diaphragm);
+  const H=167, base=8; // 1F階高約500GDの1/3
+  const box=(w,d,h,mat,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,d,h),mat);m.position.set(x,y,z);rig.add(m);return m;};
+  const disc=(r,mat,x,y,z,depth=4)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,depth,32),mat);m.rotation.x=Math.PI/2;m.position.set(x,y,z);rig.add(m);return m;};
+  // 中央の縦型メインスピーカー
+  box(48,34,H,black,0,0,base+H/2); box(50,3,H-5,silver,0,-18,base+H/2);
+  for(let k=0;k<6;k++){const r=k<2?11:9,z=base+H-22-k*25;disc(r,silver,0,-20,z,4);disc(r*.76,cone,0,-23,z,4);}
+  // 左右の細身フロアスピーカー（銀色支柱と円形ドライバー）
+  for(const x of [-72,72]){
+    box(22,25,H,black,x,0,base+H/2);
+    const stem=new THREE.Mesh(new THREE.CylinderGeometry(3.5,4.5,48,20),silver);stem.position.set(x,0,base-24);rig.add(stem);
+    const foot=new THREE.Mesh(new THREE.CylinderGeometry(17,17,3,24),black2);foot.position.set(x,0,base-48);rig.add(foot);
+    for(let k=0;k<3;k++){const z=base+H-35-k*46;disc(5.5,silver,x,-14,z,3);disc(4,cone,x,-17,z,3);}
   }
-  // 左右の細身フロアスピーカー
-  for(const x of [-2.85,-1.45]){
-    const tower=new THREE.Mesh(new THREE.BoxGeometry(.22,.25,H),black); tower.position.set(x,.35,z0+H/2); rig.add(tower);
-    const stem=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,.48,24),silver); stem.position.set(x,.35,z0-.22); rig.add(stem);
-    const foot=new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,.035,32),black2); foot.position.set(x,.35,z0-.46); rig.add(foot);
-    for(let k=0;k<3;k++){
-      const r=.055, z=z0+H-.35-k*.48;
-      const ring=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.025,32),silver); ring.rotation.x=Math.PI/2; ring.position.set(x,.215,z); rig.add(ring);
-      const d=new THREE.Mesh(new THREE.CylinderGeometry(r*.72,r*.72,.03,32),cone); d.rotation.x=Math.PI/2; d.position.set(x,.195,z); rig.add(d);
-    }
-  }
-  // 位置：旧ソファ位置より左側。建物座標に合わせて配置
-  rig.position.set(-2.1,0,0);
+  // 旧ソファ位置（x=-170付近）の左寄り。新しいソファは右端(x=245)に配置。
+  rig.position.set(-190,35,0);
   world.add(rig);
 }
 
@@ -371,14 +374,14 @@ for (const b of batches.values()) {
   const asphaltMat=new THREE.MeshBasicMaterial({map:texs.get('proc:asphalt'),side:THREE.DoubleSide,depthWrite:true,polygonOffset:true,polygonOffsetFactor:-2});
   const roadBaseMat=new THREE.MeshStandardMaterial({color:0x34383b,roughness:1,metalness:0});
   // 駐車場前の横方向道路（従来部分）
-  const road=new THREE.Mesh(new THREE.BoxGeometry(3600,1350,8),roadBaseMat); road.position.set(-2600,1675,-204); world.add(road);
-  const roadTop=new THREE.Mesh(new THREE.PlaneGeometry(3600,1350),asphaltMat);
-  roadTop.position.set(-2600,1675,-199.4); world.add(roadTop);
+  const road=new THREE.Mesh(new THREE.BoxGeometry(3600,1900,8),roadBaseMat); road.position.set(-2600,1950,-204); world.add(road);
+  const roadTop=new THREE.Mesh(new THREE.PlaneGeometry(3600,1900),asphaltMat);
+  roadTop.position.set(-2600,1950,-198.8); world.add(roadTop);
   // エントランス前へ向かう縦方向道路。横道路の左端で重ね、継ぎ目のないL字にする。
   const entranceRoad=new THREE.Mesh(new THREE.BoxGeometry(1350,1650,8),roadBaseMat);
   entranceRoad.position.set(-3725,175,-204); world.add(entranceRoad);
   const entranceRoadTop=new THREE.Mesh(new THREE.PlaneGeometry(1350,1650),asphaltMat);
-  entranceRoadTop.position.set(-3725,175,-199.2); world.add(entranceRoadTop);
+  entranceRoadTop.position.set(-3725,175,-198.8); world.add(entranceRoadTop);
   // 路面外周のみを控えめに縁取り（L字の接続部には縁を置かない）。
   const edgeMat=new THREE.MeshStandardMaterial({color:0x777b7e,roughness:.9});
   for(const x of [-800]){ const e=new THREE.Mesh(new THREE.BoxGeometry(18,1350,12),edgeMat); e.position.set(x,1675,-198); world.add(e); }
