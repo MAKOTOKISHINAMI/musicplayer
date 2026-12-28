@@ -123,18 +123,24 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
   const dl = box(woodM, doorX0, mid, y1 - 6, y1 - 1, 0, 250), dr = box(woodM, mid, doorX1, y1 - 6, y1 - 1, 0, 250);
   // 横木目は左右の可動扉自身のテクスチャだけで表現する。
   // 開扉時に開口部へ横線が残らないよう、固定の横桟は設けない。
-  // かご内の実物スイッチパネル。右側壁の内側に1F〜5Fボタンを配置する。
-  const panelM = mk(0x252c33), btnM = [0x777f88, 0x777f88, 0x777f88, 0x777f88, 0x777f88].map(c => new THREE.MeshStandardMaterial({ color: c, emissive: 0x171717, metalness: .25, roughness: .45 }));
-  const cabinPanel = box(panelM, x1 - 22, x1 - 12, y0 + 62, y0 + 300, 72, 258);
+  // かご内操作盤：扉の右隣に縦長のステンレスパネルを設置（左側面には大型ボタンを置かない）。
+  const panelM = new THREE.MeshStandardMaterial({ color: 0xbfc6ca, metalness: .86, roughness: .26 });
+  const btnM = floors.map(() => new THREE.MeshStandardMaterial({ color: 0x858e94, emissive: 0x171717, metalness: .72, roughness: .28 }));
+  const panelX0 = doorX1 + 18, panelX1 = Math.min(x1 - 14, doorX1 + 104);
+  const panelZ0 = 54, panelZ1 = 278;
+  const cabinPanel = box(panelM, panelX0, panelX1, y1 - 15, y1 - 7, panelZ0, panelZ1);
   cabinPanel.userData.elevatorPanel = true;
   const cabinButtons = floors.map((fl, k) => {
-    const row = floors.length - 1 - k, yy = y0 + 82 + row * 43;
-    const b = box(btnM[k], x1 - 30, x1 - 20, yy, yy + 30, 112, 142); b.userData.floorIndex = k; b.userData.elevatorButton = true;
+    const z = panelZ1 - 28 - k * ((panelZ1 - panelZ0 - 56) / Math.max(1, floors.length - 1));
+    // 円形の階数ボタンは操作盤の正面（扉側）を向ける。
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(10, 10, 5, 32), btnM[k]);
+    b.position.set((panelX0 + panelX1) / 2, y1 - 19, z);
+    b.userData.floorIndex = k; b.userData.elevatorButton = true; g.add(b);
     const c=document.createElement('canvas'); c.width=128; c.height=64; const q=c.getContext('2d');
-    q.fillStyle='#20262b'; q.fillRect(0,0,128,64); q.fillStyle='#f5f2ec'; q.font='bold 42px Arial'; q.textAlign='center'; q.textBaseline='middle'; q.fillText(fl.name,64,33);
+    q.clearRect(0,0,128,64); q.fillStyle='#263139'; q.font='bold 38px Arial'; q.textAlign='center'; q.textBaseline='middle'; q.fillText(fl.name,64,33);
     const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
-    const label=new THREE.Mesh(new THREE.PlaneGeometry(22,11),new THREE.MeshBasicMaterial({map:tex,transparent:true}));
-    label.rotation.y=Math.PI/2; label.position.set(x1-18,yy+15,153); g.add(label);
+    const label=new THREE.Mesh(new THREE.PlaneGeometry(18,9),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));
+    label.rotation.x=Math.PI/2; label.position.set((panelX0 + panelX1) / 2, y1 - 22, z); g.add(label);
     return b;
   });
   const dyn = [];                                                                // 動く壁(当たり判定用: 床からの相対高さ)

@@ -6,12 +6,12 @@ import { buildProps } from './props.js';
 
 const $ = s => document.querySelector(s);
 const status = $('#status'), loadtext = $('#loadtext');
-const BUILD_VERSION = 'Ver.32';
+const BUILD_VERSION = 'Ver.34';
 // 読み込み失敗時に無限ローディングにならないよう、通信に上限時間を設ける。
 async function fetchJSON(path, timeoutMs = 20000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try { const r = await fetch(path + (path.includes('?') ? '&' : '?') + 'v=32', { cache: 'no-store', signal: controller.signal }); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return await r.json(); }
+  try { const r = await fetch(path + (path.includes('?') ? '&' : '?') + 'v=33', { cache: 'no-store', signal: controller.signal }); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return await r.json(); }
   finally { clearTimeout(timer); }
 }
 function showLoadError(err) { console.error(err); const e = $('#loaderror'); if (e) { e.style.display = 'block'; e.textContent = '読み込みに失敗しました。通信状態を確認して再読み込みしてください。 (' + (err?.message || '不明なエラー') + ')'; } if (loadtext) loadtext.textContent = '読み込みエラー'; }
@@ -332,18 +332,29 @@ for (const b of batches.values()) {
 
 // ---------------- 1F道路・駐車設備の3D再現 ----------------
 {
-  // 道路は1F昇降台の上面と同じ高さ(-200GD)。駐車場前面からパサートの停車位置まで連続させる。
+  // 道路は1F昇降台の上面と同じ高さ(-200GD)。駐車場前からエントランス前へL字につなぐ。
   const roadMat=new THREE.MeshStandardMaterial({map:texs.get('proc:asphalt'),roughness:.98,metalness:0});
-  const road=new THREE.Mesh(new THREE.BoxGeometry(3600,1350,8),new THREE.MeshStandardMaterial({color:0x34383b,roughness:1,metalness:0})); road.position.set(-2600,1675,-204); world.add(road);
-  // 路面最上面にアスファルト模様を重ね、既存床とのZ-fightingで色が戻るのを防ぐ。
-  const roadTop=new THREE.Mesh(new THREE.PlaneGeometry(3600,1350),new THREE.MeshBasicMaterial({map:texs.get('proc:asphalt'),side:THREE.DoubleSide,depthWrite:true,polygonOffset:true,polygonOffsetFactor:-2}));
+  const asphaltMat=new THREE.MeshBasicMaterial({map:texs.get('proc:asphalt'),side:THREE.DoubleSide,depthWrite:true,polygonOffset:true,polygonOffsetFactor:-2});
+  const roadBaseMat=new THREE.MeshStandardMaterial({color:0x34383b,roughness:1,metalness:0});
+  // 駐車場前の横方向道路（従来部分）
+  const road=new THREE.Mesh(new THREE.BoxGeometry(3600,1350,8),roadBaseMat); road.position.set(-2600,1675,-204); world.add(road);
+  const roadTop=new THREE.Mesh(new THREE.PlaneGeometry(3600,1350),asphaltMat);
   roadTop.position.set(-2600,1675,-199.4); world.add(roadTop);
-  // 路面の端を控えめに縁取り
+  // エントランス前へ向かう縦方向道路。横道路の左端で重ね、継ぎ目のないL字にする。
+  const entranceRoad=new THREE.Mesh(new THREE.BoxGeometry(1350,1650,8),roadBaseMat);
+  entranceRoad.position.set(-3725,175,-204); world.add(entranceRoad);
+  const entranceRoadTop=new THREE.Mesh(new THREE.PlaneGeometry(1350,1650),asphaltMat);
+  entranceRoadTop.position.set(-3725,175,-199.2); world.add(entranceRoadTop);
+  // 路面外周のみを控えめに縁取り（L字の接続部には縁を置かない）。
   const edgeMat=new THREE.MeshStandardMaterial({color:0x777b7e,roughness:.9});
-  for(const x of [-4400,-800]){ const e=new THREE.Mesh(new THREE.BoxGeometry(18,1350,12),edgeMat); e.position.set(x,1675,-198); world.add(e); }
+  for(const x of [-800]){ const e=new THREE.Mesh(new THREE.BoxGeometry(18,1350,12),edgeMat); e.position.set(x,1675,-198); world.add(e); }
+  const entranceEdge=new THREE.Mesh(new THREE.BoxGeometry(18,1650,12),edgeMat); entranceEdge.position.set(-4400,175,-198); world.add(entranceEdge);
+  const entranceEnd=new THREE.Mesh(new THREE.BoxGeometry(1350,18,12),edgeMat); entranceEnd.position.set(-3725,-650,-198); world.add(entranceEnd);
   // IMG_6894 2.pngを参考に、下部が鋼板・上部が格子の昇降式ゲートをThree.jsで構成
   const gateMat=new THREE.MeshStandardMaterial({color:0x969995,metalness:.58,roughness:.62});
   const gateEdgeMat=new THREE.MeshStandardMaterial({color:0x777e7c,metalness:.68,roughness:.48});
+  // 道路側の操作盤プレート用ステンレス材質（Ver.32で未定義参照になっていた railMat を定義）
+  const railMat=new THREE.MeshStandardMaterial({color:0xb7bdc0,metalness:.72,roughness:.38});
   const grilleMat=new THREE.MeshStandardMaterial({color:0xb8bbb5,metalness:.62,roughness:.5});
   const darkMat=new THREE.MeshStandardMaterial({color:0x171a19,roughness:.95});
   const shutterSpecs=garageShutterInsts.map(i=>({x:i.x,y:i.y,z:-200,w:i.w,h:1225}));
@@ -422,8 +433,8 @@ for (const b of batches.values()) {
 // ---------------- 3台分の昇降式駐車台（アルミ縞板・上下操作） ----------------
 window.garageLifts = [];
 const liftTopZ = -200, liftBottomZ = -1000;
-const liftTopMat = new THREE.MeshStandardMaterial({map:texs.get('proc:aluminum'),color:0xffffff,metalness:.55,roughness:.48});
-const liftSideMat = new THREE.MeshStandardMaterial({color:0x8f999f,metalness:.72,roughness:.38});
+const liftTopMat = new THREE.MeshStandardMaterial({map:texs.get('proc:aluminum'),color:0xe2e7ea,metalness:.78,roughness:.30});
+const liftSideMat = new THREE.MeshStandardMaterial({color:0xb3bcc1,metalness:.82,roughness:.30});
 for (const i of garageLiftInsts) {
   const g = new THREE.Group();
   const platform = new THREE.Mesh(new THREE.BoxGeometry(i.w,i.h,i.d),[liftSideMat,liftSideMat,liftSideMat,liftSideMat,liftTopMat,liftSideMat]);
@@ -501,7 +512,7 @@ if (passatInst) {
     const car = placeModel(gltf.scene, passatInst, data.objects[passatInst.name], instanceSize(passatInst));
     car.name = 'passat-display';
     driveCar = car; car.userData.driveYaw = car.rotation.y;
-    // アスファルト路面の上面(-199.4 GD)に車体下面を合わせる（モデル高さ約535）
+    // パサート直下も駐車場前道路と同じ連続アスファルト面（x=-4400..-800 / y=1000..2350）。車体下面を路面上面に合わせる。
     car.position.z = -199.4 + instanceSize(passatInst)[2] / 2;
     world.add(car);
     modelObjs.push({ o: car, x: passatInst.x / 100, z: passatInst.y / 100, r: Math.max(...instanceSize(passatInst)) / 100 });
