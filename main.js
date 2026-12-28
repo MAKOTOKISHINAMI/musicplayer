@@ -558,7 +558,7 @@ function toggleDriving() {
   const d = Math.hypot(camera.position.x - driveCar.position.x, camera.position.z - driveCar.position.z);
   if (!driving && d > 18) { status.textContent = 'パサートに近づいて乗車してください'; return; }
   driving = !driving; driveSpeed = 0;
-  if (driving) { driveCar.userData.driveYaw = driveCar.rotation.y; status.textContent = '運転中：スティック/WASDで操作・Eで降車'; }
+  if (driving) { driveCar.userData.driveYaw = driveCar.rotation.y; status.textContent = '運転中：画面の矢印ボタンまたはWASD/矢印キーで操作'; }
   else { camera.position.set(driveCar.position.x + 3, driveCar.position.y + EYE_HEIGHT, driveCar.position.z + 3); feetY = driveCar.position.y; status.textContent = '降車しました'; }
 }
 addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyC') setClip(!clip); if (e.code === 'KeyE') { if (driveCar && (driving || Math.hypot(camera.position.x-driveCar.position.x,camera.position.z-driveCar.position.z)<18)) toggleDriving(); else interactAt(0, 0); } if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); });
@@ -584,8 +584,20 @@ function endTouch(e) {
 }
 const cv = renderer.domElement;
 // iPad用の乗車/降車ボタン
-const driveBtn = document.createElement('button'); driveBtn.textContent = '乗車'; driveBtn.style.cssText = 'position:fixed;right:18px;bottom:24px;z-index:20;padding:12px 18px;border:1px solid #fff;border-radius:12px;background:#222d;color:#fff;font-size:15px;display:none;touch-action:manipulation'; document.body.appendChild(driveBtn);
-driveBtn.addEventListener('pointerdown', e => { e.preventDefault(); toggleDriving(); });
+const driveBtn = document.createElement('button'); driveBtn.textContent = '乗車'; driveBtn.style.cssText = 'position:fixed;right:18px;bottom:24px;z-index:30;padding:12px 18px;border:1px solid #fff;border-radius:12px;background:#173b59ee;color:#fff;font-size:16px;font-weight:700;display:none;touch-action:none;'; document.body.appendChild(driveBtn);
+driveBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); toggleDriving(); });
+// iPadでも確実に運転できるよう、乗車中だけアクセル・ブレーキ・左右ハンドルを表示
+const driveControls = document.createElement('div');
+driveControls.style.cssText = 'position:fixed;right:16px;bottom:18px;z-index:29;display:none;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,54px);gap:7px;touch-action:none;';
+const driveKeys = [['ArrowLeft','◀',0,1],['ArrowUp','▲',1,0],['ArrowRight','▶',2,1],['ArrowDown','▼',1,1]];
+for (const [code,label,col,row] of driveKeys) {
+  const b=document.createElement('button'); b.type='button'; b.textContent=label; b.style.cssText=`grid-column:${col+1};grid-row:${row+1};border:1px solid #fff;border-radius:13px;background:#173b59dd;color:#fff;font-size:24px;font-weight:700;touch-action:none;`;
+  const down=e=>{e.preventDefault();e.stopPropagation();keys[code]=true;};
+  const up=e=>{e.preventDefault();e.stopPropagation();keys[code]=false;};
+  b.addEventListener('pointerdown',down); b.addEventListener('pointerup',up); b.addEventListener('pointercancel',up); b.addEventListener('lostpointercapture',up); b.addEventListener('pointerleave',up);
+  driveControls.appendChild(b);
+}
+document.body.appendChild(driveControls);
 const taps = new Map();
 cv.addEventListener('pointerdown', e => {
   if (e.pointerType !== 'touch') return;
@@ -640,9 +652,9 @@ function animate() {
     const back = 15, h = 6;
     const target = new THREE.Vector3(driveCar.position.x + Math.sin(driveCar.rotation.y) * back, driveCar.position.y + h, driveCar.position.z + Math.cos(driveCar.rotation.y) * back);
     camera.position.lerp(target, Math.min(1, dt * 4)); camera.lookAt(driveCar.position.x, driveCar.position.y + 1.4, driveCar.position.z);
-    driveBtn.textContent = '降車'; driveBtn.style.display = 'block';
+    driveBtn.textContent = '降車'; driveBtn.style.display = 'block'; driveBtn.style.bottom = '145px'; driveControls.style.display = 'grid';
   } else {
-    if (driveCar) { const near = Math.hypot(camera.position.x-driveCar.position.x,camera.position.z-driveCar.position.z)<18; driveBtn.style.display = near ? 'block' : 'none'; driveBtn.textContent = '乗車'; }
+    if (driveCar) { const near = Math.hypot(camera.position.x-driveCar.position.x,camera.position.z-driveCar.position.z)<18; driveBtn.style.display = near ? 'block' : 'none'; driveBtn.textContent = '乗車'; driveBtn.style.bottom = '24px'; driveControls.style.display = 'none'; }
     if (ridingLock) { f = 0; s = 0; }
     const len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
     fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw)); right.set(Math.cos(yaw), 0, -Math.sin(yaw));
