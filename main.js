@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { bakeCubes, placeModel, instanceSize, parseTint, GD_TO_THREE, D2R, instanceAABB } from './gd.js';
 import { createDrawers, createDoors, createElevator, drawerRuns } from './interact.js';
 import { buildProps } from './props.js';
@@ -354,6 +355,26 @@ for (const i of modelInsts) {
   const m = models.get(i.model); if (!m) continue;
   const o = placeModel(m, i, data.objects[i.name], instanceSize(i));
   world.add(o); modelObjs.push({ o, x: i.x / 100, z: i.y / 100, r: Math.max(...instanceSize(i)) / 100 });
+}
+
+// ミニ額縁白: 元GLBの材質・テクスチャを保持して直接読み込む(軽量な商品モデル)
+// 2Fショールーム展示用と、棚上の保管用を各1点配置する。
+const miniFrameConfig = data.objects['ミニ額縁白'];
+if (miniFrameConfig) {
+  try {
+    const miniFrame = await new GLTFLoader().loadAsync('./assets/model3D/mini%20white.glb');
+    const miniFrameInstances = [
+      { name: 'ミニ額縁白', kind: 'model', x: 480, y: -370, z: 350, w: 45, h: 45, d: 12, angle: 0, rx: 0, ry: 0, rz: 0, defaultSize: [45, 45, 12] },
+      { name: 'ミニ額縁白', kind: 'model', x: 713, y: -400, z: 335, w: 36, h: 36, d: 10, angle: 0, rx: 0, ry: 0, rz: 0, defaultSize: [36, 36, 10] },
+    ];
+    for (const i of miniFrameInstances) {
+      const o = placeModel(miniFrame.scene, i, miniFrameConfig, instanceSize(i));
+      world.add(o);
+      modelObjs.push({ o, x: i.x / 100, z: i.y / 100, r: Math.max(...instanceSize(i)) / 100 });
+    }
+  } catch (err) {
+    console.warn('ミニ額縁白の読み込みに失敗しました', err);
+  }
 }
 const MODEL_VIEW_DIST = 60;   // m。これより遠いGLBは描画しない(iPad負荷対策)
 
