@@ -1,0 +1,17 @@
+{
+  "target_file": "scene-data.json",
+  "match": {
+    "name": "大王ロゴ",
+    "kind": "cube"
+  },
+  "set": {
+    "rx": -90
+  },
+  "preserve": [
+    "x, y, z and w, h, d (original size and position)",
+    "angle and ry, rz",
+    "faces.back and faces.top pointing to assets/image/IMG_6897_mirror.png",
+    "visible settings and all other scene instances"
+  ],
+  "note": "Apply this patch to the latest repository scene-data.json. Do not replace the full scene-data.json with an older backup."
+}
