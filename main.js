@@ -6,12 +6,12 @@ import { buildProps } from './props.js';
 
 const $ = s => document.querySelector(s);
 const status = $('#status'), loadtext = $('#loadtext');
-const BUILD_VERSION = 'Ver.37';
+const BUILD_VERSION = 'Ver.38';
 // 読み込み失敗時に無限ローディングにならないよう、通信に上限時間を設ける。
 async function fetchJSON(path, timeoutMs = 20000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try { const r = await fetch(path + (path.includes('?') ? '&' : '?') + 'v=37', { cache: 'no-store', signal: controller.signal }); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return await r.json(); }
+  try { const r = await fetch(path + (path.includes('?') ? '&' : '?') + 'v=38', { cache: 'no-store', signal: controller.signal }); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return await r.json(); }
   finally { clearTimeout(timer); }
 }
 function showLoadError(err) { console.error(err); const e = $('#loaderror'); if (e) { e.style.display = 'block'; e.textContent = '読み込みに失敗しました。通信状態を確認して再読み込みしてください。 (' + (err?.message || '不明なエラー') + ')'; } if (loadtext) loadtext.textContent = '読み込みエラー'; }
@@ -363,7 +363,7 @@ for (const b of batches.values()) {
     for(let k=0;k<3;k++){const z=base+H-35-k*46;disc(5.5,silver,x,-14,z,3);disc(4,cone,x,-17,z,3);}
   }
   // 旧ソファ位置（x=-170付近）の左寄り。新しいソファは右端(x=245)に配置。
-  rig.position.set(-190,35,0);
+  rig.position.set(-1080,1980,-490);
   world.add(rig);
 }
 
@@ -371,17 +371,17 @@ for (const b of batches.values()) {
 {
   // 道路は1F昇降台の上面と同じ高さ(-200GD)。駐車場前からエントランス前へL字につなぐ。
   const roadMat=new THREE.MeshStandardMaterial({map:texs.get('proc:asphalt'),roughness:.98,metalness:0});
-  const asphaltMat=new THREE.MeshBasicMaterial({map:texs.get('proc:asphalt'),side:THREE.DoubleSide,depthWrite:true,polygonOffset:true,polygonOffsetFactor:-2});
+  const asphaltMat=new THREE.MeshBasicMaterial({color:0x34383b,map:texs.get('proc:asphalt'),side:THREE.DoubleSide,depthWrite:true,polygonOffset:true,polygonOffsetFactor:-4});
   const roadBaseMat=new THREE.MeshStandardMaterial({color:0x34383b,roughness:1,metalness:0});
   // 駐車場前の横方向道路（従来部分）
   const road=new THREE.Mesh(new THREE.BoxGeometry(3600,1900,8),roadBaseMat); road.position.set(-2600,1950,-204); world.add(road);
   const roadTop=new THREE.Mesh(new THREE.PlaneGeometry(3600,1900),asphaltMat);
-  roadTop.position.set(-2600,1950,-198.8); world.add(roadTop);
+  roadTop.position.set(-2600,1950,-198.2); world.add(roadTop);
   // エントランス前へ向かう縦方向道路。横道路の左端で重ね、継ぎ目のないL字にする。
   const entranceRoad=new THREE.Mesh(new THREE.BoxGeometry(1350,1650,8),roadBaseMat);
   entranceRoad.position.set(-3725,175,-204); world.add(entranceRoad);
   const entranceRoadTop=new THREE.Mesh(new THREE.PlaneGeometry(1350,1650),asphaltMat);
-  entranceRoadTop.position.set(-3725,175,-198.8); world.add(entranceRoadTop);
+  entranceRoadTop.position.set(-3725,175,-198.2); world.add(entranceRoadTop);
   // 路面外周のみを控えめに縁取り（L字の接続部には縁を置かない）。
   const edgeMat=new THREE.MeshStandardMaterial({color:0x777b7e,roughness:.9});
   for(const x of [-800]){ const e=new THREE.Mesh(new THREE.BoxGeometry(18,1350,12),edgeMat); e.position.set(x,1675,-198); world.add(e); }
@@ -394,9 +394,9 @@ for (const b of batches.values()) {
   const railMat=new THREE.MeshStandardMaterial({color:0xb7bdc0,metalness:.72,roughness:.38});
   const grilleMat=new THREE.MeshStandardMaterial({color:0xb8bbb5,metalness:.62,roughness:.5});
   const darkMat=new THREE.MeshStandardMaterial({color:0x171a19,roughness:.95});
-  const shutterSpecs=garageShutterInsts.map(i=>({x:i.x,y:i.y,z:-200,w:i.w,h:1225}));
+  const shutterSpecs=garageShutterInsts.map(i=>({x:i.x,y:i.y,z:-500,w:i.w,h:1525}));
   // 3台目の開口にも同じ仕様のゲートを追加（既存の2枚と同じ寸法）
-  if(shutterSpecs.length===2) shutterSpecs.push({x:-1775,y:975,z:-200,w:700,h:1225});
+  if(shutterSpecs.length===2) shutterSpecs.push({x:-1775,y:975,z:-500,w:700,h:1525});
   // 3台それぞれに独立した昇降ゲートと道路側操作ボタンを設置
   window.garageShutters = [];
   window.garageShutterButtons = [];
@@ -451,18 +451,18 @@ for (const b of batches.values()) {
     world.add(panel);
     const rec={panel,slats,baseY:0,amt:0,target:0,spec:s}; window.garageShutters.push(rec);
     // 各車庫の道路側に「開／閉」ボタンを配置。ボタンは実際にタップできる3Dメッシュ。
-    const plate=new THREE.Mesh(new THREE.BoxGeometry(112,285,12),railMat);
-    plate.position.set(s.x+s.w/2,1580,-100); world.add(plate);
+    const plate=new THREE.Mesh(new THREE.BoxGeometry(112,12,285),railMat);
+    plate.position.set(s.x+s.w/2,s.y+80,-100); world.add(plate);
     for(let b=0;b<4;b++){
       const colors=[0x36a66a,0xb94b45,0x4c9bd6,0xd6a84c];
       const mat=new THREE.MeshStandardMaterial({color:colors[b],metalness:.35,roughness:.4,emissive:colors[b],emissiveIntensity:.10});
-      const btn=new THREE.Mesh(new THREE.CylinderGeometry(17,17,10,24),mat); btn.position.set(s.x+s.w/2,1680-b*67,-92);
+      const btn=new THREE.Mesh(new THREE.CylinderGeometry(13,13,6,24),mat); btn.rotation.x=Math.PI/2; btn.position.set(s.x+s.w/2,s.y+73,-75-b*55);
       btn.userData.garageShutterIndex=idx; btn.userData.garageShutterAction=['open','close','liftUp','liftDown'][b];
       world.add(btn); window.garageShutterButtons.push(btn);
       const c=document.createElement('canvas'); c.width=160; c.height=64; const q=c.getContext('2d');
       q.fillStyle='#20262b'; q.fillRect(0,0,160,64); q.fillStyle='#ffffff'; q.font='bold 30px sans-serif'; q.textAlign='center'; q.textBaseline='middle'; q.fillText(['開','閉','上昇','下降'][b],80,33);
       const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
-      const tag=new THREE.Mesh(new THREE.PlaneGeometry(36,14),new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide})); tag.rotation.x=Math.PI/2; tag.position.set(s.x+s.w/2+32,1680-b*67,-90); world.add(tag);
+      const tag=new THREE.Mesh(new THREE.PlaneGeometry(36,14),new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide})); tag.rotation.x=Math.PI/2; tag.position.set(s.x+s.w/2+32,s.y+65,-75-b*55); world.add(tag);
     }
   }
 }
@@ -474,10 +474,11 @@ const liftTopMat = new THREE.MeshStandardMaterial({map:texs.get('proc:aluminum')
 const liftSideMat = new THREE.MeshStandardMaterial({color:0xb3bcc1,metalness:.82,roughness:.30});
 for (const i of garageLiftInsts) {
   const g = new THREE.Group();
-  const platform = new THREE.Mesh(new THREE.BoxGeometry(i.w,i.h,i.d),[liftSideMat,liftSideMat,liftSideMat,liftSideMat,liftTopMat,liftSideMat]);
-  platform.position.set(i.x+i.w/2,i.y+i.h/2,-200-i.d/2); g.add(platform);
+  const platformThickness=16, platformDepth=500; // 3m厚の塊ではなく、車体を載せられる薄型デッキ(奥行5m)。
+  const platform = new THREE.Mesh(new THREE.BoxGeometry(i.w,platformDepth,platformThickness),[liftSideMat,liftSideMat,liftSideMat,liftSideMat,liftTopMat,liftSideMat]);
+  platform.position.set(i.x+i.w/2,i.y+i.h/2,liftTopZ-platformThickness/2); g.add(platform);
   // 側面の短い補強リブで昇降台の厚みを見せる
-  for (const x of [i.x+24,i.x+i.w-24]) { const rib=new THREE.Mesh(new THREE.BoxGeometry(18,i.h-12,22),liftSideMat); rib.position.set(x,i.y+i.h/2,-200-i.d+11); g.add(rib); }
+  for (const x of [i.x+24,i.x+i.w-24]) { const rib=new THREE.Mesh(new THREE.BoxGeometry(18,platformDepth-24,24),liftSideMat); rib.position.set(x,i.y+i.h/2,liftTopZ-12); g.add(rib); }
   world.add(g);
   window.garageLifts.push({group:g,platform,inst:i,amt:1,target:1,topZ:liftTopZ,bottomZ:liftBottomZ});
 }
@@ -543,16 +544,17 @@ for (const i of modelInsts) {
 // パサートは元GLBを直接読み込む(軽量化済みmodels.jsonには未収録のため)。
 // 寸法・位置・向きはCADとの最終縮尺調整まで元データを維持する。
 const passatInst = data.instances.find(i => i.kind === 'model' && i.name === 'パサート' && i.model);
+const PASSAT_SIZE = [180,150,480]; // 実車比率: 幅約1.8m・全高約1.5m・全長約4.8m (GD座標)
 if (passatInst) {
   try {
     const gltf = await Promise.race([new GLTFLoader().loadAsync('./' + encodeURI(passatInst.model)), new Promise((_, reject) => setTimeout(() => reject(new Error('車両モデルの読み込みがタイムアウトしました')), 12000))]);
-    const car = placeModel(gltf.scene, passatInst, data.objects[passatInst.name], instanceSize(passatInst));
+    const car = placeModel(gltf.scene, passatInst, data.objects[passatInst.name], PASSAT_SIZE);
     car.name = 'passat-display';
-    driveCar = car; car.userData.driveYaw = car.rotation.y;
+    driveCar = car; car.userData.driveYaw = car.rotation.z;
     // パサート直下も駐車場前道路と同じ連続アスファルト面（x=-4400..-800 / y=1000..2350）。車体下面を路面上面に合わせる。
-    car.position.z = -199.4 + instanceSize(passatInst)[2] / 2;
+    car.position.z = -199.4 + PASSAT_SIZE[1] / 2;
     world.add(car);
-    modelObjs.push({ o: car, x: passatInst.x / 100, z: passatInst.y / 100, r: Math.max(...instanceSize(passatInst)) / 100 });
+    modelObjs.push({ o: car, x: passatInst.x / 100, z: passatInst.y / 100, r: Math.max(...PASSAT_SIZE) / 100 });
   } catch (err) {
     console.warn('パサートGLBの読み込みに失敗しました', err);
   }
@@ -579,7 +581,7 @@ const floorBoxes = bakeList.filter(i => (i.rx % 180 === 0 && i.ry % 180 === 0 &&
   cx: i.x + i.w / 2, cy: i.y + i.h / 2, hw: i.w / 2, hh: i.h / 2, a: i.angle * D2R, top: (i.z + i.d) / 100,
 }));
 // 昇降台の上面も歩行判定に登録し、上下操作に合わせて高さを更新する。
-for (const lift of (window.garageLifts||[])) { lift.floorRef={cx:lift.inst.x+lift.inst.w/2,cy:lift.inst.y+lift.inst.h/2,hw:lift.inst.w/2,hh:lift.inst.h/2,a:0,top:lift.topZ/100}; floorBoxes.push(lift.floorRef); }
+for (const lift of (window.garageLifts||[])) { lift.floorRef={cx:lift.inst.x+lift.inst.w/2,cy:lift.inst.y+lift.inst.h/2,hw:lift.inst.w/2,hh:250,a:0,top:lift.topZ/100}; floorBoxes.push(lift.floorRef); lift.currentZ=lift.topZ; }
 const STEP_UP = 0.6, GRAVITY = 24, FALL_LIMIT = -60;
 
 // ---------------- 動くもの: 引き出し / ドア / エレベーター / 円形の台座 ----------------
@@ -749,7 +751,7 @@ function interactAt(nx, ny) {
       const lift=window.garageLifts?.find(l=>Math.abs(l.inst.x-(shutter?.spec.x??999999))<5);
       if(lift && action==='liftUp' && driveCar) {
         const cx=lift.inst.x+lift.inst.w/2, cy=lift.inst.y+lift.inst.h/2;
-        const onUpper=Math.abs(driveCar.position.x*100-cx)<lift.inst.w/2-35 && Math.abs(driveCar.position.z*100-cy)<lift.inst.h/2-35 && Math.abs(driveCar.position.y*100-lift.topZ)<90;
+        const onUpper=Math.abs(driveCar.position.x*100-cx)<lift.inst.w/2-35 && Math.abs(driveCar.position.y*100-cy)<250-35 && Math.abs((driveCar.position.z-PASSAT_SIZE[1]/2)*100-lift.topZ)<90;
         if(onUpper) {
           window.garageCrush={car:driveCar,until:performance.now()+1800,baseScale:driveCar.scale.clone()};
           status.textContent='警告：上段に車が残っています！危険上昇を実行します';
@@ -811,18 +813,29 @@ function collide() {
 
 
 // ---------------- オリジナルのジャズ風BGM（WebAudio合成・外部音源不要） ----------------
-let jazzCtx=null, jazzTimer=null, jazzStep=0;
+let jazzCtx=null, jazzTimer=null, jazzStep=0, jazzPanner=null;
+function updateJazzSpatialAudio(){
+  if(!jazzCtx||!jazzPanner)return;
+  const l=jazzCtx.listener;
+  const set=(param,value)=>{if(param&&typeof param.setTargetAtTime==='function')param.setTargetAtTime(value,jazzCtx.currentTime,.08);};
+  set(l.positionX,camera.position.x); set(l.positionY,camera.position.y); set(l.positionZ,camera.position.z);
+  if(!l.positionX&&l.setPosition)l.setPosition(camera.position.x,camera.position.y,camera.position.z);
+}
 function toggleJazz(){
   const btn=document.getElementById('jazzToggle');
-  if(jazzTimer){ clearInterval(jazzTimer); jazzTimer=null; jazzCtx?.close(); jazzCtx=null; if(btn)btn.textContent='♪ ジャズ再生'; return; }
+  if(jazzTimer){ clearInterval(jazzTimer); jazzTimer=null; jazzCtx?.close(); jazzCtx=null; jazzPanner=null; if(btn)btn.textContent='♪ ジャズ再生'; return; }
   const AC=window.AudioContext||window.webkitAudioContext; if(!AC){status.textContent='この端末では音声再生に対応していません';return;}
   jazzCtx=new AC(); const ctx=jazzCtx;
+  jazzPanner=ctx.createPanner(); jazzPanner.panningModel='HRTF'; jazzPanner.distanceModel='inverse'; jazzPanner.refDistance=1.5; jazzPanner.maxDistance=24; jazzPanner.rolloffFactor=1.45;
+  const sx=-10.8, sy=-4.9, sz=19.8;
+  if(jazzPanner.positionX){jazzPanner.positionX.value=sx;jazzPanner.positionY.value=sy;jazzPanner.positionZ.value=sz;}else jazzPanner.setPosition(sx,sy,sz);
+  jazzPanner.connect(ctx.destination); updateJazzSpatialAudio();
   const chords=[[261.63,329.63,392,493.88],[220,261.63,329.63,392],[174.61,220,261.63,329.63],[196,246.94,293.66,349.23]];
   const bass=[130.81,110,87.31,98];
   const play=(freq,dur,when,gain,type='triangle')=>{
     const o=ctx.createOscillator(),g=ctx.createGain(); o.type=type;o.frequency.value=freq;
     g.gain.setValueAtTime(.0001,when);g.gain.exponentialRampToValueAtTime(gain,when+.025);g.gain.exponentialRampToValueAtTime(.0001,when+dur);
-    o.connect(g);g.connect(ctx.destination);o.start(when);o.stop(when+dur+.04);
+    o.connect(g);g.connect(jazzPanner);o.start(when);o.stop(when+dur+.04);
   };
   const step=()=>{
     const t=ctx.currentTime, bar=Math.floor(jazzStep/4)%4, beat=jazzStep%4;
@@ -847,13 +860,13 @@ status.textContent = '';
 const keys = {};
 function toggleDriving() {
   if (!driveCar) return;
-  const d = Math.hypot(camera.position.x - driveCar.position.x, camera.position.z - driveCar.position.z);
-  if (!driving && d > 30) { status.textContent = 'パサートに近づいて乗車してください'; return; }
+  const d = Math.hypot(camera.position.x - driveCar.position.x/100, camera.position.z - driveCar.position.y/100);
+  if (!driving && d > 3.5) { status.textContent = 'パサートに近づいて乗車してください'; return; }
   driving = !driving; driveSpeed = 0;
-  if (driving) { driveCar.userData.driveYaw = driveCar.rotation.y; status.textContent = '運転中：画面の矢印ボタンまたはWASD/矢印キーで操作'; }
-  else { camera.position.set(driveCar.position.x + 3, driveCar.position.y + EYE_HEIGHT, driveCar.position.z + 3); feetY = driveCar.position.y; status.textContent = '降車しました'; }
+  if (driving) { driveCar.userData.driveYaw = driveCar.rotation.z; status.textContent = '運転中：画面の矢印ボタンまたはWASD/矢印キーで操作'; }
+  else { camera.position.set(driveCar.position.x/100 + 2.5, driveCar.position.z/100 + EYE_HEIGHT, driveCar.position.y/100 + 2.5); feetY = driveCar.position.z/100; status.textContent = '降車しました'; }
 }
-addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyC') setClip(!clip); if (e.code === 'KeyE') { if (driveCar && (driving || Math.hypot(camera.position.x-driveCar.position.x,camera.position.z-driveCar.position.z)<30)) toggleDriving(); else interactAt(0, 0); } if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); });
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyC') setClip(!clip); if (e.code === 'KeyE') { if (driveCar && (driving || Math.hypot(camera.position.x-driveCar.position.x/100,camera.position.z-driveCar.position.y/100)<3.5)) toggleDriving(); else interactAt(0, 0); } if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); });
 addEventListener('keyup', e => keys[e.code] = false);
 let locked = false;
 renderer.domElement.addEventListener('click', () => { if (!matchMedia('(pointer:fine)').matches) return; if (document.pointerLockElement === renderer.domElement) interactAt(0, 0); else renderer.domElement.requestPointerLock?.(); });
@@ -925,6 +938,7 @@ const fwd = new THREE.Vector3(), right = new THREE.Vector3();
 let frames = 0, fpsT = 0;
 function animate() {
   requestAnimationFrame(animate);
+  updateJazzSpatialAudio();
   const rawDt = clock.getDelta(), dt = Math.min(rawDt, .1);
   frames++; fpsT += rawDt; if (fpsT > .6) { status.textContent = Math.round(frames / fpsT) + ' FPS'; frames = 0; fpsT = 0; }
   if ((frames & 7) === 0) for (const m of modelObjs) m.o.visible = Math.hypot(m.x - camera.position.x, m.z - camera.position.z) - m.r / 2 < MODEL_VIEW_DIST;
@@ -938,15 +952,16 @@ function animate() {
     driveSpeed = THREE.MathUtils.clamp(driveSpeed + throttle * 5 * dt, -4, 9);
     if (!throttle) driveSpeed *= Math.pow(.90, dt * 10);
     driveCar.userData.driveYaw += steer * (0.65 + Math.abs(driveSpeed) * .08) * dt * Math.sign(driveSpeed || 1);
-    driveCar.rotation.y = driveCar.userData.driveYaw;
-    driveCar.position.x += -Math.sin(driveCar.rotation.y) * driveSpeed * dt;
-    driveCar.position.z += -Math.cos(driveCar.rotation.y) * driveSpeed * dt;
-    const back = 10, h = 4.5;
-    const target = new THREE.Vector3(driveCar.position.x + Math.sin(driveCar.rotation.y) * back, driveCar.position.y + h, driveCar.position.z + Math.cos(driveCar.rotation.y) * back);
-    camera.position.lerp(target, Math.min(1, dt * 4)); camera.lookAt(driveCar.position.x, driveCar.position.y + 1.4, driveCar.position.z);
+    driveCar.rotation.z = driveCar.userData.driveYaw; // GD座標ではZ軸が鉛直
+    driveCar.position.x += -Math.sin(driveCar.userData.driveYaw) * driveSpeed * dt * 100;
+    driveCar.position.y += -Math.cos(driveCar.userData.driveYaw) * driveSpeed * dt * 100;
+    const carX=driveCar.position.x/100, carY=driveCar.position.z/100, carZ=driveCar.position.y/100;
+    const back = 6, h = 2.4, yawCar=driveCar.userData.driveYaw;
+    const target = new THREE.Vector3(carX + Math.sin(yawCar) * back, carY + h, carZ + Math.cos(yawCar) * back);
+    camera.position.lerp(target, Math.min(1, dt * 4)); camera.lookAt(carX, carY + 1.1, carZ);
     driveBtn.textContent = '降車'; driveBtn.style.display = 'block'; driveBtn.style.bottom = '145px'; driveControls.style.display = 'grid';
   } else {
-    if (driveCar) { const near = Math.hypot(camera.position.x-driveCar.position.x,camera.position.z-driveCar.position.z)<30; driveBtn.style.display = near ? 'block' : 'none'; driveBtn.textContent = '乗車'; driveBtn.style.bottom = '24px'; driveControls.style.display = 'none'; }
+    if (driveCar) { const near = Math.hypot(camera.position.x-driveCar.position.x/100,camera.position.z-driveCar.position.y/100)<3.5; driveBtn.style.display = near ? 'block' : 'none'; driveBtn.textContent = '乗車'; driveBtn.style.bottom = '24px'; driveControls.style.display = 'none'; }
     if (ridingLock) { f = 0; s = 0; }
     const len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
     fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw)); right.set(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -962,15 +977,29 @@ function animate() {
   }
   for(const lift of (window.garageLifts||[])){
     lift.amt=THREE.MathUtils.damp(lift.amt,lift.target,1.0,dt);
-    const z=lift.bottomZ+(lift.topZ-lift.bottomZ)*lift.amt;
-    lift.group.position.z=z-lift.topZ;
+    const z=lift.bottomZ+(lift.topZ-lift.bottomZ)*lift.amt, dz=z-lift.currentZ;
+    // 車体が昇降台上にある場合は、台と同じ量だけ車体も上下させる。
+    if(driveCar){
+      const halfX=lift.inst.w/2-35, halfY=250-35, carHalf=PASSAT_SIZE[1]/2;
+      const onDeck=Math.abs(driveCar.position.x-(lift.inst.x+lift.inst.w/2))<halfX && Math.abs(driveCar.position.y-(lift.inst.y+lift.inst.h/2))<halfY && Math.abs((driveCar.position.z-carHalf)-lift.currentZ)<55;
+      if(onDeck && Math.abs(dz)>.001) driveCar.position.z+=dz;
+    }
+    lift.group.position.z=z-lift.topZ; lift.currentZ=z;
     if(lift.floorRef) lift.floorRef.top=z/100;
+  }
+  if(window.garageCrush){
+    const c=window.garageCrush, remain=c.until-performance.now();
+    if(remain>0){
+      const progress=1-remain/1800, squash=Math.sin(Math.PI*THREE.MathUtils.clamp(progress,0,1));
+      c.car.scale.z=c.baseScale.z*(1-.68*squash);
+    }else{ c.car.scale.copy(c.baseScale); window.garageCrush=null; }
   }
   const es = elev.update(dt, P);
   refreshElevatorLandingDisplays();
   drawerSys.update(dt);
   ridingLock = es.riding;
   if (es.riding) { feetY = es.cabZ / 100; vy = 0; camera.position.y = feetY + EYE_HEIGHT; }
+  updateJazzSpatialAudio();
   renderer.render(scene, camera);
 }
 animate();

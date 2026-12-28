@@ -95,13 +95,14 @@ export function buildProps() {
 
   // ================= 1階 玄関ホール(床上面 z=-490) =================
   const F1 = -490;
-  // 赤い花の絵(西の木目壁 x=-714 の東面)と、その下の黒い3人掛けソファ(東向き)
-  o.push(box(DECOR_PROP, -714, 2030, -300, 3, 170, 85, { faces: { right: 'proc:painting' }, mat: 'Basic' }));
-  o.push(box(SOLID_PROP, -710, 2000, F1, 85, 190, 45, { tint: BLACK }));
-  o.push(box(SOLID_PROP, -710, 2000, F1 + 45, 22, 190, 50, { tint: BLACK }));
-  o.push(box(SOLID_PROP, -710, 2000, F1 + 45, 85, 20, 32, { tint: BLACK }));
-  o.push(box(SOLID_PROP, -710, 2170, F1 + 45, 85, 20, 32, { tint: BLACK }));
-  o.push(box(DECOR_PROP, -712, 1998, F1 + 8, 3, 194, 5, { tint: CHROME }));
+  // 赤い花の絵と黒い3人掛けソファを1Fロビーの反対側・右端へ移動。
+  // 右側の木目壁(x≈1284)に絵を向け、ソファをその下に配置する。
+  o.push(box(DECOR_PROP, 1278, 1725, -300, 3, 340, 170, { faces: { left: 'proc:painting' }, mat: 'Basic' }));
+  o.push(box(SOLID_PROP, 1185, 1800, F1, 85, 190, 45, { tint: BLACK }));
+  o.push(box(SOLID_PROP, 1185, 1800, F1 + 45, 22, 190, 50, { tint: BLACK }));
+  o.push(box(SOLID_PROP, 1185, 1800, F1 + 45, 85, 20, 32, { tint: BLACK }));
+  o.push(box(SOLID_PROP, 1185, 1970, F1 + 45, 85, 20, 32, { tint: BLACK }));
+  o.push(box(DECOR_PROP, 1274, 1798, F1 + 8, 3, 194, 5, { tint: CHROME }));
   // 観葉植物 2鉢(入口の右手=南側): 籐かご+パキラ / 白鉢+木
   plant(o, 1200, 2230, F1, '176;142;92');
   plant(o, 1215, 2410, F1, WHITE);
