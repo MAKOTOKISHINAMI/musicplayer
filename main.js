@@ -199,7 +199,7 @@ for (const i of cubes) {
     i.visible = { ...i.visible, back: true };
     const tex = i.x < -3000 ? 'proc:concrete' : i.z < 750 ? 'proc:ceiling' : i.z < 1250 ? 'proc:ceilGreen' : 'proc:ceilBlue';   // 2F黒 / 3F緑 / 4F濃青
     i.faces = { ...i.faces, back: tex };
-    i.faces.front = 'proc:walnut';                                                                    // 3F〜5Fの床上面。ベランダと室内の木目を連続させる
+    if (i.z <= 520) i.faces.front = 'proc:walnut';                                                    // 3階の床(上面)
   }
   else if (i.name === '黒壁白壁') {                                                                     // 引き出し室(貯蔵室)の壁は炭色のアクセント
     const inWing = i.x >= -3700 && i.x + i.w <= -840 && i.y >= 740 && i.y + i.h <= 2800;
@@ -356,24 +356,18 @@ for (const i of modelInsts) {
   const o = placeModel(m, i, data.objects[i.name], instanceSize(i));
   world.add(o); modelObjs.push({ o, x: i.x / 100, z: i.y / 100, r: Math.max(...instanceSize(i)) / 100 });
 }
-
-// ミニ額縁白: 元GLBの材質・テクスチャを保持して直接読み込む(軽量な商品モデル)
-// 2Fショールーム展示用と、棚上の保管用を各1点配置する。
-const miniFrameConfig = data.objects['ミニ額縁白'];
-if (miniFrameConfig) {
+// パサートは元GLBを直接読み込む(軽量化済みmodels.jsonには未収録のため)。
+// 寸法・位置・向きはCADとの最終縮尺調整まで元データを維持する。
+const passatInst = data.instances.find(i => i.kind === 'model' && i.name === 'パサート' && i.model);
+if (passatInst) {
   try {
-    const miniFrame = await new GLTFLoader().loadAsync('./assets/model3D/mini%20white.glb');
-    const miniFrameInstances = [
-      { name: 'ミニ額縁白', kind: 'model', x: 480, y: -370, z: 350, w: 45, h: 45, d: 12, angle: 0, rx: 0, ry: 0, rz: 0, defaultSize: [45, 45, 12] },
-      { name: 'ミニ額縁白', kind: 'model', x: 713, y: -400, z: 335, w: 36, h: 36, d: 10, angle: 0, rx: 0, ry: 0, rz: 0, defaultSize: [36, 36, 10] },
-    ];
-    for (const i of miniFrameInstances) {
-      const o = placeModel(miniFrame.scene, i, miniFrameConfig, instanceSize(i));
-      world.add(o);
-      modelObjs.push({ o, x: i.x / 100, z: i.y / 100, r: Math.max(...instanceSize(i)) / 100 });
-    }
+    const gltf = await new GLTFLoader().loadAsync('./' + encodeURI(passatInst.model));
+    const car = placeModel(gltf.scene, passatInst, data.objects[passatInst.name], instanceSize(passatInst));
+    car.name = 'passat-display';
+    world.add(car);
+    modelObjs.push({ o: car, x: passatInst.x / 100, z: passatInst.y / 100, r: Math.max(...instanceSize(passatInst)) / 100 });
   } catch (err) {
-    console.warn('ミニ額縁白の読み込みに失敗しました', err);
+    console.warn('パサートGLBの読み込みに失敗しました', err);
   }
 }
 const MODEL_VIEW_DIST = 60;   // m。これより遠いGLBは描画しない(iPad負荷対策)
