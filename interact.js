@@ -99,7 +99,7 @@ export function createDoors(world, doors, solids) {
 const CAB_SPEED = 260;      // GD単位/秒
 export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
   const { x0, x1, y0, y1, doorX0, doorX1, floors } = cfg, H = 330;
-  const cab = { z: floors[cfg.startIdx].top, floorIdx: cfg.startIdx, target: cfg.startIdx, moving: false, pending: null, doorAmt: 0, inside: false };
+  const cab = { z: floors[cfg.startIdx].top, floorIdx: cfg.startIdx, target: cfg.startIdx, moving: false, pending: null, doorAmt: 0, doorRequested: false, inside: false };
   const g = new THREE.Group(); g.position.z = cab.z; world.add(g);
   const mk = c => new THREE.MeshStandardMaterial({ color: c, roughness: .8, metalness: 0 });
   const wallM = mk(0xcfd3d8), floorM = mk(0x55565c), doorM = mk(0x6c7076), lightM = new THREE.MeshBasicMaterial({ color: 0xfff6dc });
@@ -110,6 +110,11 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
   box(wallM, x0, x1, y0, y1, H, H + 8); box(lightM, x0 + 40, x1 - 40, y0 + 40, y1 - 40, H - 1, H);       // 天井+照明
   const mid = (doorX0 + doorX1) / 2, halfW = (doorX1 - doorX0) / 2;
   const dl = box(doorM, doorX0, mid, y1 - 6, y1 - 1, 0, 250), dr = box(doorM, mid, doorX1, y1 - 6, y1 - 1, 0, 250);
+  // かご内の実物スイッチパネル。右側壁の内側に1F〜5Fボタンを配置する。
+  const panelM = mk(0x252c33), btnM = [0x777f88, 0x777f88, 0x777f88, 0x777f88, 0x777f88].map(c => new THREE.MeshStandardMaterial({ color: c, emissive: 0x171717, metalness: .25, roughness: .45 }));
+  const cabinPanel = box(panelM, x1 - 22, x1 - 12, y0 + 62, y0 + 300, 72, 258);
+  cabinPanel.userData.elevatorPanel = true;
+  const cabinButtons = floors.map((fl, k) => { const b = box(btnM[k], x1 - 30, x1 - 20, y0 + 82 + k * 43, y0 + 112 + k * 43, 112, 142); b.userData.floorIndex = k; b.userData.elevatorButton = true; return b; });
   const dyn = [];                                                                // 動く壁(当たり判定用: 床からの相対高さ)
   const wall = (ax, bx, ay, by, lz0, lz1, kind) => { const s = { cx: (ax + bx) / 2, cy: (ay + by) / 2, hw: (bx - ax) / 2, hh: (by - ay) / 2, a: 0, z0: 0, z1: 0, open: false, lz0, lz1, kind }; solids.push(s); dyn.push(s); return s; };
   wall(x0, x1, y0, y0 + 8, 0, H); wall(x0, x0 + 8, y0, y1, 0, H); wall(x1 - 8, x1, y0, y1, 0, H);
@@ -130,7 +135,7 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
   }
   let lastP = { gx: 0, gy: 0, feetZ: 0 };
   function nearestFloor(z) { let b = 0; floors.forEach((f, k) => { if (Math.abs(f.top - z) < Math.abs(floors[b].top - z)) b = k; }); return b; }
-  function goTo(k) { if (k === cab.floorIdx && !cab.moving) return; cab.pending = k; }
+  function goTo(k) { if (!Number.isInteger(k) || k < 0 || k >= floors.length) return; if (k === cab.floorIdx && !cab.moving && cab.pending === null) { cab.doorRequested = true; return; } cab.doorRequested = false; cab.pending = k; }
   function callHere() { goTo(nearestFloor(lastP.feetZ)); }
   function callFloor(k) { goTo(k); }
   const landingOpen = k => !cab.moving && cab.pending === null && cab.floorIdx === k;
@@ -140,21 +145,19 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
     landingAmt: k => landingOpen(k) ? cab.doorAmt : 0,
     /** タップでエレベーターの扉・ボタンを押したとき */
     pickables: [g],
+    floorForHit: hit => hit?.object?.userData?.elevatorButton ? hit.object.userData.floorIndex : null,
     update(dt, P) {
       lastP = P;
-      const inside = P.gx > x0 + 8 && P.gx < x1 - 8 && P.gy > y0 + 8 && P.gy < y1 - 30 && Math.abs(P.feetZ - cab.z) < 80;   // 扉の線より奥にいるとき=乗車中
+      const inside = P.gx > x0 + 8 && P.gx < x1 - 8 && P.gy > y0 + 8 && P.gy < y1 - 10 && Math.abs(P.feetZ - cab.z) < 100;   // 扉の線より奥にいるとき=乗車中
       // 扉が閉まってから移動を開始
       if (cab.pending !== null && cab.doorAmt < .05) { cab.target = cab.pending; cab.pending = null; cab.moving = cab.target !== cab.floorIdx; }
       if (cab.moving) {
         const tz = floors[cab.target].top, dz = tz - cab.z;
         cab.z += Math.sign(dz) * Math.min(Math.abs(dz), CAB_SPEED * dt);
-        if (Math.abs(tz - cab.z) < .01) { cab.z = tz; cab.moving = false; cab.floorIdx = cab.target; }
+        if (Math.abs(tz - cab.z) < .01) { cab.z = tz; cab.moving = false; cab.floorIdx = cab.target; cab.doorRequested = true; }
       }
-      let wantOpen = false;
-      if (!cab.moving && cab.pending === null) {
-        const door = doorsByFloor[cab.floorIdx], fl = floors[cab.floorIdx];
-        wantOpen = inside || (door && Math.abs(P.feetZ - fl.top) < 150 && distXY(P, door.aabb) < 380);
-      }
+      // ドアは近づいただけでは開かない。呼び出し/階数ボタン操作後だけ開閉する。
+      const wantOpen = cab.doorRequested && !cab.moving && cab.pending === null;
       cab.doorAmt = clamp01(cab.doorAmt + (wantOpen ? 1 : -1) * dt * 1.8);
       cab.inside = inside;
       g.position.z = cab.z; floorEntry.top = cab.z / 100;
@@ -163,10 +166,9 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
       cabDoorSolid.open = cab.doorAmt > .55;
       // UI
       if (panel) {
-        const nearLanding = !inside && doorsByFloor.some((d, k) => d && Math.abs(P.feetZ - floors[k].top) < 150 && distXY(P, d.aabb) < 520);
         panel.style.display = inside ? 'flex' : 'none';
         callBtn.style.display = 'none'; // 2Fの固定呼び出しスイッチを使用
-        floorBtns.forEach((b, k) => { b.style.background = k === cab.floorIdx && !cab.moving ? 'rgba(220,120,30,.92)' : 'rgba(16,24,32,.86)'; });
+        floorBtns.forEach((b, k) => { b.style.background = k === cab.floorIdx && !cab.moving ? 'rgba(220,120,30,.92)' : 'rgba(16,24,32,.86)'; b.disabled = cab.moving || cab.pending !== null; });
       }
       return { inside, riding: inside && (cab.moving || cab.pending !== null), cabZ: cab.z };
     },

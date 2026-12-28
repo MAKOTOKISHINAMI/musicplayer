@@ -501,7 +501,7 @@ function interactAt(nx, ny) {
   const dh = raycaster.intersectObjects(drawerSys.pickables, false)[0], eh = raycaster.intersectObjects(elevPick, true)[0];
   const ch = raycaster.intersectObjects([elevatorCallSwitch], true)[0];
   if (ch && (!eh || ch.distance < eh.distance) && (!dh || ch.distance < dh.distance)) { elev.callFloor(1); return true; }
-  if (eh && (!dh || eh.distance < dh.distance)) { elev.callHere(); return true; }
+  if (eh && (!dh || eh.distance < dh.distance)) { const floor = elev.floorForHit(eh); if (floor !== null) elev.goTo(floor); else elev.callHere(); return true; }
   return dh ? drawerSys.toggleHit(dh) : false;
 }
 let ridingLock = false;
