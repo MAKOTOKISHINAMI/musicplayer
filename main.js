@@ -220,6 +220,12 @@ const drawerInsts = cubes.filter(i => i.name === '商品棚');
 for (const i of drawerInsts) { i.angle = (i.angle + 180) % 360; i.variant = drawerVariant(i); }   // 元データは正面が内側 → 180°回して通路側へ
 const doorInsts = cubes.filter(i => i.name === '自動ドア' || i.name === 'ドア');
 const elevDoorInsts = cubes.filter(i => i.name === '扉' && i.x > -700 && i.x < -200 && i.z < 1000);
+// 4F・5Fの乗り場扉は、既存3F扉の寸法・向き・テクスチャを引き継いで追加する。
+// 既存シーンにある扉は1F〜3F分のみのため、上階の停止位置にも同じ開口を用意する。
+const elevDoorTemplate = elevDoorInsts.find(i => i.z > 300);
+if (elevDoorTemplate) {
+  for (const dz of [500, 1000]) elevDoorInsts.push({ ...elevDoorTemplate, z: elevDoorTemplate.z + dz });
+}
 const elevFloorInsts = cubes.filter(i => i.name === 'エレベーター床');
 const dynInsts = new Set([...drawerInsts, ...doorInsts, ...elevDoorInsts, ...elevFloorInsts]);
 const bakeList = cubes.filter(i => !dynInsts.has(i));
@@ -433,7 +439,9 @@ for (const i of doorInsts) {
   doorRecs.push({ group: pivot, kind: 'swing', axis: ax, dir: 1, len: 0, aabb: ab, center: { x: ab.cx, y: ab.cy }, nrm: { x: -u.y, y: u.x } });
 }
 for (const i of elevDoorInsts) {                                // エレベーターの乗り場の扉(左右に割れて開く)
-  const k = i.z < -100 ? 0 : i.z < 300 ? 1 : 2, hw = i.w / 2;
+  // 各扉の中心高さから最も近い停止階を選ぶ。4F・5Fも同じ処理で対応。
+  const landingTops = [-490, 60, 510, 1010, 1510];
+  const k = landingTops.reduce((best, top, idx) => Math.abs(i.z - (top + 180)) < Math.abs(i.z - (landingTops[best] + 180)) ? idx : best, 0), hw = i.w / 2;
   doorsByFloor[k] = { aabb: instanceAABB(i) };
   [[i.x, -1], [i.x + hw, 1]].forEach(([x, dir]) => {
     const half = { ...i, x, w: hw }, hab = instanceAABB(half), grp = bakeInstanceGroup(half);
@@ -448,7 +456,7 @@ const doorSys = createDoors(world, doorRecs, solids);
 const elevPick = [...elev.pickables, ...doorRecs.filter(d => d.kind === 'elev').map(d => d.group)];
 // 1F：正面自動ドアから入って左側（階段側）へ移動した円形台座と水盤
 {
-  const R = 225, cx = 225, cy = 1650, z0 = -490, H = 20; // 1F正面自動ドアから入って左側（階段側）へ移動。台座直径4.5m
+  const R = 270, cx = 225, cy = 1650, z0 = -490, H = 20; // 台座をさらに20%拡大（直径5.4m）。位置は維持
   const g = new THREE.CylinderGeometry(R, R, H, 96); g.rotateX(Math.PI / 2);
   const pos = g.getAttribute('position'), nor = g.getAttribute('normal'), uv = g.getAttribute('uv');
   for (let k = 0; k < pos.count; k++) if (nor.getZ(k) > .9) uv.setXY(k, (pos.getX(k) + cx) / 110, (pos.getY(k) + cy) / 113);   // 上面は大理石をタイル状に
