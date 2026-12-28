@@ -1,0 +1,83 @@
+{
+  "title": "CAD alignment audit - step18",
+  "date": "2026-12-28",
+  "status": "calibration candidate found; global transform not yet confirmed",
+  "known_conversion": {
+    "gd_units_per_meter": 100,
+    "gd_to_three": "(x,y,z) -> (x,z,y)"
+  },
+  "opening_candidates": [
+    {
+      "floor": "1F",
+      "cad_global_x_range": [
+        511.26,
+        559.44
+      ],
+      "cad_global_y": 252.81,
+      "width": 48.18,
+      "local_center_x": 488.63
+    },
+    {
+      "floor": "2F",
+      "cad_global_x_range": [
+        1318.48,
+        1366.6
+      ],
+      "cad_global_y": 252.81,
+      "width": 48.12,
+      "local_center_x": 434.02
+    },
+    {
+      "floor": "3F",
+      "cad_global_x_range": [
+        2180.48,
+        2228.6
+      ],
+      "cad_global_y": 252.81,
+      "width": 48.12,
+      "local_center_x": 433.82
+    },
+    {
+      "floor": "4F",
+      "cad_global_x_range": [
+        2989.98,
+        3038.16
+      ],
+      "cad_global_y": 252.81,
+      "width": 48.18,
+      "local_center_x": 374.93
+    },
+    {
+      "floor": "5F",
+      "cad_global_x_range": [
+        3828.16,
+        3876.34
+      ],
+      "cad_global_y": 252.81,
+      "width": 48.18,
+      "local_center_x": 351.11
+    }
+  ],
+  "interpretation": [
+    "All five CAD plans contain a horizontal gap candidate near y=252.81 with width approximately 48.1 CAD units.",
+    "If (and only if) one of these gaps is confirmed as the user-reported 1,000 mm elevator opening, the candidate scale is approximately 20.75 CAD units per meter, or 2.075 GD units per CAD unit.",
+    "The local X centers differ substantially between floors (488.63, 434.02, 433.82, 374.93, 351.11), so matching width alone does not prove these are the same elevator opening.",
+    "No floor or wall geometry was changed in this audit to avoid introducing a false global alignment."
+  ],
+  "existing_model": {
+    "elevator_outer_box_gd": [
+      -612,
+      -436,
+      -135,
+      -61
+    ],
+    "elevator_door_x_gd": [
+      -502,
+      -275
+    ],
+    "door_width_gd": 227,
+    "door_width_m_if_100gd_per_m": 2.27,
+    "user_reported_real_opening_m_approx": 1.0
+  },
+  "next_required": "Identify the actual elevator opening in each plan using its neighboring walls/stairs and match those landmarks to the existing 3D model; then solve rotation, translation, and scale together before generating floor polygons and walls."
+}
