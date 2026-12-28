@@ -330,12 +330,24 @@ for (const b of batches.values()) {
   const shutterSpecs=garageShutterInsts.map(i=>({x:i.x,y:i.y,z:-200,w:i.w,h:1225}));
   // 3台目の開口にも同じ仕様のシャッターを追加（既存の2枚と同じ寸法）
   if(shutterSpecs.length===2) shutterSpecs.push({x:-1775,y:975,z:-200,w:700,h:1225});
-  for(const s of shutterSpecs){
-    const panel=new THREE.Group(); const frontY=s.y-10;
-    for(let z=0;z<s.h;z+=30){ const slat=new THREE.Mesh(new THREE.BoxGeometry(s.w-24,7,25),slatMat); slat.position.set(s.x+s.w/2,frontY,s.z+z+15); panel.add(slat); }
-    for(const x of [s.x+7,s.x+s.w-7]){ const rail=new THREE.Mesh(new THREE.BoxGeometry(14,20,s.h+12),railMat); rail.position.set(x,frontY,s.z+s.h/2); panel.add(rail); }
-    const hood=new THREE.Mesh(new THREE.BoxGeometry(s.w+20,34,28),railMat); hood.position.set(s.x+s.w/2,frontY,s.z+s.h+8); panel.add(hood);
+  // 3台それぞれに独立した電動シャッターと道路側操作ボタンを設置
+  window.garageShutters = [];
+  window.garageShutterButtons = [];
+  for(let idx=0;idx<shutterSpecs.length;idx++){
+    const s=shutterSpecs[idx], panel=new THREE.Group(), frontY=s.y-10;
+    const slats=[];
+    for(let z=0;z<s.h;z+=30){ const slat=new THREE.Mesh(new THREE.BoxGeometry(s.w-24,7,25),slatMat); slat.position.set(s.x+s.w/2,frontY,s.z+z+15); panel.add(slat); slats.push(slat); }
+    for(const x of [s.x+7,s.x+s.w-7]){ const rail=new THREE.Mesh(new THREE.BoxGeometry(14,20,s.h+12),railMat); rail.position.set(x,frontY,s.z+s.h/2); world.add(rail); }
+    const hood=new THREE.Mesh(new THREE.BoxGeometry(s.w+20,34,28),railMat); hood.position.set(s.x+s.w/2,frontY,s.z+s.h+8); world.add(hood);
     world.add(panel);
+    const rec={panel,slats,baseY:0,amt:0,target:0,spec:s}; window.garageShutters.push(rec);
+    // 各車庫の道路側に「開／閉」ボタンを配置。ボタンは実際にタップできる3Dメッシュ。
+    const plate=new THREE.Mesh(new THREE.BoxGeometry(82,145,12),railMat);
+    plate.position.set(s.x+s.w/2,1580,-100); world.add(plate);
+    for(let b=0;b<2;b++){
+      const mat=new THREE.MeshStandardMaterial({color:b===0?0x36a66a:0xb94b45,metalness:.35,roughness:.4,emissive:b===0?0x092b14:0x2b0909});
+      const btn=new THREE.Mesh(new THREE.CylinderGeometry(22,22,10,24),mat); btn.rotation.x=Math.PI/2; btn.position.set(s.x+s.w/2,1618-b*76,-92); btn.userData.garageShutterIndex=idx; btn.userData.garageShutterAction=b===0?'open':'close'; world.add(btn); window.garageShutterButtons.push(btn);
+    }
   }
 }
 
@@ -542,6 +554,13 @@ function interactAt(nx, ny) {
   raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
   const dh = raycaster.intersectObjects(drawerSys.pickables, false)[0], eh = raycaster.intersectObjects(elevPick, true)[0];
   const ch = raycaster.intersectObjects([elevatorCallSwitch], true)[0];
+  const sh = raycaster.intersectObjects(window.garageShutterButtons || [], false)[0];
+  if (sh && (!eh || sh.distance < eh.distance) && (!ch || sh.distance < ch.distance) && (!dh || sh.distance < dh.distance)) {
+    const rec=window.garageShutters[sh.object.userData.garageShutterIndex];
+    if(rec) rec.target=sh.object.userData.garageShutterAction==='open'?1:0;
+    status.textContent=`駐車場${sh.object.userData.garageShutterIndex+1}番シャッターを${rec?.target?'開':'閉'}きます`;
+    return true;
+  }
   if (ch && (!eh || ch.distance < eh.distance) && (!dh || ch.distance < dh.distance)) { elev.callFloor(1); return true; }
   if (eh && (!dh || eh.distance < dh.distance)) { const floor = elev.floorForHit(eh); if (floor !== null) elev.goTo(floor); else elev.callHere(); return true; }
   return dh ? drawerSys.toggleHit(dh) : false;
@@ -705,6 +724,11 @@ function animate() {
   }
   const P = { gx: camera.position.x * 100, gy: camera.position.z * 100, feetZ: feetY * 100 };
   doorSys.update(dt, P, elev);
+  for(const r of (window.garageShutters||[])){
+    r.amt=THREE.MathUtils.damp(r.amt,r.target,2.2,dt);
+    // パネル全体を上方へ巻き上げ、開状態では開口上部に収納
+    r.panel.position.z=r.amt* (r.spec.h-80);
+  }
   const es = elev.update(dt, P);
   drawerSys.update(dt);
   ridingLock = es.riding;
