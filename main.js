@@ -64,6 +64,20 @@ async function loadTex(path) {
 function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
 function toTex(c) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; }
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// 道路用アスファルト：暗いグレーに細かな骨材を散らす
+function asphaltTexture() {
+  const [c,g]=mkCanvas(512,512); g.fillStyle='#34383b'; g.fillRect(0,0,512,512);
+  for(let k=0;k<18000;k++){ const v=70+Math.floor(rnd()*70); g.fillStyle='rgba('+v+','+v+','+v+', '+(0.12+rnd()*.25)+')'; const s=.5+rnd()*2; g.fillRect(rnd()*512,rnd()*512,s,s); }
+  for(let k=0;k<90;k++){ g.strokeStyle='rgba(15,17,18,.18)'; g.lineWidth=.5+rnd()*1.5; g.beginPath(); const x=rnd()*512,y=rnd()*512; g.moveTo(x,y); g.lineTo(x+(rnd()-.5)*28,y+(rnd()-.5)*28); g.stroke(); }
+  return toTex(c);
+}
+// 昇降式駐車台用アルミ縞板：シルバーの細かなリブ
+function aluminumTexture() {
+  const [c,g]=mkCanvas(256,256); const gr=g.createLinearGradient(0,0,0,256); gr.addColorStop(0,'#c9ced1'); gr.addColorStop(.5,'#8f999f'); gr.addColorStop(1,'#d9dddf'); g.fillStyle=gr; g.fillRect(0,0,256,256);
+  for(let y=0;y<256;y+=16){ g.fillStyle='rgba(255,255,255,.34)'; g.fillRect(0,y,256,3); g.fillStyle='rgba(35,43,48,.28)'; g.fillRect(0,y+4,256,3); }
+  for(let x=8;x<256;x+=32){ g.strokeStyle='rgba(255,255,255,.18)'; g.lineWidth=1; g.beginPath(); g.moveTo(x,0); g.lineTo(x,256); g.stroke(); }
+  return toTex(c);
+}
 // 商品棚の引き出し前面: 段ボール色の枠 + 窓 + ラベル (0=青 1=オレンジ 2=空)
 function drawerTexture(variant) {
   const [c, g] = mkCanvas(256, 128);
@@ -206,7 +220,7 @@ for (const i of cubes) {
     if (inWing) i.tint = '66;62;60';
     else if (i.y >= 640 && i.y < 760 && i.h <= 120 && i.w > 300 && i.x < -600) i.faces = { ...i.faces, [Math.cos(i.angle * D2R) >= 0 ? 'bottom' : 'top']: 'proc:charcoal' };   // 仕切り壁の南面
   }
-  else if (i.name === '車庫') i.faces = { ...i.faces, bottom: 'garage:' + (i.x < -3000 ? 0 : i.x < -2000 ? 1 : 2) };   // 立体駐車場のゲート(実物写真)
+  else if (i.name === '車庫') i.faces = { ...i.faces, top: 'proc:aluminum', bottom: 'proc:aluminum' };   // 昇降式駐車台：アルミシルバー床
   else if (i.name === 'Floor') i.faces = { ...i.faces, front: 'proc:carpet' };                          // 灰色の市松カーペット
   else if (i.name === '大理石' && i.d <= 30 && i.rx % 180 === 0) { i.faces = { ...i.faces, top: i.faces.front }; i.visible = { ...i.visible, top: true }; }   // 階段: 上面・蹴上げ(前後)を大理石に、側面は白
 }
@@ -229,7 +243,8 @@ if (elevDoorTemplate) {
 }
 const elevFloorInsts = cubes.filter(i => i.name === 'エレベーター床');
 const dynInsts = new Set([...drawerInsts, ...doorInsts, ...elevDoorInsts, ...elevFloorInsts]);
-const bakeList = cubes.filter(i => !dynInsts.has(i));
+const garageShutterInsts = cubes.filter(i => i.name === '扉' && i.x < -1500 && i.z < 0);
+const bakeList = cubes.filter(i => !dynInsts.has(i) && !garageShutterInsts.includes(i));
 const texPaths = [...new Set([...bakeList, ...doorInsts, ...elevDoorInsts].flatMap(i => Object.entries(i.faces).filter(([f, p]) => p && i.visible[f]).map(([, p]) => p)).concat(['assets/image/IMG_3736 (1).png']))];
 let n = 0;
 const texs = new Map();
@@ -239,6 +254,8 @@ texs.set('proc:carpet', carpetTexture());
 texs.set('proc:ceiling', ceilingTexture());
 texs.set('proc:walnut', walnutTexture());
 texs.set('proc:concrete', concreteTexture());
+texs.set('proc:asphalt', asphaltTexture());
+texs.set('proc:aluminum', aluminumTexture());
 texs.set('proc:ceilGreen', solidTexture('#9fc233'));
 texs.set('proc:ceilBlue', solidTexture('#1e3a78'));
 texs.set('proc:charcoal', solidTexture('#46423f'));
@@ -298,6 +315,29 @@ for (const b of batches.values()) {
   world.add(mesh);
 }
 
+
+// ---------------- 1F道路・駐車設備の3D再現 ----------------
+{
+  // 道路は1F昇降台の上面と同じ高さ(-200GD)。駐車場前面からパサートの停車位置まで連続させる。
+  const roadMat=new THREE.MeshStandardMaterial({map:texs.get('proc:asphalt'),roughness:.98,metalness:0});
+  const road=new THREE.Mesh(new THREE.BoxGeometry(3600,1350,8),roadMat); road.position.set(-2600,1675,-204); world.add(road);
+  // 路面の端を控えめに縁取り
+  const edgeMat=new THREE.MeshStandardMaterial({color:0x777b7e,roughness:.9});
+  for(const x of [-4400,-800]){ const e=new THREE.Mesh(new THREE.BoxGeometry(18,1350,12),edgeMat); e.position.set(x,1675,-198); world.add(e); }
+  // 既存写真扉を置き換え、横スラット式の巻き上げシャッターをThree.jsで構成
+  const slatMat=new THREE.MeshStandardMaterial({color:0xb9bec2,metalness:.72,roughness:.42});
+  const railMat=new THREE.MeshStandardMaterial({color:0x747d83,metalness:.78,roughness:.32});
+  const shutterSpecs=garageShutterInsts.map(i=>({x:i.x,y:i.y,z:-200,w:i.w,h:1225}));
+  // 3台目の開口にも同じ仕様のシャッターを追加（既存の2枚と同じ寸法）
+  if(shutterSpecs.length===2) shutterSpecs.push({x:-1775,y:975,z:-200,w:700,h:1225});
+  for(const s of shutterSpecs){
+    const panel=new THREE.Group(); const frontY=s.y-10;
+    for(let z=0;z<s.h;z+=30){ const slat=new THREE.Mesh(new THREE.BoxGeometry(s.w-24,7,25),slatMat); slat.position.set(s.x+s.w/2,frontY,s.z+z+15); panel.add(slat); }
+    for(const x of [s.x+7,s.x+s.w-7]){ const rail=new THREE.Mesh(new THREE.BoxGeometry(14,20,s.h+12),railMat); rail.position.set(x,frontY,s.z+s.h/2); panel.add(rail); }
+    const hood=new THREE.Mesh(new THREE.BoxGeometry(s.w+20,34,28),railMat); hood.position.set(s.x+s.w/2,frontY,s.z+s.h+8); panel.add(hood);
+    world.add(panel);
+  }
+}
 
 // ---------------- ダウンライト(天井の丸い照明) ----------------
 {
@@ -366,6 +406,8 @@ if (passatInst) {
     const car = placeModel(gltf.scene, passatInst, data.objects[passatInst.name], instanceSize(passatInst));
     car.name = 'passat-display';
     driveCar = car; car.userData.driveYaw = car.rotation.y;
+    // 1F駐車台・道路の上面(-200 GD)にタイヤ下面を合わせる（モデル高さ約535）
+    car.position.z = -200 + instanceSize(passatInst)[2] / 2;
     world.add(car);
     modelObjs.push({ o: car, x: passatInst.x / 100, z: passatInst.y / 100, r: Math.max(...instanceSize(passatInst)) / 100 });
   } catch (err) {
