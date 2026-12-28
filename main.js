@@ -6,12 +6,12 @@ import { buildProps } from './props.js';
 
 const $ = s => document.querySelector(s);
 const status = $('#status'), loadtext = $('#loadtext');
-const BUILD_VERSION = 'Ver.38';
+const BUILD_VERSION = 'Ver.40';
 // 読み込み失敗時に無限ローディングにならないよう、通信に上限時間を設ける。
 async function fetchJSON(path, timeoutMs = 20000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try { const r = await fetch(path + (path.includes('?') ? '&' : '?') + 'v=38', { cache: 'no-store', signal: controller.signal }); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return await r.json(); }
+  try { const r = await fetch(path + (path.includes('?') ? '&' : '?') + 'v=40', { cache: 'no-store', signal: controller.signal }); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return await r.json(); }
   finally { clearTimeout(timer); }
 }
 function showLoadError(err) { console.error(err); const e = $('#loaderror'); if (e) { e.style.display = 'block'; e.textContent = '読み込みに失敗しました。通信状態を確認して再読み込みしてください。 (' + (err?.message || '不明なエラー') + ')'; } if (loadtext) loadtext.textContent = '読み込みエラー'; }
@@ -216,7 +216,9 @@ for (let n=cubes.length-1;n>=0;n--) {
   if (f.name==='Floor' && f.x===-3500 && f.y===700 && f.w===2625 && f.h===1925) {
     cubes.splice(n,1);
     const add=(x,y,w,h)=>{ if(w>1&&h>1) cubes.push({...f,x,y,w,h}); };
-    add(f.x,f.y,f.w,300);                 // 北側の残り床
+    // L字道路の縦辺はx=-4400〜-3050、横辺はy=1000〜2900。
+    // 床の北側帯のうち縦辺に重なる左450GD分も除き、道路下にクリーム床が残らないようにする。
+    add(f.x+450,f.y,f.w-450,300);          // 道路にかからない北側の残り床
   }
 }
 // 昇降式駐車台は固定メッシュに焼き込まず、操作で上下する独立3D部品として生成する。
@@ -544,15 +546,16 @@ for (const i of modelInsts) {
 // パサートは元GLBを直接読み込む(軽量化済みmodels.jsonには未収録のため)。
 // 寸法・位置・向きはCADとの最終縮尺調整まで元データを維持する。
 const passatInst = data.instances.find(i => i.kind === 'model' && i.name === 'パサート' && i.model);
-const PASSAT_SIZE = [180,150,480]; // 実車比率: 幅約1.8m・全高約1.5m・全長約4.8m (GD座標)
+const PASSAT_SIZE = [480,180,150]; // GLB長軸Xを維持: 全長4.8m(X)・幅1.8m(Y)・全高1.5m(Z)
 if (passatInst) {
   try {
     const gltf = await Promise.race([new GLTFLoader().loadAsync('./' + encodeURI(passatInst.model)), new Promise((_, reject) => setTimeout(() => reject(new Error('車両モデルの読み込みがタイムアウトしました')), 12000))]);
+    // GLBの長軸(X)を90°回して駐車台の奥行き(Y)に合わせる。
     const car = placeModel(gltf.scene, passatInst, data.objects[passatInst.name], PASSAT_SIZE);
     car.name = 'passat-display';
     driveCar = car; car.userData.driveYaw = car.rotation.z;
     // パサート直下も駐車場前道路と同じ連続アスファルト面（x=-4400..-800 / y=1000..2350）。車体下面を路面上面に合わせる。
-    car.position.z = -199.4 + PASSAT_SIZE[1] / 2;
+    car.position.z = -199.4 + PASSAT_SIZE[2] / 2;
     world.add(car);
     modelObjs.push({ o: car, x: passatInst.x / 100, z: passatInst.y / 100, r: Math.max(...PASSAT_SIZE) / 100 });
   } catch (err) {
@@ -751,7 +754,7 @@ function interactAt(nx, ny) {
       const lift=window.garageLifts?.find(l=>Math.abs(l.inst.x-(shutter?.spec.x??999999))<5);
       if(lift && action==='liftUp' && driveCar) {
         const cx=lift.inst.x+lift.inst.w/2, cy=lift.inst.y+lift.inst.h/2;
-        const onUpper=Math.abs(driveCar.position.x*100-cx)<lift.inst.w/2-35 && Math.abs(driveCar.position.y*100-cy)<250-35 && Math.abs((driveCar.position.z-PASSAT_SIZE[1]/2)*100-lift.topZ)<90;
+        const onUpper=Math.abs(driveCar.position.x*100-cx)<lift.inst.w/2-35 && Math.abs(driveCar.position.y*100-cy)<250-35 && Math.abs((driveCar.position.z-PASSAT_SIZE[2]/2)*100-lift.topZ)<90;
         if(onUpper) {
           window.garageCrush={car:driveCar,until:performance.now()+1800,baseScale:driveCar.scale.clone()};
           status.textContent='警告：上段に車が残っています！危険上昇を実行します';
@@ -953,11 +956,13 @@ function animate() {
     if (!throttle) driveSpeed *= Math.pow(.90, dt * 10);
     driveCar.userData.driveYaw += steer * (0.65 + Math.abs(driveSpeed) * .08) * dt * Math.sign(driveSpeed || 1);
     driveCar.rotation.z = driveCar.userData.driveYaw; // GD座標ではZ軸が鉛直
-    driveCar.position.x += -Math.sin(driveCar.userData.driveYaw) * driveSpeed * dt * 100;
-    driveCar.position.y += -Math.cos(driveCar.userData.driveYaw) * driveSpeed * dt * 100;
+    const moveYaw = driveCar.userData.driveYaw - Math.PI / 2; // 車体の長軸・前方と移動方向を一致
+    driveCar.position.x += -Math.sin(moveYaw) * driveSpeed * dt * 100;
+    driveCar.position.y += -Math.cos(moveYaw) * driveSpeed * dt * 100;
     const carX=driveCar.position.x/100, carY=driveCar.position.z/100, carZ=driveCar.position.y/100;
     const back = 6, h = 2.4, yawCar=driveCar.userData.driveYaw;
-    const target = new THREE.Vector3(carX + Math.sin(yawCar) * back, carY + h, carZ + Math.cos(yawCar) * back);
+    const followYaw = yawCar - Math.PI / 2; // 車体のGLB前方軸(X)と運転ベクトルの基準差を補正
+    const target = new THREE.Vector3(carX + Math.sin(followYaw) * back, carY + h, carZ + Math.cos(followYaw) * back);
     camera.position.lerp(target, Math.min(1, dt * 4)); camera.lookAt(carX, carY + 1.1, carZ);
     driveBtn.textContent = '降車'; driveBtn.style.display = 'block'; driveBtn.style.bottom = '145px'; driveControls.style.display = 'grid';
   } else {
@@ -980,7 +985,7 @@ function animate() {
     const z=lift.bottomZ+(lift.topZ-lift.bottomZ)*lift.amt, dz=z-lift.currentZ;
     // 車体が昇降台上にある場合は、台と同じ量だけ車体も上下させる。
     if(driveCar){
-      const halfX=lift.inst.w/2-35, halfY=250-35, carHalf=PASSAT_SIZE[1]/2;
+      const halfX=lift.inst.w/2-35, halfY=250-35, carHalf=PASSAT_SIZE[2]/2;
       const onDeck=Math.abs(driveCar.position.x-(lift.inst.x+lift.inst.w/2))<halfX && Math.abs(driveCar.position.y-(lift.inst.y+lift.inst.h/2))<halfY && Math.abs((driveCar.position.z-carHalf)-lift.currentZ)<55;
       if(onDeck && Math.abs(dz)>.001) driveCar.position.z+=dz;
     }
