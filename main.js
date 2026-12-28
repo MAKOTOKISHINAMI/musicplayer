@@ -6,12 +6,12 @@ import { buildProps } from './props.js';
 
 const $ = s => document.querySelector(s);
 const status = $('#status'), loadtext = $('#loadtext');
-const BUILD_VERSION = 'Ver.34';
+const BUILD_VERSION = 'Ver.36';
 // 読み込み失敗時に無限ローディングにならないよう、通信に上限時間を設ける。
 async function fetchJSON(path, timeoutMs = 20000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try { const r = await fetch(path + (path.includes('?') ? '&' : '?') + 'v=33', { cache: 'no-store', signal: controller.signal }); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return await r.json(); }
+  try { const r = await fetch(path + (path.includes('?') ? '&' : '?') + 'v=36', { cache: 'no-store', signal: controller.signal }); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return await r.json(); }
   finally { clearTimeout(timer); }
 }
 function showLoadError(err) { console.error(err); const e = $('#loaderror'); if (e) { e.style.display = 'block'; e.textContent = '読み込みに失敗しました。通信状態を確認して再読み込みしてください。 (' + (err?.message || '不明なエラー') + ')'; } if (loadtext) loadtext.textContent = '読み込みエラー'; }
@@ -329,6 +329,40 @@ for (const b of batches.values()) {
   world.add(mesh);
 }
 
+
+
+// ---------------- Bang & Olufsen風ステレオ（1F階高の約1/3） ----------------
+{
+  const rig = new THREE.Group();
+  const black = new THREE.MeshStandardMaterial({color:0x101113,metalness:.48,roughness:.28});
+  const black2 = new THREE.MeshStandardMaterial({color:0x292c2f,metalness:.62,roughness:.24});
+  const silver = new THREE.MeshStandardMaterial({color:0xb8bec2,metalness:.86,roughness:.2});
+  const cone = new THREE.MeshStandardMaterial({color:0x050607,metalness:.35,roughness:.4});
+  const z0=0.60, H=1.80; // 1F階高のおよそ1/3（GD換算で約180）
+  // 中央のメインユニット
+  const center=new THREE.Mesh(new THREE.BoxGeometry(.48,.34,H),black); center.position.set(-2.15,.35,z0+H/2); rig.add(center);
+  const trim=new THREE.Mesh(new THREE.BoxGeometry(.50,.025,H*.96),silver); trim.position.set(-2.15,.18,z0+H/2); rig.add(trim);
+  // 中央ユニットの6つの円形ドライバー（縦一列）
+  for(let k=0;k<6;k++){
+    const r=k<2?.115:.09, z=z0+H-.22-k*.27;
+    const ring=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.035,40),silver); ring.rotation.x=Math.PI/2; ring.position.set(-2.15,.145,z); rig.add(ring);
+    const diaphragm=new THREE.Mesh(new THREE.CylinderGeometry(r*.78,r*.78,.04,40),cone); diaphragm.rotation.x=Math.PI/2; diaphragm.position.set(-2.15,.12,z); rig.add(diaphragm);
+  }
+  // 左右の細身フロアスピーカー
+  for(const x of [-2.85,-1.45]){
+    const tower=new THREE.Mesh(new THREE.BoxGeometry(.22,.25,H),black); tower.position.set(x,.35,z0+H/2); rig.add(tower);
+    const stem=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,.48,24),silver); stem.position.set(x,.35,z0-.22); rig.add(stem);
+    const foot=new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,.035,32),black2); foot.position.set(x,.35,z0-.46); rig.add(foot);
+    for(let k=0;k<3;k++){
+      const r=.055, z=z0+H-.35-k*.48;
+      const ring=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.025,32),silver); ring.rotation.x=Math.PI/2; ring.position.set(x,.215,z); rig.add(ring);
+      const d=new THREE.Mesh(new THREE.CylinderGeometry(r*.72,r*.72,.03,32),cone); d.rotation.x=Math.PI/2; d.position.set(x,.195,z); rig.add(d);
+    }
+  }
+  // 位置：旧ソファ位置より左側。建物座標に合わせて配置
+  rig.position.set(-2.1,0,0);
+  world.add(rig);
+}
 
 // ---------------- 1F道路・駐車設備の3D再現 ----------------
 {
@@ -653,22 +687,22 @@ const callFloorLabels = ['1','2','3','4','5'];
 for (let k=0;k<5;k++) {
   const panel=new THREE.Group(), z=[-490,60,510,1010,1510][k]+150;
   // 縦長の金属プレートと細い濃色の外周
-  const edge=new THREE.Mesh(new THREE.BoxGeometry(68,12,304),callPanelEdgeMat); edge.position.set(-240,-54,z); panel.add(edge);
-  const plate=new THREE.Mesh(new THREE.BoxGeometry(64,10,300),callPanelMat); plate.position.set(-240,-61,z); panel.add(plate);
+  const edge=new THREE.Mesh(new THREE.BoxGeometry(68,12,304),callPanelEdgeMat); edge.position.set(-232,-48,z); panel.add(edge);
+  const plate=new THREE.Mesh(new THREE.BoxGeometry(64,10,300),callPanelMat); plate.position.set(-232,-57,z); panel.add(plate);
   // 上部の黒い表示窓
-  const screenFrame=new THREE.Mesh(new THREE.BoxGeometry(58,3,104),callPanelEdgeMat); screenFrame.position.set(-240,-67,z+91); panel.add(screenFrame);
+  const screenFrame=new THREE.Mesh(new THREE.BoxGeometry(58,3,104),callPanelEdgeMat); screenFrame.position.set(-232,-63,z+91); panel.add(screenFrame);
   const disp=makeCallDisplay(); paintCallDisplay(callFloorLabels[elev.cab.floorIdx]||'1',disp);
   const screen=new THREE.Mesh(new THREE.PlaneGeometry(52,98),new THREE.MeshBasicMaterial({map:disp.texture,side:THREE.DoubleSide}));
-  screen.rotation.x=-Math.PI/2; screen.position.set(-240,-69,z+91); panel.add(screen);
+  screen.rotation.x=-Math.PI/2; screen.position.set(-232,-66,z+91); panel.add(screen);
   const btns=[];
   for (const [dir,dz] of [['up',-62],['down',-119]]) {
     if ((k===0 && dir==='down') || (k===4 && dir==='up')) continue;
     // 金属の丸い縁＋押しボタン本体
-    const ring=new THREE.Mesh(new THREE.CylinderGeometry(18,18,4,40),callPanelEdgeMat); ring.position.set(-240,-70,z+dz); panel.add(ring);
-    const b=new THREE.Mesh(new THREE.CylinderGeometry(15,15,5,40),callIdleMat); b.position.set(-240,-74,z+dz);
+    const ring=new THREE.Mesh(new THREE.CylinderGeometry(18,18,4,40),callPanelEdgeMat); ring.position.set(-232,-67,z+dz); panel.add(ring);
+    const b=new THREE.Mesh(new THREE.CylinderGeometry(15,15,5,40),callIdleMat); b.position.set(-232,-72,z+dz);
     b.userData={elevatorLandingButton:true,floorIndex:k,direction:dir}; panel.add(b); btns.push(b); elevatorCallButtons.push(b);
     const glyph=new THREE.Mesh(new THREE.PlaneGeometry(19,19),new THREE.MeshBasicMaterial({map:callDirTextures[dir],transparent:true,side:THREE.DoubleSide}));
-    glyph.rotation.x=-Math.PI/2; glyph.position.set(-240,-77,z+dz); panel.add(glyph);
+    glyph.rotation.x=-Math.PI/2; glyph.position.set(-232,-75,z+dz); panel.add(glyph);
   }
   world.add(panel); elevatorCallPanels.push({group:panel,display:disp,screen,floor:k,buttons:btns,litUntil:0});
 }
@@ -709,8 +743,17 @@ function interactAt(nx, ny) {
       status.textContent=`駐車場${idx+1}番シャッターを${action==='open'?'開':'閉'}きます`;
     } else {
       const shutter=window.garageShutters?.[idx];
-      const lift=window.garageLifts?.find(l=>Math.abs(l.inst.x-(shutter?.spec.x??999999))<5); if(lift) lift.target=action==='liftUp'?1:0;
-      status.textContent=`駐車場${idx+1}番の昇降台を${action==='liftUp'?'1Fへ上昇':'B1へ下降'}します`;
+      const lift=window.garageLifts?.find(l=>Math.abs(l.inst.x-(shutter?.spec.x??999999))<5);
+      if(lift && action==='liftUp' && driveCar) {
+        const cx=lift.inst.x+lift.inst.w/2, cy=lift.inst.y+lift.inst.h/2;
+        const onUpper=Math.abs(driveCar.position.x*100-cx)<lift.inst.w/2-35 && Math.abs(driveCar.position.z*100-cy)<lift.inst.h/2-35 && Math.abs(driveCar.position.y*100-lift.topZ)<90;
+        if(onUpper) {
+          window.garageCrush={car:driveCar,until:performance.now()+1800,baseScale:driveCar.scale.clone()};
+          status.textContent='警告：上段に車が残っています！危険上昇を実行します';
+        } else status.textContent=`駐車場${idx+1}番：上段に車がないことを確認しました`;
+      }
+      if(lift) lift.target=action==='liftUp'?1:0;
+      if(!status.textContent.startsWith('警告')) status.textContent=`駐車場${idx+1}番の昇降台を${action==='liftUp'?'1Fへ上昇':'B1へ下降'}します`;
     }
     return true;
   }
@@ -761,6 +804,38 @@ function collide() {
     x = s.cx + nx * c2 - ny * s2; y = s.cy + nx * s2 + ny * c2;
   }
   camera.position.x = x / 100; camera.position.z = y / 100;
+}
+
+
+// ---------------- オリジナルのジャズ風BGM（WebAudio合成・外部音源不要） ----------------
+let jazzCtx=null, jazzTimer=null, jazzStep=0;
+function toggleJazz(){
+  const btn=document.getElementById('jazzToggle');
+  if(jazzTimer){ clearInterval(jazzTimer); jazzTimer=null; jazzCtx?.close(); jazzCtx=null; if(btn)btn.textContent='♪ ジャズ再生'; return; }
+  const AC=window.AudioContext||window.webkitAudioContext; if(!AC){status.textContent='この端末では音声再生に対応していません';return;}
+  jazzCtx=new AC(); const ctx=jazzCtx;
+  const chords=[[261.63,329.63,392,493.88],[220,261.63,329.63,392],[174.61,220,261.63,329.63],[196,246.94,293.66,349.23]];
+  const bass=[130.81,110,87.31,98];
+  const play=(freq,dur,when,gain,type='triangle')=>{
+    const o=ctx.createOscillator(),g=ctx.createGain(); o.type=type;o.frequency.value=freq;
+    g.gain.setValueAtTime(.0001,when);g.gain.exponentialRampToValueAtTime(gain,when+.025);g.gain.exponentialRampToValueAtTime(.0001,when+dur);
+    o.connect(g);g.connect(ctx.destination);o.start(when);o.stop(when+dur+.04);
+  };
+  const step=()=>{
+    const t=ctx.currentTime, bar=Math.floor(jazzStep/4)%4, beat=jazzStep%4;
+    if(beat===0) chords[bar].forEach((f,i)=>play(f*2,1.25,t,.012,'sine'));
+    play(bass[bar]*(beat===2?1.5:1),.32,t,.045,'triangle');
+    if(beat===1||beat===3) play(beat===1?880:660,.055,t,.006,'sine');
+    const melody=[523.25,587.33,659.25,783.99,698.46,659.25,587.33,523.25];
+    if(jazzStep%2===1) play(melody[(jazzStep/2|0)%melody.length],.22,t,.018,'sine');
+    jazzStep++;
+  };
+  step(); jazzTimer=setInterval(step,650); if(btn)btn.textContent='■ ジャズ停止';
+}
+if(!document.getElementById('jazzToggle')){
+ const jb=document.createElement('button');jb.id='jazzToggle';jb.textContent='♪ ジャズ再生';
+ jb.style.cssText='position:fixed;right:14px;top:14px;z-index:12;padding:10px 14px;border-radius:12px;border:1px solid #ffffff66;background:#17212ddd;color:white;font-weight:700;font-size:14px';
+ jb.onclick=toggleJazz;document.body.appendChild(jb);
 }
 
 // ---------------- 入力 ----------------

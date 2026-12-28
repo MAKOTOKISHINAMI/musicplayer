@@ -130,12 +130,14 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
   const panelZ0 = 54, panelZ1 = 278;
   const cabinPanel = box(panelM, panelX0, panelX1, y1 - 15, y1 - 7, panelZ0, panelZ1);
   cabinPanel.userData.elevatorPanel = true;
-  const cabinButtons = floors.map((fl, k) => {
+  const cabinButtons = floors.map((_, k) => {
+    // 上から5F→4F→3F→2F→1F。floorIndexは元の階配列に対応させる。
+    const floorIndex = floors.length - 1 - k, fl = floors[floorIndex];
     const z = panelZ1 - 28 - k * ((panelZ1 - panelZ0 - 56) / Math.max(1, floors.length - 1));
     // 円形の階数ボタンは操作盤の正面（扉側）を向ける。
     const b = new THREE.Mesh(new THREE.CylinderGeometry(10, 10, 5, 32), btnM[k]);
     b.position.set((panelX0 + panelX1) / 2, y1 - 19, z);
-    b.userData.floorIndex = k; b.userData.elevatorButton = true; g.add(b);
+    b.userData.floorIndex = floorIndex; b.userData.elevatorButton = true; g.add(b);
     const c=document.createElement('canvas'); c.width=128; c.height=64; const q=c.getContext('2d');
     q.clearRect(0,0,128,64); q.fillStyle='#263139'; q.font='bold 38px Arial'; q.textAlign='center'; q.textBaseline='middle'; q.fillText(fl.name,64,33);
     const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
