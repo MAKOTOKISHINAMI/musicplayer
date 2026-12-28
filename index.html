@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#101820"><title>大王製作所 社内探索 - Ver.19</title>
-<link rel="stylesheet" href="style.css">
+<meta name="theme-color" content="#101820"><title>大王製作所 社内探索 - Ver.21</title>
+<link rel="stylesheet" href="assets/css/style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="loading"><div class="loader"></div><b>大王製作所 社内探索 <small>Ver.19</small></b><span id="loadtext">建物データを読み込んでいます…</span></div>
-<div id="hud"><div class="brand">大王製作所 <span>社内探索 / Ver.19</span></div><div id="status">読み込み中</div><button id="clipBtn">壁: ON</button><button id="helpBtn">操作説明</button></div>
+<div id="loading"><div class="loader"></div><b>大王製作所 社内探索 <small>Ver.21</small></b><span id="loadtext">建物データを読み込んでいます…</span></div>
+<div id="hud"><div class="brand">大王製作所 <span>社内探索 / Ver.21</span></div><div id="status">読み込み中</div><button id="clipBtn">壁: ON</button><button id="helpBtn">操作説明</button></div>
 <div id="help" class="panel"><b>操作方法</b>
 <p>PC:WASD / 矢印キーで移動、クリックしてマウスで視点変更。C キーで壁の当たり判定 ON/OFF。</p>
 <p>iPad:左下のスティックで移動、右側をドラッグして視点変更。右上「壁」ボタンで当たり判定 ON/OFF。</p>
-<p>ドア: 近づくと自動で開きます。エレベーター: 扉に近づくと「エレベーターを呼ぶ」ボタンが出ます。箱の中では 1F/2F のボタンで移動します。</p><p>引き出し: 近くで1つずつタップ(PCは照準を合わせて クリック/E キー)すると前に飛び出します。もう一度タップで閉まります。</p>
+<p>ドア: 近づくと自動で開きます。エレベーター: 2Fは扉右横の呼び出しスイッチをタップ。乗車後、箱の中の階数ボタンで1F〜5Fへ移動します。</p><p>パサート: 車の近くで「乗車」を押すと運転できます。iPadは左スティック、PCはWASD/矢印キーで前後・左右操作。「降車」で降ります。</p><p>引き出し: 近くで1つずつタップ(PCは照準を合わせて クリック/E キー)すると前に飛び出します。もう一度タップで閉まります。</p>
 <button id="closeHelp">閉じる</button></div>
 <div id="joystick"><div id="stick"></div></div><div id="lookHint">右側をドラッグして見回す</div>
 <script type="module" src="main.js"></script></body></html>

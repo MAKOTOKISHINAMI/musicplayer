@@ -132,10 +132,11 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
   function nearestFloor(z) { let b = 0; floors.forEach((f, k) => { if (Math.abs(f.top - z) < Math.abs(floors[b].top - z)) b = k; }); return b; }
   function goTo(k) { if (k === cab.floorIdx && !cab.moving) return; cab.pending = k; }
   function callHere() { goTo(nearestFloor(lastP.feetZ)); }
+  function callFloor(k) { goTo(k); }
   const landingOpen = k => !cab.moving && cab.pending === null && cab.floorIdx === k;
 
   return {
-    cab, goTo, callHere,
+    cab, goTo, callHere, callFloor,
     landingAmt: k => landingOpen(k) ? cab.doorAmt : 0,
     /** タップでエレベーターの扉・ボタンを押したとき */
     pickables: [g],
@@ -164,7 +165,7 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
       if (panel) {
         const nearLanding = !inside && doorsByFloor.some((d, k) => d && Math.abs(P.feetZ - floors[k].top) < 150 && distXY(P, d.aabb) < 520);
         panel.style.display = inside ? 'flex' : 'none';
-        callBtn.style.display = nearLanding && !landingOpen(nearestFloor(P.feetZ)) ? 'block' : 'none';
+        callBtn.style.display = 'none'; // 2Fの固定呼び出しスイッチを使用
         floorBtns.forEach((b, k) => { b.style.background = k === cab.floorIdx && !cab.moving ? 'rgba(220,120,30,.92)' : 'rgba(16,24,32,.86)'; });
       }
       return { inside, riding: inside && (cab.moving || cab.pending !== null), cabZ: cab.z };

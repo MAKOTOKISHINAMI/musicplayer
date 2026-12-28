@@ -1,7 +1,7 @@
 大王製作所 社内探索 - 軽量版 (画像・GLBファイル不要)
 
 このフォルダだけで動きます(assets フォルダは不要)。Webサーバー/GitHub Pages に置いて index.html を開いてください。
- index.html / main.js / gd.js / props.js / assets/css/style.css ... プログラム
+ index.html / main.js / gd.js / props.js / assets/css/assets/css/style.css ... プログラム
  scene-data.json ... 建物・家具の配置データ
  models.json    ... 元GLBを軽量化し色を頂点カラーに焼き込んだもの
  textures.json  ... 元画像を縮小して内蔵したもの
@@ -31,6 +31,10 @@ v6-2: 引き出しを上が開いた箱(前面・底・側板・背板)に変更
 v6-3: 1階の受付の棚を、壁の角をまたぐ斜め45°の棚に変更(両端が壁の中に入る)
 
 CSS配置（Ver.18）:
-- assets/css/style.css : ゲーム本体のスタイル
+- assets/css/assets/css/style.css : ゲーム本体のスタイル
 - assets/css/normalize.css : normalize.css（既存のリセットCSS）
-- index.html は assets/css/style.css を読み込みます。
+- index.html は assets/css/assets/css/style.css を読み込みます。
+
+Ver.20: 2Fエレベーター右横に呼び出しスイッチを追加。乗車後はかご内の階数ボタンで1F〜5Fへ移動。CSSをassets/css/style.cssへ整理。
+
+Ver.21: パサートの乗車・降車と基本運転操作を追加。iPadは画面上の乗車/降車ボタンと左スティック、PCはEキーとWASD/矢印キーで操作。

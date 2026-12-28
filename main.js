@@ -351,6 +351,7 @@ for (const [url, m] of Object.entries(MODELS)) {
   models.set(url, new THREE.Mesh(g, modelMat));
 }
 const modelObjs = [];
+let driveCar = null, driving = false, driveSpeed = 0;
 for (const i of modelInsts) {
   const m = models.get(i.model); if (!m) continue;
   const o = placeModel(m, i, data.objects[i.name], instanceSize(i));
@@ -364,6 +365,7 @@ if (passatInst) {
     const gltf = await new GLTFLoader().loadAsync('./' + encodeURI(passatInst.model));
     const car = placeModel(gltf.scene, passatInst, data.objects[passatInst.name], instanceSize(passatInst));
     car.name = 'passat-display';
+    driveCar = car; car.userData.driveYaw = car.rotation.y;
     world.add(car);
     modelObjs.push({ o: car, x: passatInst.x / 100, z: passatInst.y / 100, r: Math.max(...instanceSize(passatInst)) / 100 });
   } catch (err) {
@@ -467,6 +469,15 @@ for (const i of elevDoorInsts) {                                // エレベー�
 }
 const elev = createElevator(world, { x0: -612, x1: -135, y0: -436, y1: -61, doorX0: -502, doorX1: -275, startIdx: 1,
   floors: [{ name: '1F', top: -490 }, { name: '2F', top: 60 }, { name: '3F', top: 510 }, { name: '4F', top: 1010 }, { name: '5F', top: 1510 }] }, solids, floorBoxes, doorsByFloor);
+// 2F乗り場：扉の右横に固定の呼び出しスイッチを設置（正面からタップ可能）
+const elevatorCallSwitch = new THREE.Group();
+const callPlateMat = new THREE.MeshStandardMaterial({ color: 0x343b42, roughness: .55, metalness: .35 });
+const callButtonMat = new THREE.MeshStandardMaterial({ color: 0xf28c28, emissive: 0x8a3b08, emissiveIntensity: .55, roughness: .35 });
+const callPlate = new THREE.Mesh(new THREE.BoxGeometry(38, 9, 58), callPlateMat);
+callPlate.position.set(-240, -55, 210); elevatorCallSwitch.add(callPlate);
+const callButton = new THREE.Mesh(new THREE.BoxGeometry(22, 5, 22), callButtonMat);
+callButton.position.set(-240, -48, 210); elevatorCallSwitch.add(callButton);
+world.add(elevatorCallSwitch);
 const doorSys = createDoors(world, doorRecs, solids);
 const elevPick = [...elev.pickables, ...doorRecs.filter(d => d.kind === 'elev').map(d => d.group)];
 // 1F：正面自動ドアから入って左側（階段側）へ移動した円形台座と水盤
@@ -488,6 +499,8 @@ const raycaster = new THREE.Raycaster(); raycaster.far = 5;
 function interactAt(nx, ny) {
   raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
   const dh = raycaster.intersectObjects(drawerSys.pickables, false)[0], eh = raycaster.intersectObjects(elevPick, true)[0];
+  const ch = raycaster.intersectObjects([elevatorCallSwitch], true)[0];
+  if (ch && (!eh || ch.distance < eh.distance) && (!dh || ch.distance < dh.distance)) { elev.callFloor(1); return true; }
   if (eh && (!dh || eh.distance < dh.distance)) { elev.callHere(); return true; }
   return dh ? drawerSys.toggleHit(dh) : false;
 }
@@ -540,7 +553,15 @@ function collide() {
 loadtext.parentElement.style.display = 'none';
 status.textContent = '';
 const keys = {};
-addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyC') setClip(!clip); if (e.code === 'KeyE') interactAt(0, 0); if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); });
+function toggleDriving() {
+  if (!driveCar) return;
+  const d = Math.hypot(camera.position.x - driveCar.position.x, camera.position.z - driveCar.position.z);
+  if (!driving && d > 18) { status.textContent = 'パサートに近づいて乗車してください'; return; }
+  driving = !driving; driveSpeed = 0;
+  if (driving) { driveCar.userData.driveYaw = driveCar.rotation.y; status.textContent = '運転中：スティック/WASDで操作・Eで降車'; }
+  else { camera.position.set(driveCar.position.x + 3, driveCar.position.y + EYE_HEIGHT, driveCar.position.z + 3); feetY = driveCar.position.y; status.textContent = '降車しました'; }
+}
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyC') setClip(!clip); if (e.code === 'KeyE') { if (driveCar && (driving || Math.hypot(camera.position.x-driveCar.position.x,camera.position.z-driveCar.position.z)<18)) toggleDriving(); else interactAt(0, 0); } if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); });
 addEventListener('keyup', e => keys[e.code] = false);
 let locked = false;
 renderer.domElement.addEventListener('click', () => { if (!matchMedia('(pointer:fine)').matches) return; if (document.pointerLockElement === renderer.domElement) interactAt(0, 0); else renderer.domElement.requestPointerLock?.(); });
@@ -562,6 +583,9 @@ function endTouch(e) {
   if (e.pointerId === lookId) lookId = null;
 }
 const cv = renderer.domElement;
+// iPad用の乗車/降車ボタン
+const driveBtn = document.createElement('button'); driveBtn.textContent = '乗車'; driveBtn.style.cssText = 'position:fixed;right:18px;bottom:24px;z-index:20;padding:12px 18px;border:1px solid #fff;border-radius:12px;background:#222d;color:#fff;font-size:15px;display:none;touch-action:manipulation'; document.body.appendChild(driveBtn);
+driveBtn.addEventListener('pointerdown', e => { e.preventDefault(); toggleDriving(); });
 const taps = new Map();
 cv.addEventListener('pointerdown', e => {
   if (e.pointerType !== 'touch') return;
@@ -604,12 +628,27 @@ function animate() {
   if (keys.KeyW || keys.ArrowUp) f += 1; if (keys.KeyS || keys.ArrowDown) f -= 1;
   if (keys.KeyD || keys.ArrowRight) s += 1; if (keys.KeyA || keys.ArrowLeft) s -= 1;
   f += -jy; s += jx;
-  if (ridingLock) { f = 0; s = 0; }
-  const len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
-  fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw)); right.set(Math.cos(yaw), 0, -Math.sin(yaw));
-  camera.position.addScaledVector(fwd, f * WALK_SPEED * dt).addScaledVector(right, s * WALK_SPEED * dt);
-  collide();
-  updateVertical(dt);
+  if (driving && driveCar) {
+    const steer = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0) - jx;
+    const throttle = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - jy;
+    driveSpeed = THREE.MathUtils.clamp(driveSpeed + throttle * 5 * dt, -4, 9);
+    if (!throttle) driveSpeed *= Math.pow(.90, dt * 10);
+    driveCar.userData.driveYaw += steer * (0.65 + Math.abs(driveSpeed) * .08) * dt * Math.sign(driveSpeed || 1);
+    driveCar.rotation.y = driveCar.userData.driveYaw;
+    driveCar.position.x += -Math.sin(driveCar.rotation.y) * driveSpeed * dt;
+    driveCar.position.z += -Math.cos(driveCar.rotation.y) * driveSpeed * dt;
+    const back = 15, h = 6;
+    const target = new THREE.Vector3(driveCar.position.x + Math.sin(driveCar.rotation.y) * back, driveCar.position.y + h, driveCar.position.z + Math.cos(driveCar.rotation.y) * back);
+    camera.position.lerp(target, Math.min(1, dt * 4)); camera.lookAt(driveCar.position.x, driveCar.position.y + 1.4, driveCar.position.z);
+    driveBtn.textContent = '降車'; driveBtn.style.display = 'block';
+  } else {
+    if (driveCar) { const near = Math.hypot(camera.position.x-driveCar.position.x,camera.position.z-driveCar.position.z)<18; driveBtn.style.display = near ? 'block' : 'none'; driveBtn.textContent = '乗車'; }
+    if (ridingLock) { f = 0; s = 0; }
+    const len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
+    fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw)); right.set(Math.cos(yaw), 0, -Math.sin(yaw));
+    camera.position.addScaledVector(fwd, f * WALK_SPEED * dt).addScaledVector(right, s * WALK_SPEED * dt);
+    collide(); updateVertical(dt);
+  }
   const P = { gx: camera.position.x * 100, gy: camera.position.z * 100, feetZ: feetY * 100 };
   doorSys.update(dt, P, elev);
   const es = elev.update(dt, P);
