@@ -329,21 +329,65 @@ for (const b of batches.values()) {
   // 路面の端を控えめに縁取り
   const edgeMat=new THREE.MeshStandardMaterial({color:0x777b7e,roughness:.9});
   for(const x of [-4400,-800]){ const e=new THREE.Mesh(new THREE.BoxGeometry(18,1350,12),edgeMat); e.position.set(x,1675,-198); world.add(e); }
-  // 既存写真扉を置き換え、横スラット式の巻き上げシャッターをThree.jsで構成
-  const slatMat=new THREE.MeshStandardMaterial({color:0xb9bec2,metalness:.72,roughness:.42});
-  const railMat=new THREE.MeshStandardMaterial({color:0x747d83,metalness:.78,roughness:.32});
+  // IMG_6894 2.pngを参考に、下部が鋼板・上部が格子の昇降式ゲートをThree.jsで構成
+  const gateMat=new THREE.MeshStandardMaterial({color:0x969995,metalness:.58,roughness:.62});
+  const gateEdgeMat=new THREE.MeshStandardMaterial({color:0x777e7c,metalness:.68,roughness:.48});
+  const grilleMat=new THREE.MeshStandardMaterial({color:0xb8bbb5,metalness:.62,roughness:.5});
+  const darkMat=new THREE.MeshStandardMaterial({color:0x171a19,roughness:.95});
   const shutterSpecs=garageShutterInsts.map(i=>({x:i.x,y:i.y,z:-200,w:i.w,h:1225}));
-  // 3台目の開口にも同じ仕様のシャッターを追加（既存の2枚と同じ寸法）
+  // 3台目の開口にも同じ仕様のゲートを追加（既存の2枚と同じ寸法）
   if(shutterSpecs.length===2) shutterSpecs.push({x:-1775,y:975,z:-200,w:700,h:1225});
-  // 3台それぞれに独立した電動シャッターと道路側操作ボタンを設置
+  // 3台それぞれに独立した昇降ゲートと道路側操作ボタンを設置
   window.garageShutters = [];
   window.garageShutterButtons = [];
   for(let idx=0;idx<shutterSpecs.length;idx++){
     const s=shutterSpecs[idx], panel=new THREE.Group(), frontY=s.y-10;
     const slats=[];
-    for(let z=0;z<s.h;z+=30){ const slat=new THREE.Mesh(new THREE.BoxGeometry(s.w-24,7,25),slatMat); slat.position.set(s.x+s.w/2,frontY,s.z+z+15); panel.add(slat); slats.push(slat); }
-    for(const x of [s.x+7,s.x+s.w-7]){ const rail=new THREE.Mesh(new THREE.BoxGeometry(14,20,s.h+12),railMat); rail.position.set(x,frontY,s.z+s.h/2); world.add(rail); }
-    const hood=new THREE.Mesh(new THREE.BoxGeometry(s.w+20,34,28),railMat); hood.position.set(s.x+s.w/2,frontY,s.z+s.h+8); world.add(hood);
+    const depth=12, frame=22, lowerH=s.h*.28, grilleH=s.h-lowerH-frame;
+    const centerX=s.x+s.w/2;
+    // 下部の連続したグレー鋼板
+    const lower=new THREE.Mesh(new THREE.BoxGeometry(s.w-18,depth,lowerH),gateMat);
+    lower.position.set(centerX,frontY,s.z+lowerH/2); panel.add(lower); slats.push(lower);
+    // 上部格子の黒い奥板。格子の隙間から暗い開口が見える。
+    const backing=new THREE.Mesh(new THREE.BoxGeometry(s.w-2*frame,3,grilleH),darkMat);
+    backing.position.set(centerX,frontY+7,s.z+lowerH+grilleH/2); panel.add(backing); slats.push(backing);
+    // 外周フレーム
+    for(const x of [s.x+frame/2,s.x+s.w-frame/2]){
+      const v=new THREE.Mesh(new THREE.BoxGeometry(frame,depth,s.h),gateEdgeMat);
+      v.position.set(x,frontY,s.z+s.h/2); panel.add(v); slats.push(v);
+    }
+    for(const z of [s.z+lowerH,s.z+s.h-frame/2]){
+      const h=new THREE.Mesh(new THREE.BoxGeometry(s.w,depth,frame),gateEdgeMat);
+      h.position.set(centerX,frontY,z); panel.add(h); slats.push(h);
+    }
+    // 参考写真のように細い縦桟を多数並べ、上部を金属格子にする
+    const innerW=s.w-2*frame, innerH=grilleH-frame;
+    const vCount=Math.max(12,Math.round(innerW/25));
+    for(let n=0;n<=vCount;n++){
+      const x=s.x+frame+n*innerW/vCount;
+      const bar=new THREE.Mesh(new THREE.BoxGeometry(4.5,depth-2,innerH),grilleMat);
+      bar.position.set(x,frontY-1,s.z+lowerH+frame+innerH/2); panel.add(bar); slats.push(bar);
+    }
+    const hCount=Math.max(5,Math.round(innerH/70));
+    for(let n=0;n<=hCount;n++){
+      const z=s.z+lowerH+frame+n*innerH/hCount;
+      const bar=new THREE.Mesh(new THREE.BoxGeometry(innerW,depth-2,4.5),grilleMat);
+      bar.position.set(centerX,frontY-1,z); panel.add(bar); slats.push(bar);
+    }
+    // 参考写真の左右にある「後進乗込専用」表示板
+    for(const x of [s.x+frame+18,s.x+s.w-frame-18]){
+      const c=document.createElement('canvas'); c.width=96; c.height=420;
+      const q=c.getContext('2d'); q.fillStyle='#f0eee4'; q.fillRect(0,0,96,420);
+      q.strokeStyle='#777'; q.lineWidth=5; q.strokeRect(3,3,90,414);
+      q.fillStyle='#171717'; q.font='bold 54px sans-serif'; q.textAlign='center'; q.textBaseline='middle';
+      [...'後進乗込専用'].forEach((ch,j)=>q.fillText(ch,48,42+j*67));
+      const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
+      const sign=new THREE.Mesh(new THREE.PlaneGeometry(25,150),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));
+      sign.rotation.x=Math.PI/2; sign.position.set(x,frontY-9,s.z+lowerH+grilleH/2); panel.add(sign); slats.push(sign);
+    }
+    // 上端の箱形カバーと左右の固定ガイドレール
+    for(const x of [s.x+7,s.x+s.w-7]){ const rail=new THREE.Mesh(new THREE.BoxGeometry(14,24,s.h+12),gateEdgeMat); rail.position.set(x,frontY,s.z+s.h/2); world.add(rail); }
+    const hood=new THREE.Mesh(new THREE.BoxGeometry(s.w+20,38,30),gateEdgeMat); hood.position.set(centerX,frontY,s.z+s.h+8); world.add(hood);
     world.add(panel);
     const rec={panel,slats,baseY:0,amt:0,target:0,spec:s}; window.garageShutters.push(rec);
     // 各車庫の道路側に「開／閉」ボタンを配置。ボタンは実際にタップできる3Dメッシュ。
@@ -552,34 +596,63 @@ for (const i of elevDoorInsts) {                                // エレベー�
 }
 const elev = createElevator(world, { x0: -612, x1: -135, y0: -436, y1: -61, doorX0: -502, doorX1: -275, startIdx: 1,
   floors: [{ name: '1F', top: -490 }, { name: '2F', top: 60 }, { name: '3F', top: 510 }, { name: '4F', top: 1010 }, { name: '5F', top: 1510 }] }, solids, floorBoxes, doorsByFloor);
-// 各階の乗り場呼び出し盤：Three.js製。表示階数はかごの現在階に連動。
+// 各階の乗り場呼び出し盤：IMG_6919を参考にThree.jsの立体部品で再現。
+// 上部に黒い階数表示窓、下部にステンレス面と丸型の上下ボタンを配置する。
 const elevatorCallPanels = [], elevatorCallButtons = [];
-const callPanelMat = new THREE.MeshStandardMaterial({ color: 0x343b42, roughness: .5, metalness: .55 });
-const callIdleMat = new THREE.MeshStandardMaterial({ color: 0xc5c9cc, metalness: .78, roughness: .24, emissive: 0x17191b, emissiveIntensity: .18 });
-const callLitMat = new THREE.MeshStandardMaterial({ color: 0xf1d9c5, metalness: .35, roughness: .28, emissive: 0xe9c9ae, emissiveIntensity: .8 });
-const makeFloorDisplay = () => {
-  const c=document.createElement('canvas'); c.width=256; c.height=128; const q=c.getContext('2d');
-  q.fillStyle='#15191d'; q.fillRect(0,0,256,128); q.strokeStyle='#89939a'; q.lineWidth=5; q.strokeRect(4,4,248,120);
-  q.fillStyle='#f4eee8'; q.font='bold 76px Arial'; q.textAlign='center'; q.textBaseline='middle'; q.fillText('2',128,66);
-  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return {canvas:c,ctx:q,texture:t};
-};
+const callPanelMat = new THREE.MeshStandardMaterial({ color: 0xaaa69d, metalness: .72, roughness: .32 });
+const callPanelEdgeMat = new THREE.MeshStandardMaterial({ color: 0x514b45, metalness: .55, roughness: .42 });
+const callDisplayMat = new THREE.MeshStandardMaterial({ color: 0x171717, metalness: .12, roughness: .42 });
+const callIdleMat = new THREE.MeshStandardMaterial({ color: 0x8c8982, metalness: .48, roughness: .34, emissive: 0x15120f, emissiveIntensity: .12 });
+const callLitMat = new THREE.MeshStandardMaterial({ color: 0xf1d9c5, metalness: .3, roughness: .28, emissive: 0xe9c9ae, emissiveIntensity: .9 });
+function makeCallDisplay() {
+  const c=document.createElement('canvas'); c.width=256; c.height=384; const q=c.getContext('2d');
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
+  return {canvas:c,ctx:q,texture:t};
+}
+function paintCallDisplay(digit, display) {
+  const q=display.ctx; q.fillStyle='#171717'; q.fillRect(0,0,256,384);
+  q.fillStyle='#ff5a16'; q.strokeStyle='#ff5a16'; q.lineWidth=17; q.lineCap='round'; q.lineJoin='round';
+  // 写真と同じオレンジ色の下向き案内矢印
+  q.beginPath(); q.moveTo(128,32); q.lineTo(128,132); q.moveTo(76,88); q.lineTo(128,139); q.lineTo(180,88); q.stroke();
+  q.font='bold 148px Arial'; q.textAlign='center'; q.textBaseline='middle'; q.fillText(String(digit),128,278);
+  display.texture.needsUpdate=true;
+}
+function makeDirectionTexture(direction) {
+  const c=document.createElement('canvas'); c.width=128; c.height=128; const q=c.getContext('2d');
+  q.clearRect(0,0,128,128); q.strokeStyle='#f4eee5'; q.lineWidth=12; q.lineCap='round'; q.lineJoin='round';
+  q.beginPath();
+  if(direction==='up'){q.moveTo(64,94);q.lineTo(64,32);q.moveTo(34,61);q.lineTo(64,31);q.lineTo(94,61);}
+  else {q.moveTo(64,30);q.lineTo(64,94);q.moveTo(34,65);q.lineTo(64,95);q.lineTo(94,65);}
+  q.stroke(); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
+}
+const callDirTextures={up:makeDirectionTexture('up'),down:makeDirectionTexture('down')};
 const callFloorLabels = ['1','2','3','4','5'];
 for (let k=0;k<5;k++) {
   const panel=new THREE.Group(), z=[-490,60,510,1010,1510][k]+150;
-  const plate=new THREE.Mesh(new THREE.BoxGeometry(54,10,112),callPanelMat); plate.position.set(-240,-55,z); panel.add(plate);
-  const disp=makeFloorDisplay(); const screen=new THREE.Mesh(new THREE.PlaneGeometry(36,24),new THREE.MeshBasicMaterial({map:disp.texture,side:THREE.DoubleSide})); screen.rotation.x=-Math.PI/2; screen.position.set(-240,-48,z+35); panel.add(screen);
+  // 縦長の金属プレートと細い濃色の外周
+  const edge=new THREE.Mesh(new THREE.BoxGeometry(68,12,304),callPanelEdgeMat); edge.position.set(-240,-54,z); panel.add(edge);
+  const plate=new THREE.Mesh(new THREE.BoxGeometry(64,10,300),callPanelMat); plate.position.set(-240,-61,z); panel.add(plate);
+  // 上部の黒い表示窓
+  const screenFrame=new THREE.Mesh(new THREE.BoxGeometry(58,3,104),callPanelEdgeMat); screenFrame.position.set(-240,-67,z+91); panel.add(screenFrame);
+  const disp=makeCallDisplay(); paintCallDisplay(callFloorLabels[elev.cab.floorIdx]||'1',disp);
+  const screen=new THREE.Mesh(new THREE.PlaneGeometry(52,98),new THREE.MeshBasicMaterial({map:disp.texture,side:THREE.DoubleSide}));
+  screen.rotation.x=-Math.PI/2; screen.position.set(-240,-69,z+91); panel.add(screen);
   const btns=[];
-  for (const [dir,dz] of [['up',-2],['down',-31]]) {
+  for (const [dir,dz] of [['up',-62],['down',-119]]) {
     if ((k===0 && dir==='down') || (k===4 && dir==='up')) continue;
-    const b=new THREE.Mesh(new THREE.CylinderGeometry(9,9,5,32),callIdleMat); b.position.set(-240+(dir==='up'?-15:15),-47,z+dz); b.userData={elevatorLandingButton:true,floorIndex:k,direction:dir}; panel.add(b); btns.push(b); elevatorCallButtons.push(b);
+    // 金属の丸い縁＋押しボタン本体
+    const ring=new THREE.Mesh(new THREE.CylinderGeometry(18,18,4,40),callPanelEdgeMat); ring.position.set(-240,-70,z+dz); panel.add(ring);
+    const b=new THREE.Mesh(new THREE.CylinderGeometry(15,15,5,40),callIdleMat); b.position.set(-240,-74,z+dz);
+    b.userData={elevatorLandingButton:true,floorIndex:k,direction:dir}; panel.add(b); btns.push(b); elevatorCallButtons.push(b);
+    const glyph=new THREE.Mesh(new THREE.PlaneGeometry(19,19),new THREE.MeshBasicMaterial({map:callDirTextures[dir],transparent:true,side:THREE.DoubleSide}));
+    glyph.rotation.x=-Math.PI/2; glyph.position.set(-240,-77,z+dz); panel.add(glyph);
   }
   world.add(panel); elevatorCallPanels.push({group:panel,display:disp,screen,floor:k,buttons:btns,litUntil:0});
 }
 function refreshElevatorLandingDisplays(now=performance.now()) {
   for (const p of elevatorCallPanels) {
     const label=callFloorLabels[elev.cab.floorIdx] || '?';
-    p.display.ctx.fillStyle='#15191d'; p.display.ctx.fillRect(0,0,256,128); p.display.ctx.strokeStyle='#89939a'; p.display.ctx.lineWidth=5; p.display.ctx.strokeRect(4,4,248,120);
-    p.display.ctx.fillStyle='#f4eee8'; p.display.ctx.font='bold 76px Arial'; p.display.ctx.textAlign='center'; p.display.ctx.textBaseline='middle'; p.display.ctx.fillText(label,128,66); p.display.texture.needsUpdate=true;
+    paintCallDisplay(label,p.display);
     for (const b of p.buttons) b.material = now < p.litUntil ? callLitMat : callIdleMat;
   }
 }
