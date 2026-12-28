@@ -1,0 +1,5 @@
+--- a/main.js
++++ b/main.js
+@@
+-    if (i.z <= 520) i.faces.front = 'proc:walnut';                                                    // 3階の床(上面)
++    i.faces.front = 'proc:walnut';                                                                    // 3F〜5Fの床上面。ベランダと室内の木目を連続させる
