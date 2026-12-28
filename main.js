@@ -523,15 +523,37 @@ for (const i of elevDoorInsts) {                                // エレベー�
 }
 const elev = createElevator(world, { x0: -612, x1: -135, y0: -436, y1: -61, doorX0: -502, doorX1: -275, startIdx: 1,
   floors: [{ name: '1F', top: -490 }, { name: '2F', top: 60 }, { name: '3F', top: 510 }, { name: '4F', top: 1010 }, { name: '5F', top: 1510 }] }, solids, floorBoxes, doorsByFloor);
-// 2F乗り場：扉の右横に固定の呼び出しスイッチを設置（正面からタップ可能）
-const elevatorCallSwitch = new THREE.Group();
-const callPlateMat = new THREE.MeshStandardMaterial({ color: 0x343b42, roughness: .55, metalness: .35 });
-const callButtonMat = new THREE.MeshStandardMaterial({ color: 0xf28c28, emissive: 0x8a3b08, emissiveIntensity: .55, roughness: .35 });
-const callPlate = new THREE.Mesh(new THREE.BoxGeometry(38, 9, 58), callPlateMat);
-callPlate.position.set(-240, -55, 210); elevatorCallSwitch.add(callPlate);
-const callButton = new THREE.Mesh(new THREE.BoxGeometry(22, 5, 22), callButtonMat);
-callButton.position.set(-240, -48, 210); elevatorCallSwitch.add(callButton);
-world.add(elevatorCallSwitch);
+// 各階の乗り場呼び出し盤：Three.js製。表示階数はかごの現在階に連動。
+const elevatorCallPanels = [], elevatorCallButtons = [];
+const callPanelMat = new THREE.MeshStandardMaterial({ color: 0x343b42, roughness: .5, metalness: .55 });
+const callIdleMat = new THREE.MeshStandardMaterial({ color: 0xc5c9cc, metalness: .78, roughness: .24, emissive: 0x17191b, emissiveIntensity: .18 });
+const callLitMat = new THREE.MeshStandardMaterial({ color: 0xf1d9c5, metalness: .35, roughness: .28, emissive: 0xe9c9ae, emissiveIntensity: .8 });
+const makeFloorDisplay = () => {
+  const c=document.createElement('canvas'); c.width=256; c.height=128; const q=c.getContext('2d');
+  q.fillStyle='#15191d'; q.fillRect(0,0,256,128); q.strokeStyle='#89939a'; q.lineWidth=5; q.strokeRect(4,4,248,120);
+  q.fillStyle='#f4eee8'; q.font='bold 76px Arial'; q.textAlign='center'; q.textBaseline='middle'; q.fillText('2',128,66);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return {canvas:c,ctx:q,texture:t};
+};
+const callFloorLabels = ['1','2','3','4','5'];
+for (let k=0;k<5;k++) {
+  const panel=new THREE.Group(), z=[-490,60,510,1010,1510][k]+150;
+  const plate=new THREE.Mesh(new THREE.BoxGeometry(54,10,112),callPanelMat); plate.position.set(-240,-55,z); panel.add(plate);
+  const disp=makeFloorDisplay(); const screen=new THREE.Mesh(new THREE.PlaneGeometry(36,24),new THREE.MeshBasicMaterial({map:disp.texture})); screen.position.set(-240,-48,z+35); panel.add(screen);
+  const btns=[];
+  for (const [dir,dz] of [['up',-2],['down',-31]]) {
+    if ((k===0 && dir==='down') || (k===4 && dir==='up')) continue;
+    const b=new THREE.Mesh(new THREE.CylinderGeometry(9,9,5,32),callIdleMat); b.rotation.x=Math.PI/2; b.position.set(-240+(dir==='up'?-15:15),-47,z+dz); b.userData={elevatorLandingButton:true,floorIndex:k,direction:dir}; panel.add(b); btns.push(b); elevatorCallButtons.push(b);
+  }
+  world.add(panel); elevatorCallPanels.push({group:panel,display:disp,screen,floor:k,buttons:btns,litUntil:0});
+}
+function refreshElevatorLandingDisplays(now=performance.now()) {
+  for (const p of elevatorCallPanels) {
+    const label=callFloorLabels[elev.cab.floorIdx] || '?';
+    p.display.ctx.fillStyle='#15191d'; p.display.ctx.fillRect(0,0,256,128); p.display.ctx.strokeStyle='#89939a'; p.display.ctx.lineWidth=5; p.display.ctx.strokeRect(4,4,248,120);
+    p.display.ctx.fillStyle='#f4eee8'; p.display.ctx.font='bold 76px Arial'; p.display.ctx.textAlign='center'; p.display.ctx.textBaseline='middle'; p.display.ctx.fillText(label,128,66); p.display.texture.needsUpdate=true;
+    for (const b of p.buttons) b.material = now < p.litUntil ? callLitMat : callIdleMat;
+  }
+}
 const doorSys = createDoors(world, doorRecs, solids);
 const elevPick = [...elev.pickables, ...doorRecs.filter(d => d.kind === 'elev').map(d => d.group)];
 // 1F：正面自動ドアから入って左側（階段側）へ移動した円形台座と水盤
@@ -553,7 +575,7 @@ const raycaster = new THREE.Raycaster(); raycaster.far = 5;
 function interactAt(nx, ny) {
   raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
   const dh = raycaster.intersectObjects(drawerSys.pickables, false)[0], eh = raycaster.intersectObjects(elevPick, true)[0];
-  const ch = raycaster.intersectObjects([elevatorCallSwitch], true)[0];
+  const ch = raycaster.intersectObjects(elevatorCallButtons, false)[0];
   const sh = raycaster.intersectObjects(window.garageShutterButtons || [], false)[0];
   if (sh && (!eh || sh.distance < eh.distance) && (!ch || sh.distance < ch.distance) && (!dh || sh.distance < dh.distance)) {
     const rec=window.garageShutters[sh.object.userData.garageShutterIndex];
@@ -561,7 +583,7 @@ function interactAt(nx, ny) {
     status.textContent=`駐車場${sh.object.userData.garageShutterIndex+1}番シャッターを${rec?.target?'開':'閉'}きます`;
     return true;
   }
-  if (ch && (!eh || ch.distance < eh.distance) && (!dh || ch.distance < dh.distance)) { elev.callFloor(1); return true; }
+  if (ch && (!eh || ch.distance < eh.distance) && (!dh || ch.distance < dh.distance)) { const p=elevatorCallPanels[ch.object.userData.floorIndex]; if(p) p.litUntil=performance.now()+900; elev.callFloor(ch.object.userData.floorIndex); refreshElevatorLandingDisplays(); return true; }
   if (eh && (!dh || eh.distance < dh.distance)) { const floor = elev.floorForHit(eh); if (floor !== null) elev.goTo(floor); else elev.callHere(); return true; }
   return dh ? drawerSys.toggleHit(dh) : false;
 }
@@ -730,6 +752,7 @@ function animate() {
     r.panel.position.z=r.amt* (r.spec.h-80);
   }
   const es = elev.update(dt, P);
+  refreshElevatorLandingDisplays();
   drawerSys.update(dt);
   ridingLock = es.riding;
   if (es.riding) { feetY = es.cabZ / 100; vy = 0; camera.position.y = feetY + EYE_HEIGHT; }
