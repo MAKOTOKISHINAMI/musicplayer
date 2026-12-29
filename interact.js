@@ -170,20 +170,21 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
   drGroup.add(drMesh);
   g.add(drGroup);
 
-  // かご内操作盤 (COP): 乗り込んで扉方向(+Y)に振り返った「右側」= 西側(x0..doorX0)に配置！
+  // かご内操作盤 (COP): 乗り込んで扉方向(+Y)に振り返った「右側」= 西側(x0..doorX0)にスリム配置 (IMG_1540再現)
   // ※GD_TO_THREE(x,z,y)の鏡像空間では +Y 向き時に -X が右側、+X が左側。
-  const panelM = new THREE.MeshStandardMaterial({ color: 0xbac0c5, metalness: .86, roughness: .28, side: THREE.DoubleSide });
+  // ※CylinderGeometry の軸はローカルY = GDのY軸(壁面に対して垂直＝手前向き)のため、回転させない！
+  const panelM = new THREE.MeshStandardMaterial({ color: 0xbac0c5, metalness: .72, roughness: .3, side: THREE.DoubleSide });
   const panelDarkM = new THREE.MeshStandardMaterial({ color: 0x3b4046, metalness: .35, roughness: .42, side: THREE.DoubleSide });
-  const panelX0 = x0 + 10, panelX1 = doorX0 - 6; // x = -602..-508 (幅94)
+  const panelX0 = x0 + 14, panelX1 = x0 + 56; // x = -598..-556 (幅42、実寸に近いスリム幅)
   const panelCX = (panelX0 + panelX1) / 2;
   const panelW = panelX1 - panelX0;
-  const panelFaceY = y1 - 16;
+  const panelFaceY = y1 - 12.5;
 
-  // フルハイトのステンレス筐体
-  const cabinPanel = box(panelM, panelX0, panelX1, y1 - 15, y1 - 7, 10, H - 10);
+  // フルハイトのスリムなステンレス筐体
+  const cabinPanel = box(panelM, panelX0, panelX1, panelFaceY, y1 - 7.5, 10, H - 10);
   cabinPanel.userData.elevatorPanel = true;
-  // 中央のやや濃いヘアライン内板
-  box(panelDarkM, panelX0 + 10, panelX1 - 10, panelFaceY + 0.5, y1 - 14.5, 22, 232);
+  // 中央のやや濃いヘアライン内板 (ボタン領域)
+  box(panelDarkM, panelX0 + 5, panelX1 - 5, panelFaceY - 0.4, panelFaceY + 0.1, 66, 186);
 
   // 上部の黒プレート (用途・定員・SOS) + ステッカー類 (IMG_1540再現)
   const infoTex = canvasTex((q, cw, ch) => {
@@ -216,52 +217,49 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
     q.fillText('ワンフロアの移動は階段をお勧めします', cw / 2, 284);
   }, 256, 310, false);
   const infoMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(panelW - 14, 96),
+    new THREE.PlaneGeometry(panelW - 10, 39),
     new THREE.MeshBasicMaterial({ map: infoTex, side: THREE.DoubleSide })
   );
   // +Y 向き時に鏡像にならないよう rotation.set(Math.PI/2, Math.PI, 0)
   infoMesh.rotation.set(Math.PI / 2, Math.PI, 0);
-  infoMesh.position.set(panelCX, panelFaceY - 0.3, 250);
+  infoMesh.position.set(panelCX, panelFaceY - 0.6, 214);
   g.add(infoMesh);
 
-  // 階数ボタン: 上から 5 → 4 → 3 → 2 → 1 (丸ボタン + 発光リング)
-  const btnRingM = floors.map(() => new THREE.MeshStandardMaterial({ color: 0x5c6268, emissive: 0x000000, roughness: .35, metalness: .3 }));
-  const btnFaceM = floors.map(() => new THREE.MeshStandardMaterial({ color: 0x7b8289, emissive: 0x151518, metalness: .68, roughness: .28 }));
-  const btnTopZ = 186, btnBotZ = 98;
-  floors.forEach((_, k) => {
-    const floorIndex = floors.length - 1 - k, fl = floors[floorIndex];
-    const z = btnTopZ - k * ((btnTopZ - btnBotZ) / Math.max(1, floors.length - 1));
-    // 発光外輪リング (アクティブ階がオレンジ点灯)
-    const ring = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 11.5, 3.6, 28), btnRingM[k]);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.set(panelCX, panelFaceY - 1.2, z);
+  // 階数ボタン: 丸ボタンを正面向きで下から 1 → 2 → 3 → 4 → 5 に配置
+  const btnRingM = floors.map(() => new THREE.MeshStandardMaterial({ color: 0xb8bec4, emissive: 0x000000, roughness: .35, metalness: .25, side: THREE.DoubleSide }));
+  const btnFaceM = floors.map(() => new THREE.MeshStandardMaterial({ color: 0x5c6269, emissive: 0x1c2024, metalness: .22, roughness: .36, side: THREE.DoubleSide }));
+  const btnLabelM = [];
+  const btnBotZ = 108, btnTopZ = 166; // 間隔 14.5 (外径 10.4 の円同士がくっきり分離)
+  for (let floorIndex = 0; floorIndex < floors.length; floorIndex++) {
+    const z = btnBotZ + floorIndex * ((btnTopZ - btnBotZ) / Math.max(1, floors.length - 1));
+    // 外側リング (軸=Y_gd で壁面に立てるため回転なし)
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 1.2, 32), btnRingM[floorIndex]);
+    ring.position.set(panelCX, panelFaceY - 1.0, z);
     ring.userData.floorIndex = floorIndex; ring.userData.elevatorButton = true;
     g.add(ring);
-    // 丸型金属ボタン
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(9.2, 9.2, 4.8, 28), btnFaceM[k]);
-    b.rotation.x = Math.PI / 2;
-    b.position.set(panelCX, panelFaceY - 2.0, z);
+    // 内側の丸型ボタン面 (軸=Y_gd で壁面に立てるため回転なし)
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(4.3, 4.3, 1.8, 32), btnFaceM[floorIndex]);
+    b.position.set(panelCX, panelFaceY - 1.3, z);
     b.userData.floorIndex = floorIndex; b.userData.elevatorButton = true;
     g.add(b);
-    // 数字ラベル (1〜5、鏡像防止 rotation.set(Math.PI/2, Math.PI, 0))
+    // 数字ラベル (下から 1, 2, 3, 4, 5 — 鏡像防止 rotation.set(Math.PI/2, Math.PI, 0))
     const numTex = canvasTex((q, cw, ch) => {
       q.clearRect(0, 0, cw, ch);
       q.fillStyle = '#ffffff';
-      q.font = 'bold 74px Arial, sans-serif';
+      q.font = 'bold 80px Arial, sans-serif';
       q.textAlign = 'center'; q.textBaseline = 'middle';
-      q.fillText(String(floorIndex + 1), cw / 2, ch / 2 + 2);
+      q.fillText(String(floorIndex + 1), cw / 2, ch / 2 + 3);
     }, 128, 128, false);
-    const label = new THREE.Mesh(
-      new THREE.PlaneGeometry(13, 13),
-      new THREE.MeshBasicMaterial({ map: numTex, transparent: true, depthWrite: false, side: THREE.DoubleSide })
-    );
+    const lMat = new THREE.MeshBasicMaterial({ map: numTex, color: 0xffffff, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    btnLabelM[floorIndex] = lMat;
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 6.2), lMat);
     label.rotation.set(Math.PI / 2, Math.PI, 0);
-    label.position.set(panelCX, panelFaceY - 4.8, z);
+    label.position.set(panelCX, panelFaceY - 2.35, z);
     label.userData.floorIndex = floorIndex; label.userData.elevatorButton = true;
     g.add(label);
-  });
+  }
 
-  // 下部の開閉ボタン: 右(viewer左=+X)に緑「ひらく ◄|►」、左(viewer右=-X)に濃灰「とじる ►|◄」
+  // 下部の開閉ボタン: viewer左(+X)に緑「ひらく ◄|►」、viewer右(-X)に濃灰「とじる ►|◄」
   const makeDoorBtnTex = (bg, symbol, caption) => canvasTex((q, cw, ch) => {
     q.fillStyle = bg; q.fillRect(0, 0, cw, ch);
     q.strokeStyle = '#ffffff'; q.lineWidth = 6; q.strokeRect(10, 10, cw - 20, ch - 44);
@@ -271,35 +269,35 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
   }, 160, 150, false);
 
   const openBtn = new THREE.Mesh(
-    new THREE.BoxGeometry(26, 4.5, 24),
+    new THREE.BoxGeometry(12, 1.8, 11),
     new THREE.MeshBasicMaterial({ map: makeDoorBtnTex('#1e8e4e', '◀|▶', 'ひらく') })
   );
   // ※viewer左 = +X、viewer右 = -X。箱前面にプレーンを貼って鏡像を防止
-  openBtn.position.set(panelCX + 18, panelFaceY - 1.8, 56);
+  openBtn.position.set(panelCX + 8, panelFaceY - 1.3, 82);
   openBtn.userData.doorAction = 'open';
   g.add(openBtn);
   const openLabel = new THREE.Mesh(
-    new THREE.PlaneGeometry(25, 23),
+    new THREE.PlaneGeometry(11.6, 10.6),
     new THREE.MeshBasicMaterial({ map: makeDoorBtnTex('#1e8e4e', '◀|▶', 'ひらく'), side: THREE.DoubleSide })
   );
   openLabel.rotation.set(Math.PI / 2, Math.PI, 0);
-  openLabel.position.set(panelCX + 18, panelFaceY - 4.3, 56);
+  openLabel.position.set(panelCX + 8, panelFaceY - 2.35, 82);
   openLabel.userData.doorAction = 'open';
   g.add(openLabel);
 
   const closeBtn = new THREE.Mesh(
-    new THREE.BoxGeometry(26, 4.5, 24),
+    new THREE.BoxGeometry(12, 1.8, 11),
     new THREE.MeshBasicMaterial({ map: makeDoorBtnTex('#2d3136', '▶|◀', 'とじる') })
   );
-  closeBtn.position.set(panelCX - 18, panelFaceY - 1.8, 56);
+  closeBtn.position.set(panelCX - 8, panelFaceY - 1.3, 82);
   closeBtn.userData.doorAction = 'close';
   g.add(closeBtn);
   const closeLabel = new THREE.Mesh(
-    new THREE.PlaneGeometry(25, 23),
+    new THREE.PlaneGeometry(11.6, 10.6),
     new THREE.MeshBasicMaterial({ map: makeDoorBtnTex('#2d3136', '▶|◀', 'とじる'), side: THREE.DoubleSide })
   );
   closeLabel.rotation.set(Math.PI / 2, Math.PI, 0);
-  closeLabel.position.set(panelCX - 18, panelFaceY - 4.3, 56);
+  closeLabel.position.set(panelCX - 8, panelFaceY - 2.35, 82);
   closeLabel.userData.doorAction = 'close';
   g.add(closeLabel);
 
@@ -313,11 +311,21 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
   // --- 操作パネル(DOM補助UI: かご内のみ表示) ---
   let panel = null, callBtn = null, floorBtns = [];
   if (typeof document !== 'undefined') {
-    const css = 'position:fixed;z-index:7;display:none;left:50%;transform:translateX(-50%);gap:10px;';
-    const btnCss = 'pointer-events:auto;font:600 20px system-ui;color:#fff;background:rgba(16,24,32,.86);border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:12px 20px;min-width:68px;';
-    panel = document.createElement('div'); panel.style.cssText = css + 'bottom:26px;';
-    for (let k = floors.length - 1; k >= 0; k--) { const b = document.createElement('button'); b.textContent = floors[k].name; b.style.cssText = btnCss; b.onclick = e => { e.stopPropagation(); goTo(k); }; b.onpointerdown = e => e.stopPropagation(); panel.appendChild(b); floorBtns[k] = b; }
-    callBtn = document.createElement('button'); callBtn.textContent = 'エレベーターを呼ぶ'; callBtn.style.cssText = css + btnCss + 'bottom:26px;';
+    // 画面右側にコンパクトな縦並び丸ボタン (下から 1 → 2 → 3 → 4 → 5)
+    const panelCss = 'position:fixed;z-index:7;display:none;right:14px;bottom:88px;flex-direction:column-reverse;gap:6px;padding:8px 7px;background:rgba(40,44,50,.7);border:1px solid rgba(255,255,255,.26);border-radius:28px;backdrop-filter:blur(6px);';
+    const roundBtnCss = 'pointer-events:auto;width:38px;height:38px;border-radius:50%;font:700 16px system-ui;color:#fff;background:rgba(92,98,105,.92);border:2px solid rgba(208,214,220,.85);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:0 2px 5px rgba(0,0,0,.35);';
+    panel = document.createElement('div'); panel.style.cssText = panelCss;
+    for (let k = 0; k < floors.length; k++) {
+      const b = document.createElement('button');
+      b.textContent = String(k + 1);
+      b.setAttribute('aria-label', floors[k].name);
+      b.style.cssText = roundBtnCss;
+      b.onclick = e => { e.stopPropagation(); goTo(k); };
+      b.onpointerdown = e => e.stopPropagation();
+      panel.appendChild(b);
+      floorBtns[k] = b;
+    }
+    callBtn = document.createElement('button'); callBtn.textContent = 'エレベーターを呼ぶ'; callBtn.style.cssText = 'position:fixed;z-index:7;display:none;left:50%;transform:translateX(-50%);bottom:26px;pointer-events:auto;font:600 18px system-ui;color:#fff;background:rgba(16,24,32,.86);border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:12px 20px;';
     callBtn.onclick = e => { e.stopPropagation(); callHere(); }; callBtn.onpointerdown = e => e.stopPropagation();
     document.body.appendChild(panel); document.body.appendChild(callBtn);
   }
@@ -366,16 +374,23 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
       if (panel) {
         panel.style.display = inside ? 'flex' : 'none';
         callBtn.style.display = 'none';
-        floorBtns.forEach((b, k) => { b.style.background = k === cab.floorIdx && !cab.moving ? 'rgba(220,120,30,.92)' : 'rgba(16,24,32,.86)'; b.disabled = cab.moving || cab.pending !== null; });
+        floorBtns.forEach((b, k) => {
+          const active = (k === cab.floorIdx && !cab.moving && cab.pending === null) || (cab.pending === k) || (cab.moving && cab.target === k);
+          b.style.background = active ? '#6a523c' : 'rgba(92,98,105,.92)';
+          b.style.borderColor = active ? '#ff9d2a' : 'rgba(208,214,220,.85)';
+          b.style.boxShadow = active ? '0 0 12px rgba(255,157,42,.95), inset 0 0 8px rgba(255,180,70,.35)' : '0 2px 6px rgba(0,0,0,.35)';
+          b.style.color = active ? '#ffd06b' : '#ffffff';
+          b.disabled = cab.moving || cab.pending !== null;
+        });
       }
-      for (let k = 0; k < floors.length; k++) {
-        const floorIndex = floors.length - 1 - k;
+      for (let floorIndex = 0; floorIndex < floors.length; floorIndex++) {
         const active = (floorIndex === cab.floorIdx && !cab.moving && cab.pending === null) || (cab.pending === floorIndex) || (cab.moving && cab.target === floorIndex);
-        btnRingM[k].color.setHex(active ? 0xffaa33 : 0x4c5258);
-        btnRingM[k].emissive.setHex(active ? 0xff8c1a : 0x000000);
-        btnRingM[k].emissiveIntensity = active ? 1.4 : 0;
-        btnFaceM[k].color.setHex(active ? 0x625040 : 0x7b8289);
-        btnFaceM[k].emissive.setHex(active ? 0x4a2a08 : 0x151518);
+        btnRingM[floorIndex].color.setHex(active ? 0xffa62b : 0xb8bec4);
+        btnRingM[floorIndex].emissive.setHex(active ? 0xff8c1a : 0x000000);
+        btnRingM[floorIndex].emissiveIntensity = active ? 1.8 : 0;
+        btnFaceM[floorIndex].color.setHex(active ? 0x5c4734 : 0x5c6269);
+        btnFaceM[floorIndex].emissive.setHex(active ? 0x45280a : 0x1c2024);
+        btnLabelM[floorIndex].color.setHex(active ? 0xffd066 : 0xffffff);
       }
       return { inside, riding: inside && (cab.moving || cab.pending !== null), cabZ: cab.z };
     },

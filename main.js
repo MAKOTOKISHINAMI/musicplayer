@@ -677,6 +677,46 @@ function build2FCorridorDetails(world, solids) {
   signMesh.position.set(-625, 26.2, 362);
   world.add(signMesh);
 
+  // 2. 壁面「GALLERY →」サイン (ショールーム入口手前の白壁東角 y=25、南向き +Y、IMG_1564再現)
+  const galleryTex = makeCanvasTex(512, 128, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = '#1b1d20';
+    g.strokeStyle = '#1b1d20';
+    g.font = 'bold 58px "Helvetica Neue", Arial, sans-serif';
+    g.textBaseline = 'alphabetic';
+    // 字間を広げて上品な見出しに
+    const letters = 'GALLERY'.split('');
+    let tx = 28;
+    const baseY = 74;
+    for (const ch of letters) {
+      g.fillText(ch, tx, baseY);
+      tx += g.measureText(ch).width + 10;
+    }
+    // 文字下を貫いて右へ伸びる細い一本線の矢印
+    const lineY = baseY + 6;
+    const lineEnd = 478;
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(26, lineY);
+    g.lineTo(lineEnd, lineY);
+    g.stroke();
+    g.lineWidth = 6;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.beginPath();
+    g.moveTo(lineEnd - 22, lineY - 15);
+    g.lineTo(lineEnd, lineY);
+    g.lineTo(lineEnd - 22, lineY + 15);
+    g.stroke();
+  }, false);
+  const gallerySignMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(92, 24),
+    new THREE.MeshBasicMaterial({ map: galleryTex, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+  );
+  gallerySignMesh.rotation.x = Math.PI / 2;
+  gallerySignMesh.position.set(2, 26.2, 354);
+  world.add(gallerySignMesh);
+
   // 3. 2F 濃チャコール天井のダウンライト & 火災報知器・センサー (z=499)
   const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfff6dc, side: THREE.DoubleSide });
   const ringMat = new THREE.MeshStandardMaterial({ color: 0x222428, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide });
@@ -1026,6 +1066,169 @@ function build2FGalleryDetails(world, solids) {
   world.add(acBox);
 }
 
+function create2FVerticalSignage(world) {
+  // 2Fラウンジ ソファ上の縦型サイネージ (props.js: x=-112.5..-37.5, y=25..29, z=195..330)
+  // 専用フォルダ (/signage) 内の画像をランダムで自動切り替え表示する。
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 920;
+  const ctx = canvas.getContext('2d');
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+
+  const drawFallback = () => {
+    const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    grad.addColorStop(0, '#10212b');
+    grad.addColorStop(1, '#223e4d');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#f28c28';
+    ctx.fillRect(54, 340, 14, 180);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 54px sans-serif';
+    ctx.fillText('大王製作所', 88, 420);
+    ctx.fillStyle = '#cfdce6';
+    ctx.font = '24px sans-serif';
+    ctx.fillText('DAIO MANUFACTURING', 88, 470);
+    tex.needsUpdate = true;
+  };
+  drawFallback();
+
+  const drawPhoto = (img) => {
+    const cw = canvas.width;
+    const ch = canvas.height;
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    if (!iw || !ih) return;
+
+    // 背景: 画面全体にカバー表示して少し暗くし、縦横比が異なる写真でも綺麗に馴染ませる
+    ctx.fillStyle = '#0f1419';
+    ctx.fillRect(0, 0, cw, ch);
+    const coverScale = Math.max(cw / iw, ch / ih);
+    const bw = iw * coverScale;
+    const bh = ih * coverScale;
+    ctx.save();
+    ctx.globalAlpha = 0.34;
+    ctx.drawImage(img, (cw - bw) / 2, (ch - bh) / 2, bw, bh);
+    ctx.restore();
+
+    // 前景: 元の縦横比を保って中央に鮮明表示
+    const footerH = 128;
+    const padX = 20;
+    const availW = cw - padX * 2;
+    const availH = ch - footerH - 36;
+    const fitScale = Math.min(availW / iw, availH / ih);
+    const fw = iw * fitScale;
+    const fh = ih * fitScale;
+    const fx = (cw - fw) / 2;
+    const fy = 20 + (availH - fh) / 2;
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.55)';
+    ctx.shadowBlur = 18;
+    ctx.drawImage(img, fx, fy, fw, fh);
+    ctx.restore();
+
+    // 下部ブランドバー
+    ctx.fillStyle = 'rgba(14, 19, 25, 0.9)';
+    ctx.fillRect(0, ch - footerH, cw, footerH);
+    ctx.fillStyle = '#f28c28';
+    ctx.fillRect(28, ch - footerH + 28, 8, 68);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 38px sans-serif';
+    ctx.fillText('大王製作所', 52, ch - footerH + 60);
+    ctx.fillStyle = '#c4d0db';
+    ctx.font = '18px sans-serif';
+    ctx.fillText('DAIO MANUFACTURING  •  GALLERY', 52, ch - footerH + 90);
+    tex.needsUpdate = true;
+  };
+
+  // 専用フォルダ /signage から画像一覧を取得（server.js 経由、静的配信時は signage/images.json にフォールバック）
+  const normalizeUrl = (item) => {
+    if (!item || typeof item !== 'string') return null;
+    if (item.startsWith('/') || /^https?:\/\//.test(item)) return item;
+    return `signage/${encodeURIComponent(item)}`;
+  };
+
+  const fetchSignageList = async () => {
+    try {
+      const res = await fetch('/api/signage-images', { cache: 'no-store' });
+      if (res.ok) {
+        const ct = res.headers.get('content-type') || '';
+        if (ct.includes('application/json')) {
+          const data = await res.json();
+          if (Array.isArray(data.images)) {
+            return data.images.map(normalizeUrl).filter(Boolean);
+          }
+        }
+      }
+    } catch {}
+    try {
+      const res = await fetch('signage/images.json', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.images)) {
+          return data.images.map(normalizeUrl).filter(Boolean);
+        }
+      }
+    } catch {}
+    return [];
+  };
+
+  const loadedImgs = [];
+  let currentIdx = -1;
+  let timer = 0;
+
+  const showRandom = () => {
+    if (!loadedImgs.length) return;
+    let next = Math.floor(Math.random() * loadedImgs.length);
+    if (loadedImgs.length > 1 && next === currentIdx) {
+      next = (next + 1) % loadedImgs.length;
+    }
+    currentIdx = next;
+    drawPhoto(loadedImgs[currentIdx]);
+    timer = 0;
+  };
+
+  fetchSignageList().then((urls) => {
+    for (const src of urls) {
+      const img = new Image();
+      img.onload = () => {
+        loadedImgs.push(img);
+        if (loadedImgs.length === 1) showRandom();
+      };
+      img.onerror = () => {};
+      img.src = src;
+    }
+  });
+
+  // 黒ベゼル + 縦型液晶画面 (x=-75, y=29.4, z=262.5、南向き +Y)
+  const bezel = new THREE.Mesh(
+    new THREE.BoxGeometry(75, 1.2, 135),
+    new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.35, metalness: 0.4, side: THREE.DoubleSide })
+  );
+  bezel.position.set(-75, 29.0, 262.5);
+  world.add(bezel);
+
+  const screenMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(70, 126),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })
+  );
+  screenMesh.rotation.x = Math.PI / 2;
+  screenMesh.position.set(-75, 29.8, 262.5);
+  world.add(screenMesh);
+
+  return {
+    pickables: [screenMesh, bezel],
+    nextRandom: showRandom,
+    update(dt) {
+      if (!loadedImgs.length) return;
+      timer += dt;
+      if (timer >= 5.0) showRandom();
+    },
+  };
+}
+
 /* ------------------------------------------------------------------ メイン初期化 */
 async function init() {
   setLoadStatus('建物データを読み込んでいます…');
@@ -1134,7 +1337,7 @@ async function init() {
   for (const raw of sceneData.instances || []) {
     const inst = { ...raw, faces: { ...(raw.faces || {}) }, visible: { ...(raw.visible || {}) } };
     const n = inst.name;
-    if (n === 'Camera') continue;
+    if (n === 'Camera' || n === 'gallery') continue;
 
     // PATCH.json: 大王ロゴの rx 補正
     if (n === '大王ロゴ' && inst.kind === 'cube') {
@@ -1467,12 +1670,10 @@ async function init() {
     const btnPick = [];
     for (const bzOff of [-14, -30]) {
       const bRing = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.6, 2.2, 20), hallBezelMat);
-      bRing.rotation.x = Math.PI / 2;
       bRing.position.set(callX, callBaseY + 2.6, callMidZ + bzOff);
       bRing.userData.callFloor = idx;
       grp.add(bRing);
       const b = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, 2.8, 20), btnMat);
-      b.rotation.x = Math.PI / 2;
       b.position.set(callX, callBaseY + 3.0, callMidZ + bzOff);
       b.userData.callFloor = idx;
       grp.add(b);
@@ -1665,6 +1866,7 @@ async function init() {
   const doors = createDoors(world, doorDefs, solids);
   build2FCorridorDetails(world, solids);
   build2FGalleryDetails(world, solids);
+  const verticalSignage = create2FVerticalSignage(world);
 
   /* ------------------------------------------------------------------ 駐車場シャッター & 昇降台 (Ver.42) */
   const garageControls = [];
@@ -1991,6 +2193,11 @@ async function init() {
     const drHits = raycaster.intersectObjects(drawers.pickables, false);
     if (drHits.length && drHits[0].distance < 8) {
       drawers.toggleHit(drHits[0]);
+      return;
+    }
+    const signHits = raycaster.intersectObjects(verticalSignage.pickables, false);
+    if (signHits.length) {
+      verticalSignage.nextRandom();
     }
   }
 
@@ -2185,6 +2392,7 @@ async function init() {
 
     // 動く要素の更新
     drawers.update(dt);
+    verticalSignage.update(dt);
     const elevState = elevator.update(dt, P);
     doors.update(dt, P, elevator);
     // 乗り場LED表示 & 呼び出しボタン発光更新
