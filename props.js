@@ -67,15 +67,14 @@ export function buildProps() {
   o.push(box(SOLID_PROP, -2440, -120, FLOOR, 140, 70, 115, { tint: WOOD, angle: 45 }));
   o.push(box(DECOR_PROP, -2445, -125, 175, 150, 80, 6, { tint: '70;70;74' }));
   // --- 螺旋階段後方のラウンジ：ソファを右端へ、絵を約2倍に拡大 ---
-  // エレベーター右横には置かず、螺旋階段の背面・右端側へ移設。
-  const sx = 245, sy = 1280;
+  const sx = 245, sy = 35;
   o.push(box(SOLID_PROP, sx, sy, FLOOR, 190, 85, 50, { tint: BLACK }));
   o.push(box(SOLID_PROP, sx, sy, 110, 190, 22, 50, { tint: BLACK }));
   o.push(box(SOLID_PROP, sx, sy + 22, 110, 20, 63, 34, { tint: BLACK }));
   o.push(box(SOLID_PROP, sx + 170, sy + 22, 110, 20, 63, 34, { tint: BLACK }));
   o.push(box(DECOR_PROP, sx + 2, sy + 84, 66, 186, 3, 4, { tint: CHROME }));
   // ソファ上の絵：旧サイズ75×135から約2倍の150×270
-  o.push(box(DECOR_PROP, sx + 20, 26, 170, 150, 5, 270, { faces: { bottom: 'proc:painting' }, mat: 'Basic' }));
+  o.push(box(DECOR_PROP, sx + 20, 26, 170, 150, 5, 270, { faces: { bottom: 'proc:tv' }, mat: 'Basic' }));
   // --- 観葉植物(ソファの東隣) ---
   o.push(box(SOLID_PROP, 40, 40, FLOOR, 46, 46, 46, { tint: WHITE }));
   for (const [dx, dy, a] of [[-8, -8, 0], [4, 6, 60], [-3, 3, 120]]) o.push(box(DECOR_PROP, 63 + dx, 63 + dy, 106, 4, 4, 130, { tint: '110;80;50', angle: a }));

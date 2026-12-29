@@ -6,12 +6,12 @@ import { buildProps } from './props.js';
 
 const $ = s => document.querySelector(s);
 const status = $('#status'), loadtext = $('#loadtext');
-const BUILD_VERSION = 'Ver.41';
+const BUILD_VERSION = 'Ver.42';
 // 読み込み失敗時に無限ローディングにならないよう、通信に上限時間を設ける。
 async function fetchJSON(path, timeoutMs = 20000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try { const r = await fetch(path + (path.includes('?') ? '&' : '?') + 'v=41', { cache: 'no-store', signal: controller.signal }); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return await r.json(); }
+  try { const r = await fetch(path + (path.includes('?') ? '&' : '?') + 'v=42', { cache: 'no-store', signal: controller.signal }); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return await r.json(); }
   finally { clearTimeout(timer); }
 }
 function showLoadError(err) { console.error(err); const e = $('#loaderror'); if (e) { e.style.display = 'block'; e.textContent = '読み込みに失敗しました。通信状態を確認して再読み込みしてください。 (' + (err?.message || '不明なエラー') + ')'; } if (loadtext) loadtext.textContent = '読み込みエラー'; }
@@ -342,6 +342,24 @@ for (const b of batches.values()) {
 }
 
 
+// ---------------- 2F引き出し室の床を補完 ----------------
+// 商品棚が並ぶ南西区画で床スラブが欠落し、B1駐車場が見えてしまうため、
+// 既存2F床高さ(FLOOR=60GD)に合わせて室内範囲だけ床を追加する。
+{
+  const c=document.createElement('canvas'); c.width=512; c.height=512;
+  const q=c.getContext('2d'); q.fillStyle='#aeb0b2'; q.fillRect(0,0,512,512);
+  q.strokeStyle='#d0d1d2'; q.lineWidth=3;
+  for(let v=0;v<=512;v+=256){q.beginPath();q.moveTo(v,0);q.lineTo(v,512);q.stroke();q.beginPath();q.moveTo(0,v);q.lineTo(512,v);q.stroke();}
+  const carpet=new THREE.CanvasTexture(c); carpet.colorSpace=THREE.SRGBColorSpace;
+  carpet.wrapS=carpet.wrapT=THREE.RepeatWrapping; carpet.repeat.set(4.2,2.3);
+  const floorMat=new THREE.MeshStandardMaterial({map:carpet,color:0xd0d1d2,roughness:.96,metalness:0,side:THREE.DoubleSide});
+  // 商品棚列の外周に合わせた床。台形建物の外周を越えない室内区画に限定。
+  const floor=new THREE.Mesh(new THREE.BoxGeometry(2100,1150,12),floorMat);
+  floor.position.set(-2250,1500,54); floor.name='2F_drawer_room_floor';
+  floor.userData.fixedFloor=true; world.add(floor);
+}
+
+
 
 // ---------------- Bang & Olufsen風ステレオ（GD座標・1F階高の約1/3） ----------------
 {
@@ -585,6 +603,8 @@ const floorBoxes = bakeList.filter(i => (i.rx % 180 === 0 && i.ry % 180 === 0 &&
 }));
 // 昇降台の上面も歩行判定に登録し、上下操作に合わせて高さを更新する。
 for (const lift of (window.garageLifts||[])) { lift.floorRef={cx:lift.inst.x+lift.inst.w/2,cy:lift.inst.y+lift.inst.h/2,hw:lift.inst.w/2,hh:250,a:0,top:lift.topZ/100}; floorBoxes.push(lift.floorRef); lift.currentZ=lift.topZ; }
+// 追加した2F引き出し室床の歩行面
+floorBoxes.push({cx:-2250,cy:1500,hw:1050,hh:575,a:0,top:0.60});
 const STEP_UP = 0.6, GRAVITY = 24, FALL_LIMIT = -60;
 
 // ---------------- 動くもの: 引き出し / ドア / エレベーター / 円形の台座 ----------------
@@ -674,16 +694,11 @@ function makeCallDisplay() {
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
   return {canvas:c,ctx:q,texture:t};
 }
-function paintCallDisplay(digit, display, direction=null) {
+function paintCallDisplay(digit, display) {
   const q=display.ctx; q.fillStyle='#171717'; q.fillRect(0,0,256,384);
   q.fillStyle='#ff5a16'; q.strokeStyle='#ff5a16'; q.lineWidth=17; q.lineCap='round'; q.lineJoin='round';
-  // エレベーターの現在位置に応じて上昇・下降方向を表示。同じ階では矢印を消す。
-  if (direction) {
-    q.beginPath();
-    if (direction==='up') { q.moveTo(128,139); q.lineTo(128,39); q.moveTo(76,91); q.lineTo(128,39); q.lineTo(180,91); }
-    else { q.moveTo(128,39); q.lineTo(128,139); q.moveTo(76,87); q.lineTo(128,139); q.lineTo(180,87); }
-    q.stroke();
-  }
+  // 写真と同じオレンジ色の下向き案内矢印
+  q.beginPath(); q.moveTo(128,32); q.lineTo(128,132); q.moveTo(76,88); q.lineTo(128,139); q.lineTo(180,88); q.stroke();
   q.font='bold 148px Arial'; q.textAlign='center'; q.textBaseline='middle'; q.fillText(String(digit),128,278);
   display.texture.needsUpdate=true;
 }
@@ -704,9 +719,7 @@ for (let k=0;k<5;k++) {
   const plate=new THREE.Mesh(new THREE.BoxGeometry(64,10,300),callPanelMat); plate.position.set(-232,-57,z); panel.add(plate);
   // 上部の黒い表示窓
   const screenFrame=new THREE.Mesh(new THREE.BoxGeometry(58,3,104),callPanelEdgeMat); screenFrame.position.set(-232,-63,z+91); panel.add(screenFrame);
-  const disp=makeCallDisplay();
-  const initialDirection=elev.cab.floorIdx<k?'up':elev.cab.floorIdx>k?'down':null;
-  paintCallDisplay(callFloorLabels[elev.cab.floorIdx]||'1',disp,initialDirection);
+  const disp=makeCallDisplay(); paintCallDisplay(callFloorLabels[elev.cab.floorIdx]||'1',disp);
   const screen=new THREE.Mesh(new THREE.PlaneGeometry(52,98),new THREE.MeshBasicMaterial({map:disp.texture,side:THREE.DoubleSide}));
   screen.rotation.x=-Math.PI/2; screen.position.set(-232,-66,z+91); panel.add(screen);
   const btns=[];
@@ -719,14 +732,13 @@ for (let k=0;k<5;k++) {
     const glyph=new THREE.Mesh(new THREE.PlaneGeometry(19,19),new THREE.MeshBasicMaterial({map:callDirTextures[dir],transparent:true,side:THREE.DoubleSide}));
     glyph.rotation.x=-Math.PI/2; glyph.position.set(-232,-75,z+dz); panel.add(glyph);
   }
-  world.add(panel); elevatorCallPanels.push({group:panel,display:disp,screen,floor:k,buttons:btns,litUntil:0,litDirection:null});
+  world.add(panel); elevatorCallPanels.push({group:panel,display:disp,screen,floor:k,buttons:btns,litUntil:0});
 }
 function refreshElevatorLandingDisplays(now=performance.now()) {
   for (const p of elevatorCallPanels) {
-    const cabIdx=elev.cab.floorIdx, label=callFloorLabels[cabIdx] || '?';
-    const direction=elev.cab.moving ? (elev.cab.target>cabIdx?'up':'down') : null;
-    paintCallDisplay(label,p.display,direction);
-    for (const b of p.buttons) b.material = now < p.litUntil && b.userData.direction===p.litDirection ? callLitMat : callIdleMat;
+    const label=callFloorLabels[elev.cab.floorIdx] || '?';
+    paintCallDisplay(label,p.display);
+    for (const b of p.buttons) b.material = now < p.litUntil ? callLitMat : callIdleMat;
   }
 }
 const doorSys = createDoors(world, doorRecs, solids);
@@ -773,7 +785,7 @@ function interactAt(nx, ny) {
     }
     return true;
   }
-  if (ch && (!eh || ch.distance < eh.distance) && (!dh || ch.distance < dh.distance)) { const p=elevatorCallPanels[ch.object.userData.floorIndex]; if(p) { p.litUntil=performance.now()+900; p.litDirection=ch.object.userData.direction; } elev.callFloor(ch.object.userData.floorIndex); refreshElevatorLandingDisplays(); return true; }
+  if (ch && (!eh || ch.distance < eh.distance) && (!dh || ch.distance < dh.distance)) { const p=elevatorCallPanels[ch.object.userData.floorIndex]; if(p) p.litUntil=performance.now()+900; elev.callFloor(ch.object.userData.floorIndex); refreshElevatorLandingDisplays(); return true; }
   if (eh && (!dh || eh.distance < dh.distance)) { const floor = elev.floorForHit(eh); if (floor !== null) elev.goTo(floor); else elev.callHere(); return true; }
   return dh ? drawerSys.toggleHit(dh) : false;
 }
