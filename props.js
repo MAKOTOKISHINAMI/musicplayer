@@ -66,20 +66,24 @@ export function buildProps() {
   o.push(box(SOLID_PROP, -2440, -120, FLOOR, 140, 70, 115, { tint: WOOD }));
   o.push(box(SOLID_PROP, -2440, -120, FLOOR, 140, 70, 115, { tint: WOOD, angle: 45 }));
   o.push(box(DECOR_PROP, -2445, -125, 175, 150, 80, 6, { tint: '70;70;74' }));
-  // --- 螺旋階段後方のラウンジ：ソファを右端へ、絵を約2倍に拡大 ---
-  const sx = 245, sy = 35;
-  o.push(box(SOLID_PROP, sx, sy, FLOOR, 190, 85, 50, { tint: BLACK }));
-  o.push(box(SOLID_PROP, sx, sy, 110, 190, 22, 50, { tint: BLACK }));
-  o.push(box(SOLID_PROP, sx, sy + 22, 110, 20, 63, 34, { tint: BLACK }));
-  o.push(box(SOLID_PROP, sx + 170, sy + 22, 110, 20, 63, 34, { tint: BLACK }));
-  o.push(box(DECOR_PROP, sx + 2, sy + 84, 66, 186, 3, 4, { tint: CHROME }));
-  // ソファ上の絵：旧サイズ75×135から約2倍の150×270
-  o.push(box(DECOR_PROP, sx + 20, 26, 170, 150, 5, 270, { faces: { bottom: 'proc:tv' }, mat: 'Basic' }));
-  // --- 観葉植物(ソファの東隣) ---
-  o.push(box(SOLID_PROP, 40, 40, FLOOR, 46, 46, 46, { tint: WHITE }));
-  for (const [dx, dy, a] of [[-8, -8, 0], [4, 6, 60], [-3, 3, 120]]) o.push(box(DECOR_PROP, 63 + dx, 63 + dy, 106, 4, 4, 130, { tint: '110;80;50', angle: a }));
-  for (const [dx, dy, dz, a, ry] of [[-30, -25, 210, 20, 30], [20, -20, 230, 80, -30], [-10, 25, 245, 140, 25], [28, 20, 205, 200, -25], [-34, 10, 195, 260, 20]])
-    o.push(box(DECOR_PROP, 63 + dx - 30, 63 + dy - 30, dz, 60, 60, 4, { tint: GREEN, angle: a, ry }));
+  // --- 螺旋階段後方のラウンジ：黒革＋クロームフレームのソファ(実物写真再現)とサイネージ ---
+  const sx = -170, sy = 25;
+  o.push(box(SOLID_PROP, sx + 4, sy + 2, FLOOR + 12, 182, 81, 38, { tint: BLACK }));          // 座面クッション
+  o.push(box(SOLID_PROP, sx + 4, sy + 2, FLOOR + 50, 182, 22, 48, { tint: BLACK }));          // 背もたれ
+  o.push(box(SOLID_PROP, sx + 4, sy + 24, FLOOR + 50, 20, 59, 32, { tint: BLACK }));          // 左ひじ掛け
+  o.push(box(SOLID_PROP, sx + 166, sy + 24, FLOOR + 50, 20, 59, 32, { tint: BLACK }));        // 右ひじ掛け
+  // クローム水平フレーム (上下2段・前面＋左右側面) と四隅の縦脚
+  for (const hz of [FLOOR + 10, FLOOR + 62]) {
+    o.push(box(DECOR_PROP, sx + 2, sy + 83, hz, 186, 3, 3.5, { tint: CHROME }));              // 前面横バー
+    o.push(box(DECOR_PROP, sx + 1, sy + 1, hz, 3, 84, 3.5, { tint: CHROME }));                // 左側面横バー
+    o.push(box(DECOR_PROP, sx + 186, sy + 1, hz, 3, 84, 3.5, { tint: CHROME }));              // 右側面横バー
+  }
+  for (const [lx, ly] of [[sx + 1, sy + 1], [sx + 186, sy + 1], [sx + 1, sy + 82], [sx + 186, sy + 82]]) {
+    o.push(box(DECOR_PROP, lx, ly, FLOOR, 3, 3, 66, { tint: CHROME }));                       // 四隅クローム脚
+  }
+  // ソファ上のサイネージ：150×270 の半分サイズ 75×135、壁面(y=25)沿いに中央配置
+  o.push(box(DECOR_PROP, sx + (190 - 75) / 2, 25, 195, 75, 4, 135, { faces: { bottom: 'proc:tv' }, mat: 'Basic' }));
+  // (ソファ東隣の観葉植物ドラセナと消火器は main.js の build2FCorridorDetails で高精細Three.js生成)
   // --- 東壁(x=-850)にもポスター3枚 + 下に小さな台(参考: 年表の壁の写真) ---
   o.push(box(DECOR_PROP, -854, -400, 110, 3, 130, 300, { faces: { left: 'proc:poster0' }, mat: 'Basic' }));
   o.push(box(DECOR_PROP, -854, -260, 110, 3, 100, 300, { tint: WHITE, mat: 'Basic' }));
