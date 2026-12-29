@@ -6,12 +6,12 @@ import { buildProps } from './props.js';
 
 const $ = s => document.querySelector(s);
 const status = $('#status'), loadtext = $('#loadtext');
-const BUILD_VERSION = 'Ver.41';
+const BUILD_VERSION = 'Ver.42';
 // 読み込み失敗時に無限ローディングにならないよう、通信に上限時間を設ける。
 async function fetchJSON(path, timeoutMs = 20000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try { const r = await fetch(path + (path.includes('?') ? '&' : '?') + 'v=41', { cache: 'no-store', signal: controller.signal }); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return await r.json(); }
+  try { const r = await fetch(path + (path.includes('?') ? '&' : '?') + 'v=42', { cache: 'no-store', signal: controller.signal }); if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return await r.json(); }
   finally { clearTimeout(timer); }
 }
 function showLoadError(err) { console.error(err); const e = $('#loaderror'); if (e) { e.style.display = 'block'; e.textContent = '読み込みに失敗しました。通信状態を確認して再読み込みしてください。 (' + (err?.message || '不明なエラー') + ')'; } if (loadtext) loadtext.textContent = '読み込みエラー'; }
@@ -223,7 +223,7 @@ for (let n=cubes.length-1;n>=0;n--) {
 }
 // 昇降式駐車台は固定メッシュに焼き込まず、操作で上下する独立3D部品として生成する。
 const garageLiftInsts = cubes.filter(i => i.name === '車庫');
-// 実物の写真に合わせた補正
+// 実物の写真に合わせた補正 (不要なら該当行を消すと元データどおりに戻る)
 const hash01 = i => Math.abs(Math.sin(i.x * 12.9898 + i.y * 78.233 + i.z * 37.719) * 43758.5453) % 1;
 // 実物: 最下段=無地の扉 / 下の2〜3段=空の窓が多い / 上の段=ラベル(通路の片側は青、反対側はオレンジ)
 function drawerVariant(i) {
@@ -342,6 +342,24 @@ for (const b of batches.values()) {
 }
 
 
+// ---------------- 2F引き出し室の床を補完 ----------------
+// 商品棚が並ぶ南西区画で床スラブが欠落し、B1駐車場が見えてしまうため、
+// 既存2F床高さ(FLOOR=60GD)に合わせて室内範囲だけ床を追加する。
+{
+  const c=document.createElement('canvas'); c.width=512; c.height=512;
+  const q=c.getContext('2d'); q.fillStyle='#aeb0b2'; q.fillRect(0,0,512,512);
+  q.strokeStyle='#d0d1d2'; q.lineWidth=3;
+  for(let v=0;v<=512;v+=256){q.beginPath();q.moveTo(v,0);q.lineTo(v,512);q.stroke();q.beginPath();q.moveTo(0,v);q.lineTo(512,v);q.stroke();}
+  const carpet=new THREE.CanvasTexture(c); carpet.colorSpace=THREE.SRGBColorSpace;
+  carpet.wrapS=carpet.wrapT=THREE.RepeatWrapping; carpet.repeat.set(4.2,2.3);
+  const floorMat=new THREE.MeshStandardMaterial({map:carpet,color:0xd0d1d2,roughness:.96,metalness:0,side:THREE.DoubleSide});
+  // 商品棚列の外周に合わせた床。台形建物の外周を越えない室内区画に限定。
+  const floor=new THREE.Mesh(new THREE.BoxGeometry(2100,1150,12),floorMat);
+  floor.position.set(-2250,1500,54); floor.name='2F_drawer_room_floor';
+  floor.userData.fixedFloor=true; world.add(floor);
+}
+
+
 
 // ---------------- Bang & Olufsen風ステレオ（GD座標・1F階高の約1/3） ----------------
 {
@@ -371,25 +389,24 @@ for (const b of batches.values()) {
 
 // ---------------- 1F道路・駐車設備の3D再現 ----------------
 {
-  // 道路は1Fエレベーター乗り場床と昇降台上段に高さを統一。駐車場前からエントランス前へL字につなぐ。
+  // 道路は1F昇降台の上面と同じ高さ(-200GD)。駐車場前からエントランス前へL字につなぐ。
   const roadMat=new THREE.MeshStandardMaterial({map:texs.get('proc:asphalt'),roughness:.98,metalness:0});
   const asphaltMat=new THREE.MeshBasicMaterial({color:0x34383b,map:texs.get('proc:asphalt'),side:THREE.DoubleSide,depthWrite:true,polygonOffset:true,polygonOffsetFactor:-4});
   const roadBaseMat=new THREE.MeshStandardMaterial({color:0x34383b,roughness:1,metalness:0});
   // 駐車場前の横方向道路（従来部分）
-  const ROAD_TOP_Z=-490; // Ver.40で確認した1Fエレベーター乗り場床高さを基準に固定
-  const road=new THREE.Mesh(new THREE.BoxGeometry(3600,8,1900),roadBaseMat); road.position.set(-2600,1950,ROAD_TOP_Z-4); world.add(road);
-  const roadTop=new THREE.Mesh(new THREE.PlaneGeometry(3600,1900),asphaltMat); roadTop.rotation.x=Math.PI/2;
-  roadTop.position.set(-2600,1950,ROAD_TOP_Z+1.8); world.add(roadTop);
+  const road=new THREE.Mesh(new THREE.BoxGeometry(3600,1900,8),roadBaseMat); road.position.set(-2600,1950,-204); world.add(road);
+  const roadTop=new THREE.Mesh(new THREE.PlaneGeometry(3600,1900),asphaltMat);
+  roadTop.position.set(-2600,1950,-198.2); world.add(roadTop);
   // エントランス前へ向かう縦方向道路。横道路の左端で重ね、継ぎ目のないL字にする。
-  const entranceRoad=new THREE.Mesh(new THREE.BoxGeometry(1350,8,1650),roadBaseMat);
-  entranceRoad.position.set(-3725,175,ROAD_TOP_Z-4); world.add(entranceRoad);
-  const entranceRoadTop=new THREE.Mesh(new THREE.PlaneGeometry(1350,1650),asphaltMat); entranceRoadTop.rotation.x=Math.PI/2;
-  entranceRoadTop.position.set(-3725,175,ROAD_TOP_Z+1.8); world.add(entranceRoadTop);
+  const entranceRoad=new THREE.Mesh(new THREE.BoxGeometry(1350,1650,8),roadBaseMat);
+  entranceRoad.position.set(-3725,175,-204); world.add(entranceRoad);
+  const entranceRoadTop=new THREE.Mesh(new THREE.PlaneGeometry(1350,1650),asphaltMat);
+  entranceRoadTop.position.set(-3725,175,-198.2); world.add(entranceRoadTop);
   // 路面外周のみを控えめに縁取り（L字の接続部には縁を置かない）。
   const edgeMat=new THREE.MeshStandardMaterial({color:0x777b7e,roughness:.9});
-  for(const x of [-800]){ const e=new THREE.Mesh(new THREE.BoxGeometry(18,12,1350),edgeMat); e.position.set(x,1675,ROAD_TOP_Z+6); world.add(e); }
-  const entranceEdge=new THREE.Mesh(new THREE.BoxGeometry(18,12,1650),edgeMat); entranceEdge.position.set(-4400,175,ROAD_TOP_Z+6); world.add(entranceEdge);
-  const entranceEnd=new THREE.Mesh(new THREE.BoxGeometry(1350,12,18),edgeMat); entranceEnd.position.set(-3725,-650,ROAD_TOP_Z+6); world.add(entranceEnd);
+  for(const x of [-800]){ const e=new THREE.Mesh(new THREE.BoxGeometry(18,1350,12),edgeMat); e.position.set(x,1675,-198); world.add(e); }
+  const entranceEdge=new THREE.Mesh(new THREE.BoxGeometry(18,1650,12),edgeMat); entranceEdge.position.set(-4400,175,-198); world.add(entranceEdge);
+  const entranceEnd=new THREE.Mesh(new THREE.BoxGeometry(1350,18,12),edgeMat); entranceEnd.position.set(-3725,-650,-198); world.add(entranceEnd);
   // IMG_6894 2.pngを参考に、下部が鋼板・上部が格子の昇降式ゲートをThree.jsで構成
   const gateMat=new THREE.MeshStandardMaterial({color:0x969995,metalness:.58,roughness:.62});
   const gateEdgeMat=new THREE.MeshStandardMaterial({color:0x777e7c,metalness:.68,roughness:.48});
@@ -397,9 +414,9 @@ for (const b of batches.values()) {
   const railMat=new THREE.MeshStandardMaterial({color:0xb7bdc0,metalness:.72,roughness:.38});
   const grilleMat=new THREE.MeshStandardMaterial({color:0xb8bbb5,metalness:.62,roughness:.5});
   const darkMat=new THREE.MeshStandardMaterial({color:0x171a19,roughness:.95});
-  const shutterSpecs=garageShutterInsts.map(i=>({x:i.x,y:i.y,z:-1000,w:i.w,h:510}));
+  const shutterSpecs=garageShutterInsts.map(i=>({x:i.x,y:i.y,z:-500,w:i.w,h:1525}));
   // 3台目の開口にも同じ仕様のゲートを追加（既存の2枚と同じ寸法）
-  if(shutterSpecs.length===2) shutterSpecs.push({x:-1775,y:975,z:-1000,w:700,h:510});
+  if(shutterSpecs.length===2) shutterSpecs.push({x:-1775,y:975,z:-500,w:700,h:1525});
   // 3台それぞれに独立した昇降ゲートと道路側操作ボタンを設置
   window.garageShutters = [];
   window.garageShutterButtons = [];
@@ -409,18 +426,18 @@ for (const b of batches.values()) {
     const depth=12, frame=22, lowerH=s.h*.28, grilleH=s.h-lowerH-frame;
     const centerX=s.x+s.w/2;
     // 下部の連続したグレー鋼板
-    const lower=new THREE.Mesh(new THREE.BoxGeometry(s.w-18,lowerH,depth),gateMat);
+    const lower=new THREE.Mesh(new THREE.BoxGeometry(s.w-18,depth,lowerH),gateMat);
     lower.position.set(centerX,frontY,s.z+lowerH/2); panel.add(lower); slats.push(lower);
     // 上部格子の黒い奥板。格子の隙間から暗い開口が見える。
-    const backing=new THREE.Mesh(new THREE.BoxGeometry(s.w-2*frame,grilleH,3),darkMat);
+    const backing=new THREE.Mesh(new THREE.BoxGeometry(s.w-2*frame,3,grilleH),darkMat);
     backing.position.set(centerX,frontY+7,s.z+lowerH+grilleH/2); panel.add(backing); slats.push(backing);
     // 外周フレーム
     for(const x of [s.x+frame/2,s.x+s.w-frame/2]){
-      const v=new THREE.Mesh(new THREE.BoxGeometry(frame,s.h,depth),gateEdgeMat);
+      const v=new THREE.Mesh(new THREE.BoxGeometry(frame,depth,s.h),gateEdgeMat);
       v.position.set(x,frontY,s.z+s.h/2); panel.add(v); slats.push(v);
     }
     for(const z of [s.z+lowerH,s.z+s.h-frame/2]){
-      const h=new THREE.Mesh(new THREE.BoxGeometry(s.w,frame,depth),gateEdgeMat);
+      const h=new THREE.Mesh(new THREE.BoxGeometry(s.w,depth,frame),gateEdgeMat);
       h.position.set(centerX,frontY,z); panel.add(h); slats.push(h);
     }
     // 参考写真のように細い縦桟を多数並べ、上部を金属格子にする
@@ -428,13 +445,13 @@ for (const b of batches.values()) {
     const vCount=Math.max(12,Math.round(innerW/25));
     for(let n=0;n<=vCount;n++){
       const x=s.x+frame+n*innerW/vCount;
-      const bar=new THREE.Mesh(new THREE.BoxGeometry(4.5,innerH,depth-2),grilleMat);
+      const bar=new THREE.Mesh(new THREE.BoxGeometry(4.5,depth-2,innerH),grilleMat);
       bar.position.set(x,frontY-1,s.z+lowerH+frame+innerH/2); panel.add(bar); slats.push(bar);
     }
     const hCount=Math.max(5,Math.round(innerH/70));
     for(let n=0;n<=hCount;n++){
       const z=s.z+lowerH+frame+n*innerH/hCount;
-      const bar=new THREE.Mesh(new THREE.BoxGeometry(innerW,4.5,depth-2),grilleMat);
+      const bar=new THREE.Mesh(new THREE.BoxGeometry(innerW,depth-2,4.5),grilleMat);
       bar.position.set(centerX,frontY-1,z); panel.add(bar); slats.push(bar);
     }
     // 参考写真の左右にある「後進乗込専用」表示板
@@ -449,39 +466,39 @@ for (const b of batches.values()) {
       sign.rotation.x=Math.PI/2; sign.position.set(x,frontY-9,s.z+lowerH+grilleH/2); panel.add(sign); slats.push(sign);
     }
     // 上端の箱形カバーと左右の固定ガイドレール
-    for(const x of [s.x+7,s.x+s.w-7]){ const rail=new THREE.Mesh(new THREE.BoxGeometry(14,s.h+12,24),gateEdgeMat); rail.position.set(x,frontY,s.z+s.h/2); world.add(rail); }
-    const hood=new THREE.Mesh(new THREE.BoxGeometry(s.w+20,30,38),gateEdgeMat); hood.position.set(centerX,frontY,s.z+s.h+8); world.add(hood);
+    for(const x of [s.x+7,s.x+s.w-7]){ const rail=new THREE.Mesh(new THREE.BoxGeometry(14,24,s.h+12),gateEdgeMat); rail.position.set(x,frontY,s.z+s.h/2); world.add(rail); }
+    const hood=new THREE.Mesh(new THREE.BoxGeometry(s.w+20,38,30),gateEdgeMat); hood.position.set(centerX,frontY,s.z+s.h+8); world.add(hood);
     world.add(panel);
     const rec={panel,slats,baseY:0,amt:0,target:0,spec:s}; window.garageShutters.push(rec);
     // 各車庫の道路側に「開／閉」ボタンを配置。ボタンは実際にタップできる3Dメッシュ。
-    const plate=new THREE.Mesh(new THREE.BoxGeometry(112,285,12),railMat);
-    plate.position.set(s.x+s.w/2,s.y+80,ROAD_TOP_Z+142.5); world.add(plate);
+    const plate=new THREE.Mesh(new THREE.BoxGeometry(112,12,285),railMat);
+    plate.position.set(s.x+s.w/2,s.y+80,-100); world.add(plate);
     for(let b=0;b<4;b++){
       const colors=[0x36a66a,0xb94b45,0x4c9bd6,0xd6a84c];
       const mat=new THREE.MeshStandardMaterial({color:colors[b],metalness:.35,roughness:.4,emissive:colors[b],emissiveIntensity:.10});
-      const btn=new THREE.Mesh(new THREE.CylinderGeometry(13,13,6,24),mat); btn.rotation.x=Math.PI/2; btn.position.set(s.x+s.w/2,s.y+73,ROAD_TOP_Z+230-b*55);
+      const btn=new THREE.Mesh(new THREE.CylinderGeometry(13,13,6,24),mat); btn.rotation.x=Math.PI/2; btn.position.set(s.x+s.w/2,s.y+73,-75-b*55);
       btn.userData.garageShutterIndex=idx; btn.userData.garageShutterAction=['open','close','liftUp','liftDown'][b];
       world.add(btn); window.garageShutterButtons.push(btn);
       const c=document.createElement('canvas'); c.width=160; c.height=64; const q=c.getContext('2d');
       q.fillStyle='#20262b'; q.fillRect(0,0,160,64); q.fillStyle='#ffffff'; q.font='bold 30px sans-serif'; q.textAlign='center'; q.textBaseline='middle'; q.fillText(['開','閉','上昇','下降'][b],80,33);
       const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
-      const tag=new THREE.Mesh(new THREE.PlaneGeometry(36,14),new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide})); tag.rotation.x=Math.PI/2; tag.position.set(s.x+s.w/2+32,s.y+65,ROAD_TOP_Z+230-b*55); world.add(tag);
+      const tag=new THREE.Mesh(new THREE.PlaneGeometry(36,14),new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide})); tag.rotation.x=Math.PI/2; tag.position.set(s.x+s.w/2+32,s.y+65,-75-b*55); world.add(tag);
     }
   }
 }
 
 // ---------------- 3台分の昇降式駐車台（アルミ縞板・上下操作） ----------------
 window.garageLifts = [];
-const liftTopZ = -490, liftBottomZ = -989; // 上段=1F道路面、下段=B1床上面
+const liftTopZ = -200, liftBottomZ = -1000;
 const liftTopMat = new THREE.MeshStandardMaterial({map:texs.get('proc:aluminum'),color:0xe2e7ea,metalness:.78,roughness:.30});
 const liftSideMat = new THREE.MeshStandardMaterial({color:0xb3bcc1,metalness:.82,roughness:.30});
 for (const i of garageLiftInsts) {
   const g = new THREE.Group();
   const platformThickness=16, platformDepth=500; // 3m厚の塊ではなく、車体を載せられる薄型デッキ(奥行5m)。
-  const platform = new THREE.Mesh(new THREE.BoxGeometry(i.w,platformThickness,platformDepth),[liftSideMat,liftSideMat,liftTopMat,liftSideMat,liftSideMat,liftSideMat]);
+  const platform = new THREE.Mesh(new THREE.BoxGeometry(i.w,platformDepth,platformThickness),[liftSideMat,liftSideMat,liftSideMat,liftSideMat,liftTopMat,liftSideMat]);
   platform.position.set(i.x+i.w/2,i.y+i.h/2,liftTopZ-platformThickness/2); g.add(platform);
   // 側面の短い補強リブで昇降台の厚みを見せる
-  for (const x of [i.x+24,i.x+i.w-24]) { const rib=new THREE.Mesh(new THREE.BoxGeometry(18,24,platformDepth-24),liftSideMat); rib.position.set(x,i.y+i.h/2,liftTopZ-12); g.add(rib); }
+  for (const x of [i.x+24,i.x+i.w-24]) { const rib=new THREE.Mesh(new THREE.BoxGeometry(18,platformDepth-24,24),liftSideMat); rib.position.set(x,i.y+i.h/2,liftTopZ-12); g.add(rib); }
   world.add(g);
   window.garageLifts.push({group:g,platform,inst:i,amt:1,target:1,topZ:liftTopZ,bottomZ:liftBottomZ});
 }
@@ -555,8 +572,8 @@ if (passatInst) {
     const car = placeModel(gltf.scene, passatInst, data.objects[passatInst.name], PASSAT_SIZE);
     car.name = 'passat-display';
     driveCar = car; car.userData.driveYaw = car.rotation.z;
-    // パサート直下を1F道路面に合わせる。車体下面を路面上面に合わせる。
-    car.position.z = -489.4 + PASSAT_SIZE[2] / 2;
+    // パサート直下も駐車場前道路と同じ連続アスファルト面（x=-4400..-800 / y=1000..2350）。車体下面を路面上面に合わせる。
+    car.position.z = -199.4 + PASSAT_SIZE[2] / 2;
     world.add(car);
     modelObjs.push({ o: car, x: passatInst.x / 100, z: passatInst.y / 100, r: Math.max(...PASSAT_SIZE) / 100 });
   } catch (err) {
@@ -586,6 +603,8 @@ const floorBoxes = bakeList.filter(i => (i.rx % 180 === 0 && i.ry % 180 === 0 &&
 }));
 // 昇降台の上面も歩行判定に登録し、上下操作に合わせて高さを更新する。
 for (const lift of (window.garageLifts||[])) { lift.floorRef={cx:lift.inst.x+lift.inst.w/2,cy:lift.inst.y+lift.inst.h/2,hw:lift.inst.w/2,hh:250,a:0,top:lift.topZ/100}; floorBoxes.push(lift.floorRef); lift.currentZ=lift.topZ; }
+// 追加した2F引き出し室床の歩行面
+floorBoxes.push({cx:-2250,cy:1500,hw:1050,hh:575,a:0,top:0.60});
 const STEP_UP = 0.6, GRAVITY = 24, FALL_LIMIT = -60;
 
 // ---------------- 動くもの: 引き出し / ドア / エレベーター / 円形の台座 ----------------
