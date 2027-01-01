@@ -9894,20 +9894,25 @@ async function init() {
   const lobbyWoodFrontMat = new THREE.MeshStandardMaterial({ map: lobbyWoodTexShape, roughness: 0.72, metalness: 0.04, side: THREE.FrontSide });
   const lobbyWoodBackMat = new THREE.MeshStandardMaterial({ map: lobbyWoodTexShape, roughness: 0.72, metalness: 0.04, side: THREE.BackSide });
   const lobbyWoodCeilMat = new THREE.MeshStandardMaterial({ map: makeLobbyWoodTex(565 / 260, 1176.5 / 420), roughness: 0.72, metalness: 0.04, side: THREE.DoubleSide });
-  // 3F吹き抜け天面の段差を消すフラットな木目天井面（南端 y=2554・東端 x=1460）
-  const lobbyCeilMesh = new THREE.Mesh(new THREE.PlaneGeometry(565, 1176.5), lobbyWoodCeilMat);
-  lobbyCeilMesh.position.set(1177.5, 1965.75, 998.5);
+  // 3F吹き抜け天面の段差を消すフラットな木目天井面（南端 y=2618・東端 x=1460）
+  const lobbyCeilMesh = new THREE.Mesh(new THREE.PlaneGeometry(565, 1240.5), lobbyWoodCeilMat);
+  lobbyCeilMesh.position.set(1177.5, 1997.75, 998.5);
   world.add(lobbyCeilMesh);
 
-  // ===== 外装正面: 南面全体(辺ごと)を上部 y=2558 → 下部 y=2465 へ緩やかに内側傾斜 + 南ガラス窓3段も同期傾斜 + 内側全面木目統一 =====
-  const SOUTH_Y_TOP = 2558;
-  const SOUTH_Y_BOT = 2465; // 緩やか傾斜 (Δy = 93 / Δz = 1500, 約3.55°)
+  // ===== 外装正面: 南面全体(辺ごと)を上部 y=2620 → 下部 y=2465 へ傾斜 + 左側面返し壁を広角に開いて4F斜め壁下端と完全一致(三角隙間ゼロ) =====
+  const SOUTH_Y_TOP = 2620;
+  const SOUTH_Y_BOT = 2465; // 傾斜強化 (Δy = 155 / Δz = 1500, 約5.9°)
   const SOUTH_TILT_H = 1500;
   const SOUTH_TILT_ANG = Math.atan2(SOUTH_Y_TOP - SOUTH_Y_BOT, SOUTH_TILT_H);
   const SOUTH_TILT_COS = Math.cos(SOUTH_TILT_ANG);
   const toSouthLocalZ = (zWorld) => (zWorld - 1000) / SOUTH_TILT_COS;
+  // 4F斜め壁((-875,2750)->(200,1400), 厚み22)の外側面が y=SOUTH_Y_TOP と交わるX座標、および左側面壁が完全平面になる下端X座標
+  const CHEEK_X_FRONT = -875;
+  const CHEEK_Y_FRONT = 2751.4;
+  const CHEEK_X_TOP = -757.4; // y=2620 での4F斜め壁外側面位置
+  const CHEEK_X_BOT = CHEEK_X_FRONT + ((CHEEK_X_TOP - CHEEK_X_FRONT) * (CHEEK_Y_FRONT - SOUTH_Y_BOT)) / (CHEEK_Y_FRONT - SOUTH_Y_TOP);
 
-  // 1F〜3F 正面東外壁 (外側: 白 / 内側: 全面木目) — 左辺が z=1000(y=2558) → z=-500(y=2465) へ緩やか傾斜
+  // 1F〜3F 正面東外壁 (外側: 白 / 内側: 全面木目) — 左辺が z=1000(y=2620) → z=-500(y=2465) へ傾斜
   {
     const eastEntSh = new THREE.Shape();
     eastEntSh.moveTo(1401, -10);
@@ -9959,7 +9964,7 @@ async function init() {
     world.add(westInMesh);
   }
 
-  // 正面南の緩やか傾斜ファサード一式（白外壁・内側全面木目・3段サッシ枠・3段ガラス窓を辺ごと一体で傾斜）
+  // 正面南の傾斜ファサード一式（白外壁・内側全面木目・3段サッシ枠・3段ガラス窓を辺ごと一体で傾斜）
   {
     const southGroup = new THREE.Group();
     southGroup.position.set(0, SOUTH_Y_TOP, 1000);
@@ -9968,10 +9973,11 @@ async function init() {
 
     const lzBot = toSouthLocalZ(-500);
     const southEntSh = new THREE.Shape();
-    southEntSh.moveTo(-875, lzBot);
+    // 左辺を広角の左側面返し壁 (CHEEK_X_BOT -> CHEEK_X_TOP) と隙間・はみ出しゼロで接続
+    southEntSh.moveTo(CHEEK_X_BOT, lzBot);
     southEntSh.lineTo(1464, lzBot);
     southEntSh.lineTo(1464, 0);
-    southEntSh.lineTo(-875, 0);
+    southEntSh.lineTo(CHEEK_X_TOP, 0);
     southEntSh.closePath();
     const southWinRanges = [[-490, -10], [50, 500], [550, 995]];
     for (const [wz0, wz1] of southWinRanges) {
@@ -9989,15 +9995,12 @@ async function init() {
     const southOutMesh = new THREE.Mesh(new THREE.ShapeGeometry(southEntSh), extOnlyWhiteMatY);
     southOutMesh.rotation.x = Math.PI / 2;
     southGroup.add(southOutMesh);
-    // 内側(-Y_local): 木目茶色内壁 (FrontSide) — 3F会議室SE角(x=-875..-722, z=500..1000)へ飛び出さないよう切り欠く
-    const lz500 = toSouthLocalZ(500);
+    // 内側(-Y_local): 木目茶色内壁 (FrontSide) — 西壁 x=-710.5 の外へ飛び出さず、吹き抜け内を隙間なくカバー
     const southInSh = new THREE.Shape();
-    southInSh.moveTo(-875, lzBot);
+    southInSh.moveTo(-712, lzBot);
     southInSh.lineTo(1464, lzBot);
     southInSh.lineTo(1464, 0);
-    southInSh.lineTo(-722, 0);
-    southInSh.lineTo(-722, lz500);
-    southInSh.lineTo(-875, lz500);
+    southInSh.lineTo(-712, 0);
     southInSh.closePath();
     for (const [wz0, wz1] of southWinRanges) {
       const lz0 = toSouthLocalZ(wz0);
@@ -10040,31 +10043,48 @@ async function init() {
       southGroup.add(glassPane);
     }
     // 傾斜南壁の階別当たり判定（室内からガラスを突き抜けないよう保護）
-    solids.push({ cx: (-875 + 1464) / 2, cy: SOUTH_Y_BOT, hw: (1464 - (-875)) / 2, hh: 12, a: 0, z0: -500, z1: 0, open: false });
-    solids.push({ cx: (-875 + 1464) / 2, cy: SOUTH_Y_BOT + 31, hw: (1464 - (-875)) / 2, hh: 12, a: 0, z0: 0, z1: 500, open: false });
-    solids.push({ cx: (-875 + 1464) / 2, cy: SOUTH_Y_BOT + 62, hw: (1464 - (-875)) / 2, hh: 12, a: 0, z0: 500, z1: 1000, open: false });
+    const dyThird = (SOUTH_Y_TOP - SOUTH_Y_BOT) / 3;
+    solids.push({ cx: (CHEEK_X_BOT + 1464) / 2, cy: SOUTH_Y_BOT, hw: (1464 - CHEEK_X_BOT) / 2, hh: 12, a: 0, z0: -500, z1: 0, open: false });
+    solids.push({ cx: (CHEEK_X_BOT + 1464) / 2, cy: SOUTH_Y_BOT + dyThird, hw: (1464 - CHEEK_X_BOT) / 2, hh: 12, a: 0, z0: 0, z1: 500, open: false });
+    solids.push({ cx: (CHEEK_X_TOP + 1464) / 2, cy: SOUTH_Y_BOT + dyThird * 2, hw: (1464 - CHEEK_X_TOP) / 2, hh: 12, a: 0, z0: 500, z1: 1000, open: false });
   }
 
-  // 左翼突出部 (y=2751.4) から緩やか傾斜した南壁 (y=2465→2558) への東向き白返し壁 (x=-874.5, z:-500..1000: 3F上端まで)
+  // 左翼突出部 (-875, 2751.4) から斜め南壁へ角度を広げて接続する完全平面の白返し壁 (4F斜め壁外側面直下に密着・三角隙間を完全解消)
   {
-    const cheekSh = new THREE.Shape();
-    cheekSh.moveTo(SOUTH_Y_BOT, -500);
-    cheekSh.lineTo(2751.4, -500);
-    cheekSh.lineTo(2751.4, 1000);
-    cheekSh.lineTo(SOUTH_Y_TOP, 1000);
-    cheekSh.closePath();
-    const cheekMesh = new THREE.Mesh(new THREE.ShapeGeometry(cheekSh), entranceWallMat);
-    cheekMesh.rotation.order = 'ZYX';
-    cheekMesh.rotation.set(Math.PI / 2, 0, Math.PI / 2);
-    cheekMesh.position.set(-874.5, 0, 0);
+    const cheekGeo = new THREE.BufferGeometry();
+    const verts = new Float32Array([
+      CHEEK_X_FRONT, CHEEK_Y_FRONT, -500,
+      CHEEK_X_BOT,   SOUTH_Y_BOT,   -500,
+      CHEEK_X_TOP,   SOUTH_Y_TOP,   1000,
+      CHEEK_X_FRONT, CHEEK_Y_FRONT, -500,
+      CHEEK_X_TOP,   SOUTH_Y_TOP,   1000,
+      CHEEK_X_FRONT, CHEEK_Y_FRONT, 1000,
+    ]);
+    cheekGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+    cheekGeo.computeVertexNormals();
+    const cheekMesh = new THREE.Mesh(cheekGeo, entranceWallMat);
     world.add(cheekMesh);
+    // 屋外1Fのすり抜け防止OBB当たり判定
+    const ckDx = CHEEK_X_BOT - CHEEK_X_FRONT;
+    const ckDy = SOUTH_Y_BOT - CHEEK_Y_FRONT;
+    solids.push({
+      cx: (CHEEK_X_FRONT + CHEEK_X_BOT) / 2,
+      cy: (CHEEK_Y_FRONT + SOUTH_Y_BOT) / 2,
+      hw: Math.hypot(ckDx, ckDy) / 2,
+      hh: 10,
+      a: Math.atan2(ckDy, ckDx),
+      z0: -500,
+      z1: 1000,
+      open: false,
+    });
   }
-  // 3F上端の濃チャコール笠木ライン（正面エントランス側・南側 y=2555 / 4F斜め壁外側面 x=-706 で止めて室内貫通を防止）
-  addExtClad(2175, 24, 22, (-706 + 1469) / 2, 2555, 1004, extCorniceDarkMat);
-  addExtClad(24, 1170, 22, 1462, (1396 + 2566) / 2, 1004, extCorniceDarkMat);
+  // 3F上端の濃チャコール笠木ライン（傾斜南壁上端 y=2617 / 4F斜め壁外側面 x=-757 で止めて室内貫通・隙間を防止）
+  addExtClad(1469 - CHEEK_X_TOP, 24, 22, (CHEEK_X_TOP + 1469) / 2, SOUTH_Y_TOP - 3, 1004, extCorniceDarkMat);
+  addExtClad(24, SOUTH_Y_TOP + 8 - 1396, 22, 1462, (1396 + SOUTH_Y_TOP + 8) / 2, 1004, extCorniceDarkMat);
 
-  // ===== 青丸: 4F 南東「三角形のベランダ」（南端 y=2552、斜め壁外側面 x=-703 の手前で床・柵を綺麗に止める） =====
-  addPolyDeck([[200, 1400], [1460, 1400], [1460, 2552], [-706, 2552]], 1011.5, 10, deckMat4);
+  // ===== 青丸: 4F 南東「三角形のベランダ」（南端 y=2614、斜め壁外側面 x=-757 の手前で床・柵を綺麗に止める） =====
+  const V4_SOUTH_Y = SOUTH_Y_TOP - 6; // 2614
+  addPolyDeck([[200, 1400], [1460, 1400], [1460, V4_SOUTH_Y], [CHEEK_X_TOP - 1, V4_SOUTH_Y]], 1011.5, 10, deckMat4);
   // 4F 室内南拡張床 (y:2550..2740, x:-3573..-875) + 角の三角床 ((-875,2550)-(-718,2550)-(-875,2750))
   // 周囲の4F床([1645] 屋根: proc:walnut, 256GD周期)と完全に同じ木目・スケール・位相に合わせる
   {
@@ -10099,8 +10119,6 @@ async function init() {
     };
     add4FWalnutPoly([[-3573, 2550], [-875, 2550], [-875, 2750], [-3573, 2750]], 1010, 10);
     add4FWalnutPoly([[-875, 2550], [-718, 2550], [-875, 2750]], 1010, 10);
-    // 屋外から見上げた時の下面(軒裏 z:996..1000)のみ白仕上げ
-    addPolyDeck([[-875, 2550], [-718, 2550], [-875, 2750]], 1000, 4, entranceWallMat);
   }
   floorBoxes.push({ cx: (-3573 + -875) / 2, cy: (2550 + 2740) / 2, hw: (-875 - -3573) / 2, hh: (2740 - 2550) / 2, a: 0, top: 10.10 });
   for (let i = 0; i < 6; i++) {
@@ -10113,15 +10131,15 @@ async function init() {
     floorBoxes.push({ cx: (sx0 + sx1) / 2, cy: (yMin + yMax) / 2, hw: (sx1 - sx0) / 2 + 6, hh: (yMax - yMin) / 2, a: 0, top: 10.10 });
   }
   // 歩行判定用AABB (ベランダ全域＋ドア敷居付近をカバー)
-  floorBoxes.push({ cx: 1120, cy: 2240, hw: 330, hh: 300, a: 0, top: 10.115 });
-  floorBoxes.push({ cx: 550, cy: 2380, hw: 440, hh: 165, a: 0, top: 10.115 });
-  floorBoxes.push({ cx: -120, cy: 2440, hw: 460, hh: 105, a: 0, top: 10.115 });
+  floorBoxes.push({ cx: 1120, cy: 2270, hw: 340, hh: 345, a: 0, top: 10.115 });
+  floorBoxes.push({ cx: 550, cy: 2410, hw: 440, hh: 205, a: 0, top: 10.115 });
+  floorBoxes.push({ cx: -140, cy: 2470, hw: 510, hh: 145, a: 0, top: 10.115 });
   floorBoxes.push({ cx: 567.5, cy: 1975, hw: 360, hh: 360, a: 0, top: 10.115 });
   floorBoxes.push({ cx: 220, cy: 1920, hw: 520, hh: 520, a: 0, top: 10.115 });
-  floorBoxes.push({ cx: -380, cy: 2240, hw: 440, hh: 300, a: 0, top: 10.115 });
-  // 外周シルバー手すり (東側 y:1400..2552・南側 x:1460..-690 で縦棒エンド支柱を立て、壁面 x=-703 の手前にわずかな隙間を確保)
-  addRailSeg(1460, 1400, 1460, 2552, 1011.5);
-  addRailSeg(1460, 2552, -690, 2552, 1011.5);
+  floorBoxes.push({ cx: -380, cy: 2260, hw: 440, hh: 355, a: 0, top: 10.115 });
+  // 外周シルバー手すり (東側 y:1400..2614・南側 x:1460..-740 で縦棒エンド支柱を立て、壁面 x=-757 の手前にわずかな隙間を確保)
+  addRailSeg(1460, 1400, 1460, V4_SOUTH_Y, 1011.5);
+  addRailSeg(1460, V4_SOUTH_Y, -740, V4_SOUTH_Y, 1011.5);
 
   // 4F 斜め白壁（3F外壁と面一の角 (-875,2750) -> (200,1400)）+ タッチ/クリック開閉式2枚引き違いガラス扉
   const d0x = -875, d0y = 2750;
