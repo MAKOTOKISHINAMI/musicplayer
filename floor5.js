@@ -110,6 +110,56 @@ function makeWovenTileTex(c1, c2, c3, rx = 4, ry = 4, diagonal = false) {
   }, rx, ry);
 }
 
+// 5F ラウンジ右側の床カーペット (添付写真再現: 45°斜めヘリンボーン織りシルバーグレージュカーペット)
+function makeHerringboneCarpetTex(rx = 8, ry = 5) {
+  return makeCanvasTex(512, 512, (ctx, w, h) => {
+    const img = ctx.createImageData(w, h);
+    const data = img.data;
+    const step = w / 6; // 6周期で 512px 完全シームレス (3×1 ヘリンボーン)
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const u = (x + y) / step;
+        const v = (x - y) / step;
+        const iu = Math.floor(u);
+        const iv = Math.floor(v);
+        const fu = u - iu;
+        const fv = v - iv;
+        const d = (((iu - iv) % 6) + 6) % 6;
+        const isU = d < 3;
+        // プランク固有IDとプランク内ローカル座標 (0..3 長辺, 0..1 短辺)
+        const pidU = isU ? iu - d : iu;
+        const pidV = isU ? iv : iv - (5 - d);
+        const along = isU ? (d + fu) : ((5 - d) + (1 - fv));
+        const across = isU ? fv : fu;
+
+        // プランク毎の微妙な光沢・明度差 (添付写真の光の当たり方を再現)
+        const pHash = (((pidU * 374761393) ^ (pidV * 668265263)) & 255) / 255 - 0.5;
+        const baseL = (isU ? 196 : 182) + pHash * 12;
+
+        // 繊細な綾織り・ヘリンボーン織糸テクスチャ
+        const twillPhase = along * 28 + Math.abs(across - 0.5) * 10;
+        const twill = Math.sin(twillPhase * Math.PI * 2) * 7.5 + Math.sin(across * 34 * Math.PI * 2) * 4.5;
+        const grain = ((((x * 73856093) ^ (y * 19349663)) & 255) / 255 - 0.5) * 13;
+
+        // プランク外周のみ極細目地
+        const onSeam =
+          across < 0.035 || across > 0.965 ||
+          along < 0.035 || along > 2.965;
+        const seamDelta = onSeam ? -14 : 0;
+
+        const lum = baseL + twill + grain + seamDelta;
+        const idx = (y * w + x) * 4;
+        // 温かみのあるシルバーグレージュ (#c5c2ba 系)
+        data[idx]     = Math.max(0, Math.min(255, Math.round(lum + 2)));
+        data[idx + 1] = Math.max(0, Math.min(255, Math.round(lum)));
+        data[idx + 2] = Math.max(0, Math.min(255, Math.round(lum - 5)));
+        data[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }, rx, ry);
+}
+
 // 10_f32e14ed / 14_b1c8c2a6: 温かみのあるアンバーピンク系大理石バーカウンター天板
 function makeAmberMarbleTex(rx = 2, ry = 2) {
   return makeCanvasTex(256, 256, (ctx, w, h) => {
@@ -394,7 +444,7 @@ export function buildFloor5(ctx) {
   const checkerCeilMat = new THREE.MeshStandardMaterial({ map: makeCheckerCeilTex(6, 5), roughness: 0.82, metalness: 0.02, side: THREE.DoubleSide });
   const coralFloorMat = new THREE.MeshStandardMaterial({ map: makeWovenTileTex('#959498', '#838288', '#b8949d', 4, 5), roughness: 0.88, metalness: 0.02 });
   const streamFloorMat = new THREE.MeshStandardMaterial({ map: makeWovenTileTex('#7d8b96', '#6b7985', '#9daab4', 4, 5), roughness: 0.88, metalness: 0.02 });
-  const loungeCarpetMat = new THREE.MeshStandardMaterial({ map: makeWovenTileTex('#b8ab9b', '#a39584', '#d2c8ba', 8, 8, true), roughness: 0.9, metalness: 0.02 });
+  const loungeCarpetMat = new THREE.MeshStandardMaterial({ map: makeHerringboneCarpetTex(7.5, 4.4), roughness: 0.9, metalness: 0.02 });
   const terraceTileMat = new THREE.MeshStandardMaterial({ map: makeTerraceTileTex(7, 7), roughness: 0.84, metalness: 0.04 });
   const trainingFloorMat = new THREE.MeshStandardMaterial({ map: makeWovenTileTex('#7d848b', '#6d747b', '#a0a7ae', 5, 5), roughness: 0.72, metalness: 0.06 });
   const patchworkMat = new THREE.MeshStandardMaterial({ map: makePatchworkTex(2, 1), roughness: 0.82, metalness: 0.02 });
