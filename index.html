@@ -2,8 +2,8 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#101820"><title>大王製作所 社内探索 - Ver.42</title>
-<link rel="stylesheet" href="assets/css/style.css?v=42">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<link rel="stylesheet" href="assets/css/style.css?v=45">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head>
 <body>
 <div id="loading"><div class="loader"></div><b>大王製作所 社内探索 <small>Ver.42</small></b><span id="loadtext">建物データを読み込んでいます…</span><span id="loaderror" style="display:none;color:#ffd2b8;max-width:90%;text-align:center"></span></div>
@@ -14,7 +14,11 @@
     if(box){box.style.display='block';box.textContent='起動エラー: '+String(msg||'詳細不明').slice(0,240);}
     if(label)label.textContent='起動に失敗しました';
   }
-  window.addEventListener('error',function(e){report(e.message||'JavaScript / Three.js の読み込みに失敗');});
+  window.addEventListener('error',function(e){
+    var loc=e.filename?(' ('+e.filename.split('/').pop()+':'+(e.lineno||0)+':'+(e.colno||0)+')'):'';
+    var detail=(e.error&&e.error.message)?e.error.message:(e.message||'JavaScript / Three.js の読み込みに失敗');
+    report(detail+loc);
+  });
   window.addEventListener('unhandledrejection',function(e){var r=e.reason;report(r&&r.message?r.message:r);});
 })();
 </script>
@@ -25,4 +29,4 @@
 <p>ドア: 近づくと自動で開きます。エレベーター: 2Fは扉右横の呼び出しスイッチをタップ。乗車後、かご内右側の操作パネル（1F〜5F）または画面下の階数ボタンで移動します。扉は呼び出し・階数選択の操作後に開閉します。</p><p>パサート: 車の近くで「乗車」を押すと運転できます。iPadは乗車中に画面右下の矢印ボタン（▲前進・▼後退・◀▶ハンドル）、PCはWASD/矢印キーで操作。「降車」で降ります。</p><p>引き出し: 近くで1つずつタップ(PCは照準を合わせて クリック/E キー)すると前に飛び出します。もう一度タップで閉まります。</p>
 <button id="closeHelp">閉じる</button></div>
 <div id="joystick"><div id="stick"></div></div><div id="lookHint">右側をドラッグして見回す</div>
-<script type="module" src="main.js?v=42"></script></body></html>
+<script type="module" src="main.js?v=45" crossorigin="anonymous"></script></body></html>

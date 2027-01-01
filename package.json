@@ -7,7 +7,7 @@
     "dev": "node server.js",
     "start": "node server.js",
     "build": "echo \"Static site - no build step required\"",
-    "lint": "node --check server.js && node --check main.js && node --check gd.js && node --check interact.js && node --check props.js"
+    "lint": "node --check server.js && node --check main.js && node --check gd.js && node --check interact.js && node --check props.js && node --check floor5.js"
   },
   "dependencies": {
     "express": "^4.21.2"

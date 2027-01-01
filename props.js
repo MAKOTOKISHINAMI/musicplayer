@@ -48,24 +48,7 @@ export function buildDrawerFrames(drawers) {
 
 export function buildProps() {
   const o = [];
-  // --- 年表の壁(北壁の手前): 炭色の下地 + 年表 + ポスター2枚 ---
-  o.push(box(DECOR_PROP, -2440, -450, FLOOR, 1060, 8, 400, { tint: CHAR }));
-  o.push(box(DECOR_PROP, -2400, -442, 120, 1000, 3, 270, { faces: { bottom: 'proc:timeline' }, tint: '255;255;255', mat: 'Basic' }));
-  o.push(box(DECOR_PROP, -1360, -447, 110, 130, 3, 300, { faces: { bottom: 'proc:poster0' }, mat: 'Basic' }));    // 青「規模は三流 中身は一流」
-  o.push(box(DECOR_PROP, -1220, -447, 110, 100, 3, 300, { tint: WHITE, mat: 'Basic' }));
-  o.push(box(DECOR_PROP, -1110, -447, 110, 130, 3, 300, { faces: { bottom: 'proc:poster1' }, mat: 'Basic' }));    // オレンジ「つなぐをつくる」
-  // --- 展示台(白い机): 年表の下の両端 ---
-  o.push(box(SOLID_PROP, -2420, -440, FLOOR, 230, 75, 130, { tint: WHITE }));
-  o.push(box(SOLID_PROP, -1380, -440, FLOOR, 420, 75, 130, { tint: WHITE }));
-  // --- ガラスのテーブル + 椅子6脚(中央) ---
-  const tx = -1850, ty = -180;
-  o.push(box('ガラス', tx - 128, ty - 64, 175, 256, 128, 5, { tint: '190;225;235' }));
-  for (const [dx, dy] of [[-118, -54], [108, -54], [-118, 44], [108, 44]]) o.push(box(DECOR_PROP, tx + dx, ty + dy, FLOOR, 10, 10, 115, { tint: BLACK }));
-  for (const dx of [-80, 0, 80]) { chair(o, tx + dx, ty - 64 - 32, -1); chair(o, tx + dx, ty + 64 + 32, +1); }
-  // --- 受付の木製カウンター(トイレの扉の前) ---
-  o.push(box(SOLID_PROP, -2440, -120, FLOOR, 140, 70, 115, { tint: WOOD }));
-  o.push(box(SOLID_PROP, -2440, -120, FLOOR, 140, 70, 115, { tint: WOOD, angle: 45 }));
-  o.push(box(DECOR_PROP, -2445, -125, 175, 150, 80, 6, { tint: '70;70;74' }));
+  // --- 2階ミュージアム／年表ルーム (年表壁・丸型木目手洗いカウンター・ガラステーブル・椅子6脚・展示台・ポスター・照明) は main.js の build2FMuseumDetails で高精細Three.js生成 ---
   // --- 螺旋階段後方のラウンジ：黒革＋クロームフレームのソファ(実物写真再現)とサイネージ ---
   const sx = -170, sy = 25;
   o.push(box(SOLID_PROP, sx + 4, sy + 2, FLOOR + 12, 182, 81, 38, { tint: BLACK }));          // 座面クッション
@@ -84,29 +67,18 @@ export function buildProps() {
   // ソファ上のサイネージ：150×270 の半分サイズ 75×135、壁面(y=25)沿いに中央配置
   o.push(box(DECOR_PROP, sx + (190 - 75) / 2, 25, 195, 75, 4, 135, { faces: { bottom: 'proc:tv' }, mat: 'Basic' }));
   // (ソファ東隣の観葉植物ドラセナと消火器は main.js の build2FCorridorDetails で高精細Three.js生成)
-  // --- 東壁(x=-850)にもポスター3枚 + 下に小さな台(参考: 年表の壁の写真) ---
-  o.push(box(DECOR_PROP, -854, -400, 110, 3, 130, 300, { faces: { left: 'proc:poster0' }, mat: 'Basic' }));
-  o.push(box(DECOR_PROP, -854, -260, 110, 3, 100, 300, { tint: WHITE, mat: 'Basic' }));
-  o.push(box(DECOR_PROP, -854, -150, 110, 3, 130, 300, { faces: { left: 'proc:poster1' }, mat: 'Basic' }));
-  o.push(box(SOLID_PROP, -900, -340, 145, 46, 160, 5, { tint: WHITE }));                       // 台の天板
-  o.push(box(SOLID_PROP, -900, -340, FLOOR, 46, 5, 85, { tint: WHITE }));                      // 側板(北)
-  o.push(box(SOLID_PROP, -900, -185, FLOOR, 46, 5, 85, { tint: WHITE }));                      // 側板(南)
-  o.push(box(DECOR_PROP, -896, -330, 150, 30, 60, 4, { tint: '230;226;216' }));                // 置かれた資料
-  o.push(box(DECOR_PROP, -896, -255, 150, 30, 50, 8, { tint: '40;40;44' }));
-  // --- 引き出し室への通路: 仕切り壁の北面(y=650)の左右にモニター1枚ずつ ---
-  o.push(box(DECOR_PROP, -2190, 645, 190, 150, 5, 90, { faces: { top: 'proc:tv' }, mat: 'Basic' }));
-  o.push(box(DECOR_PROP, -1485, 645, 190, 150, 5, 90, { faces: { top: 'proc:tv' }, mat: 'Basic' }));
+  // --- 引き出し室への通路: 仕切り壁の北面(y=650)左右の大型サイネージは main.js の create2FBridgeSignages で動的ランダム再生生成 ---
 
   // ================= 1階 玄関ホール(床上面 z=-490) =================
   const F1 = -490;
-  // 赤い花の絵と黒い3人掛けソファを1Fロビーの反対側・右端へ移動。
-  // 右側の木目壁(x≈1284)に絵を向け、ソファをその下に配置する。
-  o.push(box(DECOR_PROP, 1278, 1725, -300, 3, 340, 170, { faces: { left: 'proc:painting' }, mat: 'Basic' }));
-  o.push(box(SOLID_PROP, 1185, 1800, F1, 85, 190, 45, { tint: BLACK }));
-  o.push(box(SOLID_PROP, 1185, 1800, F1 + 45, 22, 190, 50, { tint: BLACK }));
-  o.push(box(SOLID_PROP, 1185, 1800, F1 + 45, 85, 20, 32, { tint: BLACK }));
-  o.push(box(SOLID_PROP, 1185, 1970, F1 + 45, 85, 20, 32, { tint: BLACK }));
-  o.push(box(DECOR_PROP, 1274, 1798, F1 + 8, 3, 194, 5, { tint: CHROME }));
+  // 赤い花の絵と黒い3人掛けソファを自動ドア(東壁 x≈1300)と反対の西側木目壁(x≈-712)の右端(北寄り y=820..1160)へ配置。
+  // 西壁に背を付け、東向き(+x / right)で自動ドア側に正対させる。
+  o.push(box(DECOR_PROP, -709, 820, -300, 3, 340, 170, { faces: { right: 'proc:painting' }, mat: 'Basic' }));
+  o.push(box(SOLID_PROP, -708, 895, F1, 85, 190, 45, { tint: BLACK }));
+  o.push(box(SOLID_PROP, -708, 895, F1 + 45, 22, 190, 50, { tint: BLACK }));
+  o.push(box(SOLID_PROP, -708, 895, F1 + 45, 85, 20, 32, { tint: BLACK }));
+  o.push(box(SOLID_PROP, -708, 1065, F1 + 45, 85, 20, 32, { tint: BLACK }));
+  o.push(box(DECOR_PROP, -711, 893, F1 + 8, 3, 194, 5, { tint: CHROME }));
   // 観葉植物 2鉢(入口の右手=南側): 籐かご+パキラ / 白鉢+木
   plant(o, 1200, 2230, F1, '176;142;92');
   plant(o, 1215, 2410, F1, WHITE);
@@ -135,7 +107,6 @@ export function buildProps() {
       o.push(box(DECOR_PROP, x + 1, ry - 5, 460, 10, 10, 2, { tint: '255;244;210', mat: 'Basic' }));
     }
   }
-  // --- 引き出し室の入口の木製カウンター ---
-  o.push(box(SOLID_PROP, -2095, 765, 50, 95, 120, 115, { tint: WOOD }));
+  // --- 引き出し室入口のコンクリート壁・木製カウンター・デスク・PC・はかり・椅子は main.js の build2FDrawerRoomDetails で高精細Three.js生成 ---
   return o;
 }

@@ -2,13 +2,18 @@
 // 座標は GDevelop 座標(x=東, y=南, z=上, 単位はGDのpx。100=1m)。three の world グループ(反射行列つき)の中に入れる。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { plainUV } from './gd.js';
+import { plainUV } from './gd.js?v=45';
 
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const distXY = (P, a) => Math.hypot(Math.max(a.minx - P.gx, 0, P.gx - a.maxx), Math.max(a.miny - P.gy, 0, P.gy - a.maxy));
 
 /* ------------------------------------------------------------------ 引き出し */
-const BARS = [[0, 57, 12.5, 60, 4, 5], [0, 57, -12.5, 60, 4, 5], [-27.5, 57, 0, 5, 4, 20], [27.5, 57, 0, 5, 4, 20]];   // 飛び出した枠(前面=+y側)
+const BARS = [
+  [0, 56.2, 12.25, 59.4, 2.6, 5.5],   // 上枠 (前面=+y側)
+  [0, 56.2, -12.25, 59.4, 2.6, 5.5],  // 下枠
+  [-27.0, 56.2, 0, 5.4, 2.6, 19.0],   // 左枠
+  [27.0, 56.2, 0, 5.4, 2.6, 19.0],    // 右枠
+];
 const DRAWER_TRAVEL = 46, DRAWER_SPEED = 3.4;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _zAxis = new THREE.Vector3(0, 0, 1);
 
@@ -19,6 +24,14 @@ function trayGeometry() {
   const add = (w, h, d, x, y, z, front = false) => {
     const g = new THREE.BoxGeometry(w, h, d), uv = g.getAttribute('uv');
     for (let m = 0; m < 6; m++) for (let k = 0; k < 4; k++) { const [u, v] = plainUV(m, k, 'Z'); uv.setXY(m * 4 + k, u, v); }
+    if (front) {
+      // 前面パネル(+Y外向き)の印刷札が正位置・左右反転なしで読めるよう実座標(x,z)からUVを設定
+      const pos = g.getAttribute('position');
+      for (let k = 0; k < 4; k++) {
+        const idx = 2 * 4 + k;
+        uv.setXY(idx, pos.getX(idx) > 0 ? 1 : 0, pos.getZ(idx) > 0 ? 1 : 0);
+      }
+    }
     g.translate(x, y, z); parts.push(g); isFront.push(front);
   };
   add(60, 5, 30, 0, 52.5, 0, true);                      // 前面パネル (y 50..55)
@@ -31,26 +44,54 @@ function trayGeometry() {
   return merged;
 }
 
-export function createDrawers(world, drawers, mats) {
-  const pickables = [], active = new Set();
+export function createDrawers(world, drawers, mats, opts = {}) {
+  const pickables = [], productPickables = [], active = new Set();
   const frameGeo = mergeGeometries(BARS.map(([lx, ly, lz, w, h, d]) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(lx, ly, lz); return g; }));
+  const attachedByRec = new Map();
   function write(r) {
+    // GDevelopの商品棚はローカル -Y 側が開口・ラベル面のため +180° 反転して全列を通路側へ正しく向ける
+    const _a = r.a + Math.PI;
     const off = r.amt * DRAWER_TRAVEL;
-    _p.set(r.cx - Math.sin(r.a) * off, r.cy + Math.cos(r.a) * off, r.cz);
-    _q.setFromAxisAngle(_zAxis, r.a); _m.compose(_p, _q, _s);
+    _p.set(r.cx - Math.sin(_a) * off, r.cy + Math.cos(_a) * off, r.cz);
+    _q.setFromAxisAngle(_zAxis, _a); _m.compose(_p, _q, _s);
     r.mesh.setMatrixAt(r.id, _m); r.mesh.instanceMatrix.needsUpdate = true;
     if (r.fm) { r.fm.setMatrixAt(r.id, _m); r.fm.instanceMatrix.needsUpdate = true; }
+    const att = attachedByRec.get(r);
+    if (att) {
+      att.matrix.copy(_m);
+      att.matrixWorldNeedsUpdate = true;
+    }
   }
-  for (let v = 0; v < 4; v++) {
+  const variantCount = Array.isArray(mats.front) ? mats.front.length : 4;
+  for (let v = 0; v < variantCount; v++) {
     const list = drawers.filter(d => d.variant === v); if (!list.length) continue;
     const g = trayGeometry();                                           // 局所: x=幅60 / y=奥行110(+y=前面) / z=高さ30。上が開いた箱
     const mesh = new THREE.InstancedMesh(g, [mats.side, mats.front[v]], list.length);
     const fm = v !== 3 ? new THREE.InstancedMesh(frameGeo, mats.frame, list.length) : null;
-    const recs = list.map((d, id) => { const r = { mesh, fm, id, cx: d.x + d.w / 2, cy: d.y + d.h / 2, cz: d.z + d.d / 2, a: d.angle * Math.PI / 180, amt: 0, target: 0 }; write(r); return r; });
+    const recs = list.map((d, id) => {
+      const r = { mesh, fm, id, d, cx: d.x + d.w / 2, cy: d.y + d.h / 2, cz: d.z + d.d / 2, a: d.angle * Math.PI / 180, amt: 0, target: 0 };
+      if (opts.onCreateDrawer) {
+        const built = opts.onCreateDrawer(d, r);
+        if (built && built.object) {
+          built.object.matrixAutoUpdate = false;
+          world.add(built.object);
+          attachedByRec.set(r, built.object);
+          if (built.pickables) {
+            for (const pk of built.pickables) {
+              pk.userData.drawerRec = r;
+              productPickables.push(pk);
+            }
+          }
+        }
+      }
+      write(r);
+      return r;
+    });
     for (const o of [mesh, fm]) if (o) { o.frustumCulled = false; o.userData.drawerRecs = recs; world.add(o); pickables.push(o); o.computeBoundingSphere(); }
   }
   return {
     pickables,
+    productPickables,
     /** raycastのヒットから引き出しを開閉。開閉したら true */
     toggleHit(hit) {
       const recs = hit.object.userData.drawerRecs; if (!recs || hit.instanceId == null) return false;
@@ -83,11 +124,15 @@ export function createDoors(world, doors, solids) {
           const dist = distXY(P, d.aabb), sameFloor = P.feetZ >= d.aabb.z0 - 120 && P.feetZ <= d.aabb.z1;
           let want = d.target ?? 0;
           if (sameFloor && dist < 230) want = 1; else if (!sameFloor || dist > 330) want = 0;
-          // 開き戸: 開き始めた瞬間に、プレイヤーのいる側(手前)へ開く向きを決める
-          if (d.kind === 'swing' && want === 1 && (d.target ?? 0) === 0) d.swing = Math.sign((P.gx - d.center.x) * d.nrm.x + (P.gy - d.center.y) * d.nrm.y) || 1;
+          // 開き戸: fixedSwing 指定時は常に部屋の内側方向へ開く。未指定時のみプレイヤー側へ開く
+          if (d.kind === 'swing' && want === 1 && (d.target ?? 0) === 0) {
+            d.swing = d.fixedSwing != null
+              ? d.fixedSwing
+              : (Math.sign((P.gx - d.center.x) * d.nrm.x + (P.gy - d.center.y) * d.nrm.y) || 1);
+          }
           d.target = want; d.amt = clamp01(d.amt + Math.sign(want - d.amt) * dt * (d.kind === 'swing' ? 1.9 : 2.6));
         }
-        if (d.kind === 'swing') d.group.rotation.z = (d.swingDir || 1) * (d.swing || 1) * d.amt * Math.PI / 2; // 蝶番まわりに90°まで回転(両開き/両面開き対応)
+        if (d.kind === 'swing') d.group.rotation.z = (d.swingDir || 1) * (d.fixedSwing != null ? d.fixedSwing : (d.swing || 1)) * d.amt * Math.PI / 2; // 蝶番まわりに90°まで回転(両開き/内開き固定対応)
         else if (d.kind === 'elev' || d.kind === 'elevPocket') {
           // 壁の左右ポケットへ完全に入り込んで見えなくなる引き分け扉 (group.position は外枠の端)
           const remain = Math.max(0.001, 1 - d.amt);
@@ -143,30 +188,39 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
   const steelM = new THREE.MeshStandardMaterial({ color: 0xc2c8cc, metalness: .82, roughness: .26, side: THREE.DoubleSide });
   const mirrorM = new THREE.MeshStandardMaterial({ color: 0xbac4ca, metalness: .92, roughness: .12, side: THREE.DoubleSide });
 
-  box(floorM, x0, x1, y0, y1 + 30, -12, 0);
-  // 背面：左右木目パネルと中央鏡（y0側）
-  box(woodM, x0, x0 + 105, y0, y0 + 8, 0, H); box(woodM, x1 - 105, x1, y0, y0 + 8, 0, H);
-  box(mirrorM, x0 + 105, x1 - 105, y0 - 1, y0 + 3, 35, H - 25);
-  // 左右側面はグレーフェルト張り
-  box(feltM, x0, x0 + 8, y0, y1, 0, H); box(feltM, x1 - 8, x1, y0, y1, 0, H);
-  // 扉まわりの壁面も木目で統一
-  box(woodM, x0, doorX0, y1 - 8, y1, 0, H); box(woodM, doorX1, x1, y1 - 8, y1, 0, H); box(woodM, doorX0, doorX1, y1 - 8, y1, 250, H);
-  box(steelM, doorX0 - 6, doorX0, y1 - 12, y1 + 2, 0, 260); box(steelM, doorX1, doorX1 + 6, y1 - 12, y1 + 2, 0, 260);
-  box(wallM, x0, x1, y0, y1, H, H + 8); box(lightM, x0 + 40, x1 - 40, y0 + 40, y1 - 40, H - 1, H);
+  // 床 (1F大理石/2F Floorとの重複回避: 扉手前 y1+4=-57 まで、わずかに +0.2 上)
+  box(floorM, x0 + 0.5, x1 - 0.5, y0 + 0.5, y1 + 4, -12, 0.2);
+  // 左右側面グレーフェルト張り (前後壁との角の共面重複なし)
+  box(feltM, x0, x0 + 8, y0, y1, 0, H);
+  box(feltM, x1 - 8, x1, y0, y1, 0, H);
+  // 背面：左右木目パネルと中央鏡（y0側、側壁x0+8..x1-8の内側に収める）
+  box(woodM, x0 + 8, x0 + 105, y0, y0 + 8, 0, H);
+  box(woodM, x1 - 105, x1 - 8, y0, y0 + 8, 0, H);
+  box(mirrorM, x0 + 105, x1 - 105, y0 + 1, y0 + 6, 35, H - 25);
+  // 扉まわりの壁面・ステンレス枠・上枠 (相互に重ならない厳密な分割で左側のチラツキを根絶)
+  box(woodM, x0 + 8, doorX0 - 6, y1 - 8, y1, 0, H);
+  box(woodM, doorX1 + 6, x1 - 8, y1 - 8, y1, 0, H);
+  box(woodM, doorX0 - 6, doorX1 + 6, y1 - 8, y1, 300, H);
+  box(steelM, doorX0 - 6, doorX0, y1 - 10, y1 + 1, 0, 300);
+  box(steelM, doorX1, doorX1 + 6, y1 - 10, y1 + 1, 0, 300);
+  box(steelM, doorX0, doorX1, y1 - 10, y1 + 1, 294, 300);
+  // 天井 & 照明パネル (天井とわずかに離して共面回避)
+  box(wallM, x0, x1, y0, y1, H, H + 8);
+  box(lightM, x0 + 40, x1 - 40, y0 + 40, y1 - 40, H - 1.2, H - 0.2);
 
   // 内側扉 (左右両開き・外枠の端にピボットして壁ポケットへ完全収納)
   const mid = (doorX0 + doorX1) / 2, halfW = (doorX1 - doorX0) / 2;
   const dlGroup = new THREE.Group();
   dlGroup.position.set(doorX0, y1 - 3.5, 0);
-  const dlMesh = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.6, 5, 250), woodM);
-  dlMesh.position.set((halfW - 0.6) / 2, 0, 125);
+  const dlMesh = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.6, 4.4, 294), woodM);
+  dlMesh.position.set((halfW - 0.6) / 2, 0, 147);
   dlGroup.add(dlMesh);
   g.add(dlGroup);
 
   const drGroup = new THREE.Group();
   drGroup.position.set(doorX1, y1 - 3.5, 0);
-  const drMesh = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.6, 5, 250), woodM);
-  drMesh.position.set(-(halfW - 0.6) / 2, 0, 125);
+  const drMesh = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.6, 4.4, 294), woodM);
+  drMesh.position.set(-(halfW - 0.6) / 2, 0, 147);
   drGroup.add(drMesh);
   g.add(drGroup);
 
@@ -180,8 +234,8 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
   const panelW = panelX1 - panelX0;
   const panelFaceY = y1 - 12.5;
 
-  // フルハイトのスリムなステンレス筐体
-  const cabinPanel = box(panelM, panelX0, panelX1, panelFaceY, y1 - 7.5, 10, H - 10);
+  // フルハイトのスリムなステンレス筐体 (木目壁 y1-8 から 0.2 離して共面回避)
+  const cabinPanel = box(panelM, panelX0, panelX1, panelFaceY, y1 - 8.2, 10, H - 10);
   cabinPanel.userData.elevatorPanel = true;
   // 中央のやや濃いヘアライン内板 (ボタン領域)
   box(panelDarkM, panelX0 + 5, panelX1 - 5, panelFaceY - 0.4, panelFaceY + 0.1, 66, 186);
@@ -305,7 +359,7 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
   const wall = (ax, bx, ay, by, lz0, lz1, kind) => { const s = { cx: (ax + bx) / 2, cy: (ay + by) / 2, hw: (bx - ax) / 2, hh: (by - ay) / 2, a: 0, z0: 0, z1: 0, open: false, lz0, lz1, kind }; solids.push(s); dyn.push(s); return s; };
   wall(x0, x1, y0, y0 + 8, 0, H); wall(x0, x0 + 8, y0, y1, 0, H); wall(x1 - 8, x1, y0, y1, 0, H);
   wall(x0, doorX0, y1 - 8, y1, 0, H); wall(doorX1, x1, y1 - 8, y1, 0, H);
-  const cabDoorSolid = wall(doorX0, doorX1, y1 - 8, y1, 0, 250, 'door');
+  const cabDoorSolid = wall(doorX0, doorX1, y1 - 8, y1, 0, 294, 'door');
   const floorEntry = { cx: (x0 + x1) / 2, cy: (y0 + y1 + 30) / 2, hw: (x1 - x0) / 2, hh: (y1 + 30 - y0) / 2, a: 0, top: cab.z / 100 }; floorBoxes.push(floorEntry);
 
   // --- 操作パネル(DOM補助UI: かご内のみ表示) ---
@@ -351,7 +405,7 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
     doorActionForHit: hit => hit?.object?.userData?.doorAction || null,
     update(dt, P) {
       lastP = P;
-      const inside = P.gx > x0 + 8 && P.gx < x1 - 8 && P.gy > y0 + 8 && P.gy < y1 - 10 && Math.abs(P.feetZ - cab.z) < 100;
+      const inside = P.gx > x0 + 6 && P.gx < x1 - 6 && P.gy > y0 + 6 && P.gy < y1 - 2 && Math.abs(P.feetZ - cab.z) < 100;
       // 扉が閉まってから移動を開始
       if (cab.pending !== null && cab.doorAmt < .05) { cab.target = cab.pending; cab.pending = null; cab.moving = cab.target !== cab.floorIdx; }
       if (cab.moving) {

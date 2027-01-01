@@ -45,6 +45,19 @@ app.use(
         res.setHeader('Content-Type', 'model/gltf-binary');
       } else if (filePath.endsWith('.js')) {
         res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+        if (filePath.includes(`${path.sep}vendor${path.sep}three${path.sep}`)) {
+          res.setHeader('Cache-Control', 'public, max-age=86400');
+        } else {
+          res.setHeader('Cache-Control', 'no-store');
+        }
+      } else if (filePath.endsWith('.css') || filePath.endsWith('.html')) {
+        res.setHeader('Cache-Control', 'no-store');
+      } else if (/\.(png|jpe?g|webp|gif|avif|svg)$/i.test(filePath)) {
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+      } else if (filePath.endsWith('.json')) {
+        res.setHeader('Access-Control-Allow-Origin', '*');
       }
     },
   })
