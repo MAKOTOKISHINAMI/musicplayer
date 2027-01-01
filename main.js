@@ -11,7 +11,7 @@ import {
 } from './gd.js?v=45';
 import { createDrawers, createDoors, createElevator, drawerRuns } from './interact.js?v=48';
 import { buildProps, SOLID_PROP } from './props.js?v=45';
-import { buildFloor5 } from './floor5.js?v=19';
+import { buildFloor5 } from './floor5.js?v=20';
 
 const GROUND_1F = -490;
 const FLOOR_2F = 60;
@@ -9756,6 +9756,14 @@ async function init() {
     metalness: 0.42,
     side: THREE.DoubleSide,
   });
+  const portalFrameMat5F = new THREE.MeshStandardMaterial({
+    color: 0x5c1f1d,
+    emissive: 0x180606,
+    emissiveIntensity: 0.16,
+    roughness: 0.32,
+    metalness: 0.28,
+    side: THREE.DoubleSide,
+  });
   const hallSteelMat = new THREE.MeshStandardMaterial({
     color: 0xc2c8ce,
     metalness: 0.85,
@@ -9783,24 +9791,25 @@ async function init() {
     const z0 = fl.top;
     const z1 = z0 + evPortalH;
     const midZ = (z0 + z1) / 2;
+    const fMat = idx === 4 ? portalFrameMat5F : portalFrameMat;
 
-    // 深い黒ブロンズ枠 (左縦枠・右縦枠・上枠 — 開閉時もそのまま固定表示)
+    // 乗り場ポータル枠 (左縦枠・右縦枠・上枠 — 5Fは添付写真準拠の赤茶ブラウン、他階は濃黒ブロンズ)
     const jGeo = new THREE.BoxGeometry(evJambW, evDepth, evPortalH);
-    const jL = new THREE.Mesh(jGeo, portalFrameMat);
+    const jL = new THREE.Mesh(jGeo, fMat);
     jL.position.set(evOuterL + evJambW / 2, evMidY, midZ);
     world.add(jL);
-    const jR = new THREE.Mesh(jGeo, portalFrameMat);
+    const jR = new THREE.Mesh(jGeo, fMat);
     jR.position.set(evOuterR - evJambW / 2, evMidY, midZ);
     world.add(jR);
-    const topLintel = new THREE.Mesh(new THREE.BoxGeometry(evOuterR - evOuterL, evDepth, 12), portalFrameMat);
+    const topLintel = new THREE.Mesh(new THREE.BoxGeometry(evOuterR - evOuterL, evDepth, 12), fMat);
     topLintel.position.set((evOuterL + evOuterR) / 2, evMidY, z1 - 6);
     world.add(topLintel);
     // 廊下側の細い外縁トリム
     const trimGeo = new THREE.BoxGeometry(6, 4, evPortalH + 4);
-    const tL = new THREE.Mesh(trimGeo, portalFrameMat);
+    const tL = new THREE.Mesh(trimGeo, fMat);
     tL.position.set(evOuterL + 1, 27, midZ);
     world.add(tL);
-    const tR = new THREE.Mesh(trimGeo, portalFrameMat);
+    const tR = new THREE.Mesh(trimGeo, fMat);
     tR.position.set(evOuterR - 1, 27, midZ);
     world.add(tR);
 
@@ -10011,11 +10020,21 @@ async function init() {
     side: THREE.DoubleSide,
   });
   const elevSeamMat3F = new THREE.MeshStandardMaterial({ color: 0x061910, roughness: 0.9, side: THREE.DoubleSide });
+  const elevDoorMat5F = new THREE.MeshStandardMaterial({
+    color: 0x63221f,
+    emissive: 0x1c0706,
+    emissiveIntensity: 0.18,
+    roughness: 0.28,
+    metalness: 0.30,
+    side: THREE.DoubleSide,
+  });
+  const elevSeamMat5F = new THREE.MeshStandardMaterial({ color: 0x260b0a, roughness: 0.9, side: THREE.DoubleSide });
   const elevLeafW = (evInnerR - evInnerL) / 2; // 113.5
   elevFloors.forEach((fl, elevIdx) => {
     const is3F = elevIdx === 2;
-    const dMat = is3F ? elevDoorMat3F : elevDoorMat;
-    const sMat = is3F ? elevSeamMat3F : elevSeamMat;
+    const is5F = elevIdx === 4;
+    const dMat = is3F ? elevDoorMat3F : is5F ? elevDoorMat5F : elevDoorMat;
+    const sMat = is3F ? elevSeamMat3F : is5F ? elevSeamMat5F : elevSeamMat;
     const z0 = fl.top;
     const z1 = z0 + evDoorH;
     const midZ = (z0 + z1) / 2;
@@ -10397,12 +10416,54 @@ async function init() {
     world.add(umbCanopy);
   };
 
-  // 1) 5F 東面 (x=2302.4, y=-560..1400, z=1500..1980) + 透明窓3枚 + フラッシュ白笠木
-  addExtPlaneX(1960, 480, 2302.4, 420, 1740, roughBlackMatX);
+  // 1) 5F 東面 (x=2302.4, y=-560..1400, z=1500..1980) + リアル貫通透明窓3枚 (女更衣室y=1060 / 中央和室y=420 / 男更衣室y=-240) + フラッシュ白笠木
+  {
+    const east5WinYs = [1060, 420, -240];
+    const winW = 240, winZ0 = 1595, winZ1 = 1895, winH = winZ1 - winZ0, winCz = (winZ0 + winZ1) / 2;
+    const east5Sh = new THREE.Shape();
+    east5Sh.moveTo(-560, 1500);
+    east5Sh.lineTo(1400, 1500);
+    east5Sh.lineTo(1400, 1980);
+    east5Sh.lineTo(-560, 1980);
+    east5Sh.closePath();
+    for (const wy of east5WinYs) {
+      const hole = new THREE.Path();
+      hole.moveTo(wy - winW / 2, winZ0);
+      hole.lineTo(wy - winW / 2, winZ1);
+      hole.lineTo(wy + winW / 2, winZ1);
+      hole.lineTo(wy + winW / 2, winZ0);
+      hole.closePath();
+      east5Sh.holes.push(hole);
+    }
+    const east5Geo = new THREE.ShapeGeometry(east5Sh);
+    const pos5E = east5Geo.getAttribute('position');
+    const uv5E = east5Geo.getAttribute('uv');
+    for (let i = 0; i < pos5E.count; i++) {
+      uv5E.setXY(i, (pos5E.getX(i) + 560) / 280, (pos5E.getY(i) - 1500) / 280);
+    }
+    uv5E.needsUpdate = true;
+    const east5Mat = makeExtTexMat('proc:extdark', 1, 1, 0.90);
+    const east5Mesh = new THREE.Mesh(east5Geo, east5Mat);
+    east5Mesh.rotation.order = 'ZYX';
+    east5Mesh.rotation.set(Math.PI / 2, 0, Math.PI / 2);
+    east5Mesh.position.set(2302.4, 0, 0);
+    world.add(east5Mesh);
+
+    const winDepth = 2302.4 - 2284;
+    const winMidX = (2284 + 2302.4) / 2;
+    const revealWoodMat = new THREE.MeshStandardMaterial({ color: 0x4b2419, roughness: 0.45, metalness: 0.06, side: THREE.DoubleSide });
+    for (const wy of east5WinYs) {
+      addOpenFrameX(2302.4, wy, winCz, winW, winH, 10, extWinFrameMat);
+      // 窓枠奥行きの四方見込み (室内側 x=2284 〜 室外側 x=2302.4)
+      addExtClad(winDepth + 2, winW + 4, 5, winMidX, wy, winZ0 - 1.5, revealWoodMat);
+      addExtClad(winDepth + 2, winW + 4, 5, winMidX, wy, winZ1 + 1.5, revealWoodMat);
+      addExtClad(winDepth + 2, 5, winH + 4, winMidX, wy - winW / 2 - 1.5, winCz, revealWoodMat);
+      addExtClad(winDepth + 2, 5, winH + 4, winMidX, wy + winW / 2 + 1.5, winCz, revealWoodMat);
+      // 室内外から透けて外が見えるクリアガラス板
+      addExtClad(3, winW, winH, winMidX, wy, winCz, extWinGlassMat);
+    }
+  }
   addExtClad(16, 1960, 18, 2294.4, 420, 1989, extTrimWhiteMat);
-  addFramedWinX(2303, 1080, 1745, 240, 300);
-  addFramedWinX(2303, 420, 1745, 240, 300);
-  addFramedWinX(2303, -180, 1745, 240, 300);
 
   // 2) 5F 南面フロント張り出し (y=1400, x=200..2302.4: 斜めフェンス角 x=200 まで拡張) + 軒裏 + 透明窓 + 西返し壁(x=200, y:1220..1400)
   const roughBlackMatFront = makeExtTexMat('proc:extdark', 2102.4 / 280, 480 / 280, 0.90);

@@ -392,8 +392,8 @@ export function buildFloor5(ctx) {
   const marbleBarMat = new THREE.MeshStandardMaterial({ map: makeAmberMarbleTex(2, 2), roughness: 0.18, metalness: 0.08, side: THREE.DoubleSide });
   const purpleCarpetMat = new THREE.MeshStandardMaterial({ map: makePurpleCarpetTex(4, 4), roughness: 0.92, metalness: 0.02 });
   const checkerCeilMat = new THREE.MeshStandardMaterial({ map: makeCheckerCeilTex(6, 5), roughness: 0.82, metalness: 0.02, side: THREE.DoubleSide });
-  const coralFloorMat = new THREE.MeshStandardMaterial({ map: makeWovenTileTex('#e08a7e', '#d6786b', '#f2b8ad', 4, 5), roughness: 0.88, metalness: 0.02 });
-  const streamFloorMat = new THREE.MeshStandardMaterial({ map: makeWovenTileTex('#6e8291', '#5f7382', '#9fb2bf', 4, 5), roughness: 0.88, metalness: 0.02 });
+  const coralFloorMat = new THREE.MeshStandardMaterial({ map: makeWovenTileTex('#959498', '#838288', '#b8949d', 4, 5), roughness: 0.88, metalness: 0.02 });
+  const streamFloorMat = new THREE.MeshStandardMaterial({ map: makeWovenTileTex('#7d8b96', '#6b7985', '#9daab4', 4, 5), roughness: 0.88, metalness: 0.02 });
   const loungeCarpetMat = new THREE.MeshStandardMaterial({ map: makeWovenTileTex('#b8ab9b', '#a39584', '#d2c8ba', 8, 8, true), roughness: 0.9, metalness: 0.02 });
   const terraceTileMat = new THREE.MeshStandardMaterial({ map: makeTerraceTileTex(7, 7), roughness: 0.84, metalness: 0.04 });
   const trainingFloorMat = new THREE.MeshStandardMaterial({ map: makeWovenTileTex('#7d848b', '#6d747b', '#a0a7ae', 5, 5), roughness: 0.72, metalness: 0.06 });
@@ -674,7 +674,7 @@ export function buildFloor5(ctx) {
   addBox(frontW, 308, H, eastFrontX, 1234, (Z0 + Z_TOP) / 2, whiteWallMat);
   addSolid(eastFrontX - 12, eastFrontX + 12, 1080, 1388);
   addBox(frontW, 160, Z_TOP - 1855, eastFrontX, 1000, (1855 + Z_TOP) / 2, whiteWallMat);
-  addHingedDoor(eastFrontX, 920, 160, 345, Z0, 'y', -1, darkWoodMat, makeSignTex('女更衣室', '#9d3659'));
+  addHingedDoor(eastFrontX, 920, 160, 345, Z0, 'y', -1, darkWoodMat);
 
   // 女子シャワールーム前の目隠し白い壁「カベ」(手前 x=200 まで太く拡張: x=200..480, y:790..1220 / 外角は斜めフェンス角 (200,1400) に一致)
   // 壁の向こう側 (x:480..820) に右(+Y)に入る通路があり、左手に女子シャワールーム、前方に木目の片面開き収納ドア
@@ -709,13 +709,13 @@ export function buildFloor5(ctx) {
   addBox(56, 44, 38, kabeX + 150, 1346, Z0 + 267, boxCardMat);
   addSolid(kabeX + 30, eastFrontX - 30, 1318, 1380, Z0, Z0 + 275);
 
-  // 北側 (男更衣室 y:-550..50): 前面ライン x=820 に手前配置、扉は室内(+X)側へ開く
+  // 北側 (男更衣室 y:-550..50): 前面ライン x=820 に手前配置、扉は室内(+X)側へ開く (表示なし)
   addBox(frontW, 200, H, eastFrontX, -50, (Z0 + Z_TOP) / 2, whiteWallMat);
   addSolid(eastFrontX - 12, eastFrontX + 12, -150, 50);
   addBox(frontW, 240, H, eastFrontX, -430, (Z0 + Z_TOP) / 2, whiteWallMat);
   addSolid(eastFrontX - 12, eastFrontX + 12, -550, -310);
   addBox(frontW, 160, Z_TOP - 1855, eastFrontX, -230, (1855 + Z_TOP) / 2, whiteWallMat);
-  addHingedDoor(eastFrontX, -310, 160, 345, Z0, 'y', -1, darkWoodMat, makeSignTex('男更衣室', '#2c5a7a'));
+  addHingedDoor(eastFrontX, -310, 160, 345, Z0, 'y', -1, darkWoodMat);
 
   // 中央部屋(和室) 上部幕板 (y:50..790, z:1885..1974)
   addBox(frontW, 740, Z_TOP - 1885, eastFrontX, 420, (1885 + Z_TOP) / 2, whiteWallMat);
@@ -734,29 +734,28 @@ export function buildFloor5(ctx) {
   ]) {
     addDownlight(lx, ly, Z_TOP - 11, 13);
   }
-  // サイドの仕切り壁 (光沢ホワイト引き戸パネル + 奥に各更衣室への濃い茶色ドア)
-  // 左壁 (y=790, 女更衣室との境界): x=820..2010 白光沢、x=2010..2160 扉開口、x=2160..2290 白壁
-  addBox(2010 - eastFrontX, 18, H, (eastFrontX + 2010) / 2, 790, (Z0 + Z_TOP) / 2, glossyWhiteMat);
-  addSolid(eastFrontX, 2010, 780, 800);
-  addBox(130, 18, H, 2225, 790, (Z0 + Z_TOP) / 2, whiteWallMat);
-  addSolid(2160, 2290, 780, 800);
-  addBox(150, 18, Z_TOP - 1860, 2085, 790, (1860 + Z_TOP) / 2, whiteWallMat);
-  addHingedDoor(2010, 790, 150, 336, W_Z0, 'x', 1, darkWoodMat);
+  // サイドの仕切り壁 (光沢ホワイト引き戸パネル + 奥に各更衣室への濃い茶色ドア: x=1860..2010、東奥のシャワー室空間を確保)
+  // 左壁 (y=790, 女更衣室との境界): x=820..1860 白光沢、x=1860..2010 扉開口、x=2010..2290 白壁
+  addBox(1860 - eastFrontX, 18, H, (eastFrontX + 1860) / 2, 790, (Z0 + Z_TOP) / 2, glossyWhiteMat);
+  addSolid(eastFrontX, 1860, 780, 800);
+  addBox(280, 18, H, 2150, 790, (Z0 + Z_TOP) / 2, whiteWallMat);
+  addSolid(2010, 2290, 780, 800);
+  addBox(150, 18, Z_TOP - 1860, 1935, 790, (1860 + Z_TOP) / 2, whiteWallMat);
+  addHingedDoor(1860, 790, 150, 336, W_Z0, 'x', 1, darkWoodMat);
 
-  // 右壁 (y=50, 男更衣室との境界)
-  addBox(2010 - eastFrontX, 18, H, (eastFrontX + 2010) / 2, 50, (Z0 + Z_TOP) / 2, glossyWhiteMat);
-  addSolid(eastFrontX, 2010, 40, 60);
-  addBox(130, 18, H, 2225, 50, (Z0 + Z_TOP) / 2, whiteWallMat);
-  addSolid(2160, 2290, 40, 60);
-  addBox(150, 18, Z_TOP - 1860, 2085, 50, (1860 + Z_TOP) / 2, whiteWallMat);
-  addHingedDoor(2010, 50, 150, 336, W_Z0, 'x', -1, darkWoodMat);
+  // 右壁 (y=50, 男更衣室との境界): x=820..1860 白光沢、x=1860..2010 扉開口、x=2010..2290 白壁
+  addBox(1860 - eastFrontX, 18, H, (eastFrontX + 1860) / 2, 50, (Z0 + Z_TOP) / 2, glossyWhiteMat);
+  addSolid(eastFrontX, 1860, 40, 60);
+  addBox(280, 18, H, 2150, 50, (Z0 + Z_TOP) / 2, whiteWallMat);
+  addSolid(2010, 2290, 40, 60);
+  addBox(150, 18, Z_TOP - 1860, 1935, 50, (1860 + Z_TOP) / 2, whiteWallMat);
+  addHingedDoor(1860, 50, 150, 336, W_Z0, 'x', -1, darkWoodMat);
 
-  // 奥壁 (x=2290) 窓 (y:300..540, z:1595..1895) を開けて明るい光窓に
+  // 奥壁 (x=2290) 窓 (y:300..540, z:1595..1895) を開けて外側と貫通する透明窓に (ガラス本体は main.js 側で配置)
   addBox(16, 250, H, 2290, 175, (Z0 + Z_TOP) / 2, whiteWallMat);
   addBox(16, 250, H, 2290, 665, (Z0 + Z_TOP) / 2, whiteWallMat);
   addBox(16, 240, 85, 2290, 420, 1552.5, whiteWallMat);
   addBox(16, 240, Z_TOP - 1895, 2290, 420, (1895 + Z_TOP) / 2, whiteWallMat);
-  addBox(8, 240, 300, 2293, 420, 1745, dayWindowMat);
   // 窓の茶色木枠
   addBox(18, 252, 10, 2289, 420, 1895, darkWoodMat);
   addBox(18, 252, 10, 2289, 420, 1595, darkWoodMat);
@@ -1035,75 +1034,170 @@ export function buildFloor5(ctx) {
     addSolid(2182, 2284, 58, 252, W_Z0, W_Z0 + 170);
   }
 
-  // シャワールーム用すりガラスパーティション & シャワーヘッド生成ヘルパー
-  const showerGlassMat = new THREE.MeshStandardMaterial({ color: 0xe6eff4, roughness: 0.25, metalness: 0.08, transparent: true, opacity: 0.52 });
-  const showerTrayMat = new THREE.MeshStandardMaterial({ color: 0xdfe4e8, roughness: 0.45 });
-  const addShowerBooths = (startX, wallY, inwardSign) => {
-    const boothW = 165, boothD = 152, boothH = 315;
-    const cy = wallY + inwardSign * (boothD / 2 + 6);
-    for (let i = 0; i < 2; i++) {
-      const bx = startX + i * boothW;
-      const bCx = bx + boothW / 2;
-      addBox(boothW - 6, boothD, 8, bCx, cy, Z0 + 6, showerTrayMat);
-      // 縦クロームバー & シャワーヘッド + 水栓
-      addBox(6, 6, 140, bCx, wallY + inwardSign * 14, Z0 + 215, chromeMat);
-      addBox(16, 22, 10, bCx, wallY + inwardSign * 26, Z0 + 286, chromeMat);
-      addBox(28, 10, 14, bCx, wallY + inwardSign * 14, Z0 + 148, chromeMat);
-      // 左右のすりガラス仕切りパネル
-      addBox(6, boothD, boothH, bx, cy, Z0 + boothH / 2 + 4, showerGlassMat);
-      addBox(8, 8, boothH, bx, wallY + inwardSign * (boothD + 6), Z0 + boothH / 2 + 4, chromeMat);
+  // 更衣室共通マテリアル＆ヘルパー (添付2枚目・3枚目再現: クリーム色ロッカー8連 / コーナー個室シャワー / 2ボウル洗面台＋グレー木目アクセント壁 / 東側貫通透明窓)
+  const creamLockerMat = new THREE.MeshStandardMaterial({ color: 0xf0ebe0, roughness: 0.42, metalness: 0.12, side: THREE.DoubleSide });
+  const lockerSeamMat = new THREE.MeshStandardMaterial({ color: 0xcbc4b8, roughness: 0.58 });
+  const showerDoorWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f5f3, roughness: 0.35, metalness: 0.08, side: THREE.DoubleSide });
+  const showerTileMat = new THREE.MeshStandardMaterial({ color: 0xeef1f3, roughness: 0.32, metalness: 0.04, side: THREE.DoubleSide });
+  const vanityMarbleMat = new THREE.MeshStandardMaterial({ color: 0x3a332d, roughness: 0.20, metalness: 0.12, side: THREE.DoubleSide });
+  const vanityDarkCabMat = new THREE.MeshStandardMaterial({ color: 0x333538, roughness: 0.42, metalness: 0.08, side: THREE.DoubleSide });
+  const vanityWhiteCabMat = new THREE.MeshStandardMaterial({ color: 0xf2f1ec, roughness: 0.22, metalness: 0.06, side: THREE.DoubleSide });
+  const sinkPorcelainMat = new THREE.MeshStandardMaterial({ color: 0xf8f9f9, roughness: 0.16, metalness: 0.05, side: THREE.DoubleSide });
+  const mirrorGlassMat = new THREE.MeshStandardMaterial({ color: 0xc8d2d8, roughness: 0.08, metalness: 0.92, side: THREE.DoubleSide });
+
+  // グレー縦木目アクセント壁 (写真2・3枚目の洗面背面パネル)
+  const grayWoodWallTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#8b8c89';
+    ctx.fillRect(0, 0, 256, 512);
+    for (let x = 0; x < 256; x += 3) {
+      const v = Math.sin(x * 0.18) * 0.5 + Math.cos(x * 0.47) * 0.5;
+      ctx.fillStyle = v > 0 ? 'rgba(220,222,218,0.16)' : 'rgba(65,67,64,0.18)';
+      ctx.fillRect(x, 0, 2.2, 512);
     }
-    const endX = startX + 2 * boothW;
-    addBox(6, boothD, boothH, endX, cy, Z0 + boothH / 2 + 4, showerGlassMat);
-    addBox(8, 8, boothH, endX, wallY + inwardSign * (boothD + 6), Z0 + boothH / 2 + 4, chromeMat);
-    addBox(2 * boothW, 8, 8, startX + boothW, wallY + inwardSign * (boothD + 6), Z0 + boothH + 4, chromeMat);
-    const yMin = Math.min(wallY, wallY + inwardSign * (boothD + 8));
-    const yMax = Math.max(wallY, wallY + inwardSign * (boothD + 8));
-    addSolid(startX, endX, yMin, yMax, Z0, Z0 + boothH);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(4, 1);
+    return t;
+  })();
+  const grayWoodWallMat = new THREE.MeshStandardMaterial({ map: grayWoodWallTex, roughness: 0.68, metalness: 0.04, side: THREE.DoubleSide });
+
+  // 東側貫通窓の室内側白壁＋濃茶木目窓枠 (x=2286、ガラス本体は main.js 側のクリアガラスで外側と直結)
+  const addEastRoomWindowWall = (yMin, yMax, winCy) => {
+    const winW = 240, winZ0 = 1595, winZ1 = 1895, winH = winZ1 - winZ0, winCz = (winZ0 + winZ1) / 2;
+    const wy0 = winCy - winW / 2, wy1 = winCy + winW / 2;
+    const wx = 2286;
+    if (wy0 > yMin + 1) addBox(10, wy0 - yMin, H, wx, (yMin + wy0) / 2, (Z0 + Z_TOP) / 2, whiteWallMat);
+    if (yMax > wy1 + 1) addBox(10, yMax - wy1, H, wx, (wy1 + yMax) / 2, (Z0 + Z_TOP) / 2, whiteWallMat);
+    addBox(10, winW, winZ0 - Z0, wx, winCy, (Z0 + winZ0) / 2, whiteWallMat);
+    addBox(10, winW, Z_TOP - winZ1, wx, winCy, (winZ1 + Z_TOP) / 2, whiteWallMat);
+    // 濃茶木目の室内窓枠 (写真2枚目再現)
+    addBox(16, winW + 12, 8, wx - 1, winCy, winZ0 - 2, darkWoodMat);
+    addBox(16, winW + 12, 8, wx - 1, winCy, winZ1 + 2, darkWoodMat);
+    addBox(16, 8, winH + 8, wx - 1, wy0 - 2, winCz, darkWoodMat);
+    addBox(16, 8, winH + 8, wx - 1, wy1 + 2, winCz, darkWoodMat);
   };
 
-  // --- 女更衣室・シャワールーム (x: 820..2290, y: 790..1388, コーラルピンク床) ---
+  // クリーム色ロッカー8連ヘルパー (facingSign: +1 = +Y南向き / -1 = -Y北向き)
+  const addCreamLockers = (startX, wallY, facingSign, count = 8) => {
+    const lw = 78, gap = 2, ld = 72, lh = 286;
+    const cy = wallY + facingSign * (ld / 2 + 2);
+    const faceY = wallY + facingSign * (ld + 2.6);
+    for (let i = 0; i < count; i++) {
+      const lx = startX + i * (lw + gap) + lw / 2;
+      addBox(lw, ld, lh, lx, cy, Z0 + lh / 2, creamLockerMat);
+      // 扉溝・通気ルーバー・シルバー取手
+      addBox(lw - 6, 1.2, lh - 8, lx, faceY - facingSign * 0.4, Z0 + lh / 2, lockerSeamMat);
+      addBox(lw - 10, 1.6, lh - 12, lx, faceY, Z0 + lh / 2, creamLockerMat);
+      addBox(4.2, 3.2, 22, lx - lw * 0.30, faceY + facingSign * 1.4, Z0 + 154, chromeMat);
+      for (const lz of [Z0 + 258, Z0 + 250, Z0 + 36, Z0 + 28]) {
+        addBox(38, 1.6, 2.4, lx, faceY + facingSign * 0.6, lz, lockerSeamMat);
+      }
+    }
+    const endX = startX + count * (lw + gap);
+    const yMin = Math.min(wallY, wallY + facingSign * (ld + 4));
+    const yMax = Math.max(wallY, wallY + facingSign * (ld + 4));
+    addSolid(startX - 2, endX + 2, yMin, yMax, Z0, Z0 + lh + 6);
+  };
+
+  // コーナー個室シャワールーム (写真2枚目右奥再現: 白壁仕切り＋濃茶枠の白折れ戸＋内部シャワー設備)
+  // doorY = 開口面のY座標、facingSign = 部屋中央方向 (+1 or -1)
+  const addCornerShowerRoom = (x0, x1, doorY, backY) => {
+    const sw = x1 - x0;
+    const scx = (x0 + x1) / 2;
+    const sd = Math.abs(backY - doorY);
+    const scy = (doorY + backY) / 2;
+    const dir = Math.sign(doorY - backY); // 部屋側向き (-1 or +1)
+    const doorW = 112, doorH = 318;
+    const dCx = x1 - 76; // 窓寄り(東寄り)にシャワー入口折れ戸を配置 (写真2枚目準拠)
+    const dX0 = dCx - doorW / 2, dX1 = dCx + doorW / 2;
+
+    // 内部タイル床・天井ライト・シャワーバー・シャワーヘッド・水栓
+    addBox(sw - 12, sd - 12, 8, scx, scy, Z0 + 6, showerTileMat);
+    addBox(sw - 20, sd - 20, 4, scx, scy, Z_TOP - 10, cloudWhiteMat);
+    addDownlight(scx, scy, Z_TOP - 13, 12);
+    addBox(5, 5, 145, scx - 24, backY + dir * 12, Z0 + 210, chromeMat);
+    addBox(16, 22, 10, scx - 24, backY + dir * 24, Z0 + 282, chromeMat);
+    addBox(28, 10, 14, scx - 24, backY + dir * 12, Z0 + 148, chromeMat);
+
+    // 西側仕切り白壁 (x=x0)
+    addBox(14, sd, H, x0 + 7, scy, (Z0 + Z_TOP) / 2, whiteWallMat);
+    addSolid(x0, x0 + 16, Math.min(doorY, backY), Math.max(doorY, backY));
+    // 正面壁 (y=doorY): 西袖壁・東袖壁・上部垂れ壁
+    if (dX0 > x0 + 14) {
+      addBox(dX0 - (x0 + 14), 14, H, (x0 + 14 + dX0) / 2, doorY, (Z0 + Z_TOP) / 2, whiteWallMat);
+      addSolid(x0, dX0, doorY - 8, doorY + 8);
+    }
+    if (x1 > dX1 + 2) {
+      addBox(x1 - dX1, 14, H, (dX1 + x1) / 2, doorY, (Z0 + Z_TOP) / 2, whiteWallMat);
+      addSolid(dX1, x1, doorY - 8, doorY + 8);
+    }
+    addBox(doorW, 14, Z_TOP - (Z0 + doorH), dCx, doorY, (Z0 + doorH + Z_TOP) / 2, whiteWallMat);
+
+    // 濃茶木目枠＋白い浴室折れ戸 (開閉可能)
+    addBox(8, 18, doorH, dX0 - 4, doorY, Z0 + doorH / 2, darkWoodMat);
+    addBox(8, 18, doorH, dX1 + 4, doorY, Z0 + doorH / 2, darkWoodMat);
+    addBox(doorW + 16, 18, 8, dCx, doorY, Z0 + doorH + 4, darkWoodMat);
+    addHingedDoor(dX0, doorY, doorW, doorH, Z0, 'x', -dir, showerDoorWhiteMat);
+  };
+
+  // 2ボウル洗面化粧台 + グレー縦木目アクセント壁 + ミラーキャビネット (写真2枚目・3枚目再現)
+  const addVanityStation = (cx, wallY, facingSign, isWomen) => {
+    const vw = 340, vd = 84, vh = 122;
+    const cy = wallY + facingSign * (vd / 2 + 2);
+    const cabMat = isWomen ? vanityWhiteCabMat : vanityDarkCabMat;
+
+    // 背面グレー縦木目アクセント壁
+    addBox(vw + 160, 4, H - 10, cx, wallY + facingSign * 2.5, (Z0 + Z_TOP) / 2, grayWoodWallMat);
+    // キャビネット本体 + 4枚扉縦スリット + 濃い大理石調カウンター天板
+    addBox(vw, vd - 4, vh - 8, cx, cy, Z0 + (vh - 8) / 2, cabMat);
+    addBox(vw + 4, vd, 8, cx, cy, Z0 + vh - 4, vanityMarbleMat);
+    for (const sx of [-vw * 0.25, 0, vw * 0.25]) {
+      addBox(1.8, 1.5, vh - 16, cx + sx, wallY + facingSign * (vd + 0.5), Z0 + (vh - 8) / 2, lockerSeamMat);
+    }
+    // 埋め込み白楕円ボウル 2個 + クローム水栓
+    for (const ox of [-86, 86]) {
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(34, 24, 6, 20), sinkPorcelainMat);
+      bowl.rotation.x = Math.PI / 2;
+      bowl.scale.set(1.12, 0.82, 1);
+      bowl.position.set(cx + ox, cy + facingSign * 4, Z0 + vh - 1.5);
+      world.add(bowl);
+      addBox(5, 5, 22, cx + ox, wallY + facingSign * 14, Z0 + vh + 11, chromeMat);
+      addBox(5, 22, 4, cx + ox, wallY + facingSign * 22, Z0 + vh + 21, chromeMat);
+    }
+    // 上部ミラーキャビネット (白ボックス＋鏡面)
+    const mirW = 280, mirH = 152, mirZ = Z0 + vh + 118;
+    addBox(mirW, 20, mirH, cx, wallY + facingSign * 12, mirZ, isWomen ? vanityWhiteCabMat : vanityDarkCabMat);
+    addBox(mirW - 6, 2.5, mirH - 6, cx, wallY + facingSign * 22.8, mirZ, mirrorGlassMat);
+    // 衝突判定
+    const yMin = Math.min(wallY, wallY + facingSign * (vd + 4));
+    const yMax = Math.max(wallY, wallY + facingSign * (vd + 4));
+    addSolid(cx - vw / 2 - 2, cx + vw / 2 + 2, yMin, yMax, Z0, Z0 + vh + 10);
+  };
+
+  // --- 女更衣室・シャワールーム (x: 820..2290, y: 790..1388 / 写真3枚目再現: 正面=西入口、左壁=南壁にクリーム色ロッカー8連、手前左奥=南東角シャワー室、右壁=北壁に白2ボウル洗面台、東窓は外へ貫通) ---
   addBox(eastDepth, 598, 4, eastMidX, 1089, Z0 + 2, coralFloorMat);
   addBox(eastDepth, 598, 10, eastMidX, 1089, Z_TOP - 5, cloudWhiteMat);
-  addBox(eastDepth - 10, 12, H, eastMidX, 1384, (Z0 + Z_TOP) / 2, silverWallMat);
+  addBox(eastDepth - 10, 12, H, eastMidX, 1384, (Z0 + Z_TOP) / 2, whiteWallMat);
   addSolid(eastFrontX, 2290, 1378, 1400);
-  for (const [lx, ly] of [[1120, 1090], [1620, 1090], [2020, 1090]]) addDownlight(lx, ly, Z_TOP - 11, 13);
-  addShowerBooths(1020, 1378, -1);
-  // ロッカー6連 (女子用クリーム・ピンクシルバー調)
-  const wLockerMat = new THREE.MeshStandardMaterial({ color: 0xe7dcd9, roughness: 0.4, metalness: 0.25 });
-  for (let i = 0; i < 6; i++) {
-    const lx = 1520 + i * 76;
-    addBox(72, 74, 290, lx, 1340, Z0 + 145, wLockerMat);
-    addBox(4, 2, 24, lx - 20, 1301, Z0 + 150, chromeMat);
-    addBox(40, 2, 6, lx, 1301, Z0 + 250, blackMetalMat);
-  }
-  addSolid(1480, 1980, 1298, 1384, Z0, Z0 + 300);
-  // ベンチ & ミラー
-  addBox(240, 56, 10, 1720, 1140, Z0 + 68, darkWoodMat);
-  addBox(12, 46, 68, 1620, 1140, Z0 + 34, blackMetalMat);
-  addBox(12, 46, 68, 1820, 1140, Z0 + 34, blackMetalMat);
-  addBox(6, 120, 210, 2280, 1080, Z0 + 190, chromeMat);
+  for (const [lx, ly] of [[1120, 1090], [1620, 1090], [2020, 1040]]) addDownlight(lx, ly, Z_TOP - 11, 13);
+  addEastRoomWindowWall(790, 1384, 1060);
+  addCreamLockers(910, 1378, -1, 8);
+  addCornerShowerRoom(2030, 2282, 1225, 1378);
+  addVanityStation(1260, 799, 1, true);
 
-  // --- 男更衣室・シャワールーム (x: 820..2290, y: -550..50, ブルーグレー床) ---
+  // --- 男更衣室・シャワールーム (x: 820..2290, y: -550..50 / 写真2枚目再現: 後ろ=西入口、左壁=北壁手前からクリーム色ロッカー8連、右奥=南東角シャワー室、右壁=南壁に濃茶2ボウル洗面台、東窓は外へ貫通) ---
   addBox(eastDepth, 600, 4, eastMidX, -250, Z0 + 2, streamFloorMat);
   addBox(eastDepth, 600, 10, eastMidX, -250, Z_TOP - 5, cloudWhiteMat);
-  addBox(eastDepth - 10, 12, H, eastMidX, -544, (Z0 + Z_TOP) / 2, silverWallMat);
-  for (const [lx, ly] of [[1120, -250], [1620, -250], [2020, -250]]) addDownlight(lx, ly, Z_TOP - 11, 13);
-  addShowerBooths(1020, -538, 1);
-  // ロッカー6連 (男子用スレートグレー調)
-  const mLockerMat = new THREE.MeshStandardMaterial({ color: 0x5c6d7d, roughness: 0.4, metalness: 0.35 });
-  for (let i = 0; i < 6; i++) {
-    const lx = 1520 + i * 76;
-    addBox(72, 74, 290, lx, -502, Z0 + 145, mLockerMat);
-    addBox(4, 2, 24, lx - 20, -463, Z0 + 150, chromeMat);
-    addBox(40, 2, 6, lx, -463, Z0 + 250, blackMetalMat);
-  }
-  addSolid(1480, 1980, -544, -462, Z0, Z0 + 300);
-  // ベンチ & ミラー
-  addBox(240, 56, 10, 1720, -290, Z0 + 68, darkWoodMat);
-  addBox(12, 46, 68, 1620, -290, Z0 + 34, blackMetalMat);
-  addBox(12, 46, 68, 1820, -290, Z0 + 34, blackMetalMat);
-  addBox(6, 120, 210, 2280, -180, Z0 + 190, chromeMat);
+  addBox(eastDepth - 10, 12, H, eastMidX, -544, (Z0 + Z_TOP) / 2, whiteWallMat);
+  for (const [lx, ly] of [[1120, -250], [1620, -250], [2020, -260]]) addDownlight(lx, ly, Z_TOP - 11, 13);
+  addEastRoomWindowWall(-544, 50, -240);
+  addCreamLockers(910, -538, 1, 8);
+  addCornerShowerRoom(2030, 2282, -105, 42);
+  addVanityStation(1460, 41, -1, false);
 
   // =========================================================================
   // 3) ラウンジ象徴: 曲線大理石バーカウンター + 縦格子 + スツール6脚 (約2倍サイズ・椅子内向き修正)
