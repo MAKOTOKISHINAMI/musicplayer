@@ -5918,9 +5918,6 @@ function buildWestSwitchbackStairwell(world, getTex, floorBoxes, solids) {
   addBox(-2775 - (-2926), 255, 10, (-2926 + -2775) / 2, 127.5, 505, plasterMat);
   addFloorBox(-2926, -2775, 0, 255, 510);
 
-  // --- 3F 東ドア上部の隙間垂れ壁 (z:818..1002, y:26..226) 補完 ---
-  addBox(52, 200, 184, -2901, 126, 910, plasterMat);
-
   // --- 4F 東ドア上部の垂れ壁 (z:1318..1500) 補完 ---
   addBox(50, 175, 182, -2901, 123.5, 1409, plasterMat);
 
@@ -7334,10 +7331,10 @@ function create2FBridgeSignages(world) {
   };
 }
 
-const PHOTO_CUBE_IMG = '/assets/aistudio/IMG_1579_e0144593.jpeg';
-const PHOTO_CUBE_FACE_IMG = '/assets/photo_cube_face.png';
+const PHOTO_CUBE_IMG = './public/assets/aistudio/IMG_1579_e0144593.jpeg';
+const PHOTO_CUBE_FACE_IMG = './public/assets/photo_cube_face.png';
 const PHOTO_CUBE_URL = 'https://www.daiomfg.co.jp/products/detail/view/805';
-const CLASP_555L_IMG = '/assets/aistudio/IMG_1584_aae97d4a.jpeg';
+const CLASP_555L_IMG = './public/assets/aistudio/IMG_1584_aae97d4a.jpeg';
 const CLASP_555L_URL = 'https://www.daiomfg.co.jp/products/detail/view/565';
 
 function createProductZoomModal({ imageUrl, titleText, productUrl, ariaLabel }) {
@@ -7940,6 +7937,25 @@ async function init() {
         const topZ = inst.z + inst.d;
         inst.z = -182;
         inst.d = topZ - (-182);
+      }
+    }
+
+    // 3F 階段室東ドア上部の垂れ壁 ([1631] z:810..950, x:-2930..-2880) を隣接壁([6] x:-2926..-2876)と完全面一・同色で天井 z=1000 まで延長
+    if (
+      n === '黒壁白壁' &&
+      Math.abs(inst.z - 810) < 5 &&
+      (inst.d || 0) >= 130 &&
+      (inst.d || 0) <= 150
+    ) {
+      const ab = instanceAABB(inst);
+      if (ab.minx <= -2920 && ab.maxx >= -2890 && ab.miny <= 30 && ab.maxy >= 180) {
+        inst.angle = 0;
+        inst.x = -2926;
+        inst.w = 50;
+        inst.y = 29.5;
+        inst.h = 155.5;
+        inst.z = 810;
+        inst.d = 190;
       }
     }
 
