@@ -112,7 +112,7 @@ export function createDrawers(world, drawers, mats, opts = {}) {
 export function createDoors(world, doors, solids) {
   for (const d of doors) {
     d.amt = 0; d.base = d.group.position.clone();
-    d.solid = { cx: (d.aabb.minx + d.aabb.maxx) / 2, cy: (d.aabb.miny + d.aabb.maxy) / 2, hw: (d.aabb.maxx - d.aabb.minx) / 2, hh: (d.aabb.maxy - d.aabb.miny) / 2, a: 0, z0: d.aabb.z0, z1: d.aabb.z1, open: false };
+    d.solid = { cx: (d.aabb.minx + d.aabb.maxx) / 2, cy: (d.aabb.miny + d.aabb.maxy) / 2, hw: (d.aabb.maxx - d.aabb.minx) / 2, hh: (d.aabb.maxy - d.aabb.miny) / 2, a: d.aabb.a || 0, z0: d.aabb.z0, z1: d.aabb.z1, open: false };
     solids.push(d.solid); world.add(d.group);
   }
   return {
@@ -132,7 +132,7 @@ export function createDoors(world, doors, solids) {
           }
           d.target = want; d.amt = clamp01(d.amt + Math.sign(want - d.amt) * dt * (d.kind === 'swing' ? 1.9 : 2.6));
         }
-        if (d.kind === 'swing') d.group.rotation.z = (d.swingDir || 1) * (d.fixedSwing != null ? d.fixedSwing : (d.swing || 1)) * d.amt * Math.PI / 2; // 蝶番まわりに90°まで回転(両開き/内開き固定対応)
+        if (d.kind === 'swing') d.group.rotation.z = (d.baseRotZ || 0) + (d.swingDir || 1) * (d.fixedSwing != null ? d.fixedSwing : (d.swing || 1)) * d.amt * Math.PI / 2; // 蝶番まわりに90°まで回転(斜め壁/両開き/内開き固定対応)
         else if (d.kind === 'elev' || d.kind === 'elevPocket') {
           // 壁の左右ポケットへ完全に入り込んで見えなくなる引き分け扉 (group.position は外枠の端)
           const remain = Math.max(0.001, 1 - d.amt);

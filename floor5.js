@@ -1595,14 +1595,44 @@ export function buildFloor5(ctx) {
   umbCanopy.rotation.x = Math.PI / 2; umbCanopy.position.set(-2100, 2280, Z0 + 340);
   world.add(umbPole, umbBase, umbCanopy);
 
-  // 木格子ラティスフェンス + プランター (南テラスパラペット y=2740 沿いにすっきり配置)
-  const trellisMat = new THREE.MeshStandardMaterial({ color: 0x3a3531, roughness: 0.82 });
-  addBox(340, 12, 230, -1620, 2703, Z0 + 115, trellisMat);
-  addBox(320, 56, 42, -1620, 2666, Z0 + 24, blackMetalMat);
-  for (let i = 0; i < 6; i++) {
-    const bush = new THREE.Mesh(new THREE.SphereGeometry(28 + (i % 2) * 8, 8, 8), new THREE.MeshStandardMaterial({ color: 0x3e6b3a, roughness: 0.9 }));
-    bush.position.set(-1745 + i * 50, 2666, Z0 + 62);
-    world.add(bush);
+  // 木格子ラティスフェンス + プランター (建物南外壁 y=1234・縦長窓 x=-1740 と引き違い窓 x=-1480 の間に壁付け配置 — IMG_3271 / IMG_3272)
+  {
+    const trellisTex = makeCanvasTex(256, 256, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = '#383532';
+      ctx.lineWidth = 14;
+      for (let i = -h; i < w + h; i += 44) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + h, h); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(i + h, 0); ctx.lineTo(i, h); ctx.stroke();
+      }
+      ctx.strokeStyle = '#4c4742';
+      ctx.lineWidth = 3;
+      for (let i = -h; i < w + h; i += 44) {
+        ctx.beginPath(); ctx.moveTo(i - 4, 0); ctx.lineTo(i + h - 4, h); ctx.stroke();
+      }
+    }, 1, 1);
+    const trellisMat = new THREE.MeshStandardMaterial({
+      map: trellisTex,
+      alphaTest: 0.35,
+      roughness: 0.85,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    });
+    const trellisFrameMat = new THREE.MeshStandardMaterial({ color: 0x35322f, roughness: 0.82 });
+    const tCx = -1610, tW = 240, tH = 225, tY = 1239, floorTop = Z0 + 5.5;
+    addBox(tW - 14, 4, tH - 14, tCx, tY, floorTop + tH / 2, trellisMat);
+    addBox(tW, 10, 8, tCx, tY, floorTop + tH - 4, trellisFrameMat);
+    addBox(tW, 10, 8, tCx, tY, floorTop + 4, trellisFrameMat);
+    addBox(8, 10, tH, tCx - tW / 2 + 4, tY, floorTop + tH / 2, trellisFrameMat);
+    addBox(8, 10, tH, tCx + tW / 2 - 4, tY, floorTop + tH / 2, trellisFrameMat);
+    addBox(236, 52, 40, tCx, 1270, floorTop + 20, blackMetalMat);
+    const bushMat = new THREE.MeshStandardMaterial({ color: 0x3e6b3a, roughness: 0.9 });
+    for (let i = 0; i < 6; i++) {
+      const bush = new THREE.Mesh(new THREE.SphereGeometry(20 + (i % 2) * 5, 8, 8), bushMat);
+      bush.position.set(-1705 + i * 38, 1270, floorTop + 50);
+      world.add(bush);
+    }
+    addSolid(tCx - tW / 2, tCx + tW / 2, 1234, 1296, Z0, Z0 + tH + 10);
   }
 
   // 壁掛け給湯器 (リンナイ: 飛び出したトレーニングルーム東面返し外壁 x=-2206, y=1370 にすっきり設置)
