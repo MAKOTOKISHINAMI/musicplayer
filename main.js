@@ -4898,50 +4898,128 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
   const tvFrameMat = new THREE.MeshStandardMaterial({ color: 0x151618, roughness: 0.35, metalness: 0.25 });
   const tvScreenMat = new THREE.MeshStandardMaterial({ map: tvScreenTex, roughness: 0.16, metalness: 0.28, side: THREE.DoubleSide });
   const tvCableMat = new THREE.MeshStandardMaterial({ color: 0x1d1e20, roughness: 0.7 });
-  const tvZ = FL_TOP + 210;
-  for (const tvY of [-250, -78]) {
-    addBox(4.5, 154, 92, mrX1 - 10, tvY, tvZ, tvFrameMat);
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(148, 86), tvScreenMat);
+  const tvZ = FL_TOP + 232;
+  const tvW = 231, tvH = 138; // 1.5倍サイズ (154x92 → 231x138)
+  for (const tvY of [-270.5, -29.5]) {
+    addBox(5.5, tvW, tvH, mrX1 - 10, tvY, tvZ, tvFrameMat);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(tvW - 9, tvH - 9), tvScreenMat);
     scr.rotation.set(Math.PI / 2, Math.PI / 2, 0);
-    scr.position.set(mrX1 - 12.6, tvY, tvZ);
+    scr.position.set(mrX1 - 13.0, tvY, tvZ);
     g.add(scr);
-    addBox(5, 154, 2.2, mrX1 - 10.2, tvY, tvZ - 46.5, silverMat);
-    for (const cy of [-42, 34]) {
-      addBox(1.8, 1.8, 12, mrX1 - 7.5, tvY + cy, tvZ - 52, tvCableMat);
+    addBox(6, tvW, 2.8, mrX1 - 10.2, tvY, tvZ - tvH / 2 - 0.5, silverMat);
+    for (const cy of [-62, 52]) {
+      addBox(2.0, 2.0, 14, mrX1 - 7.5, tvY + cy, tvZ - tvH / 2 - 7, tvCableMat);
     }
   }
   // 2連TV下の中央ガラス棚 + シルバー縦マウント柱 + 小型カメラ/スピーカー
-  const shelfY = -164, shelfZ = FL_TOP + 136;
+  const shelfY = -150, shelfZ = FL_TOP + 124;
   const shelfGlassMat = new THREE.MeshStandardMaterial({ color: 0xcbe0de, transparent: true, opacity: 0.42, roughness: 0.12, metalness: 0.35, side: THREE.DoubleSide });
-  addBox(26, 98, 2.2, mrX1 - 19, shelfY, shelfZ, shelfGlassMat);
-  const mountPost = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, 36, 16), silverMat);
+  addBox(26, 112, 2.2, mrX1 - 19, shelfY, shelfZ, shelfGlassMat);
+  const mountPost = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, 34, 16), silverMat);
   mountPost.rotation.x = Math.PI / 2;
-  mountPost.position.set(mrX1 - 12, shelfY, shelfZ + 18);
+  mountPost.position.set(mrX1 - 12, shelfY, shelfZ + 17);
   g.add(mountPost);
   const camPuck = new THREE.Mesh(new THREE.SphereGeometry(5.5, 12, 10), new THREE.MeshStandardMaterial({ color: 0x3b3e42, roughness: 0.4, metalness: 0.3 }));
   camPuck.position.set(mrX1 - 20, shelfY, shelfZ + 6);
   g.add(camPuck);
 
-  // 会議室の南側ガラス壁 (y=320, 縦長 x=-2400..-850: 濃茶枠入口 → 白ピアー → 大型4連FIXガラス窓 → 東端白コーナー壁)
+  // 会議室の南側ガラス壁 (y=320, 縦長 x=-2400..-850: 濃茶扉入口 → 白ピアー → 3連FIXガラス窓 → 東端白壁)
   const mrDoorX0 = -2400, mrDoorX1 = -2242, mrDoorTop = FL_TOP + 340;
-  const mrWinX0 = -2148, mrWinX1 = -976, mrWinZ0 = FL_TOP + 24, mrWinZ1 = FL_TOP + 362;
+  const mrWinX0 = -2148, mrWinX1 = -1269, mrWinZ0 = FL_TOP + 24, mrWinZ1 = FL_TOP + 362;
   // 入口開口上枠 + 上部白壁 + 濃茶木目ドア枠
   addBox(mrDoorX1 - mrDoorX0, 14, Z_CEIL - mrDoorTop, (mrDoorX0 + mrDoorX1) / 2, mrY1, (mrDoorTop + Z_CEIL) / 2, laboWhiteWallMat);
   addBox(12, 20, mrDoorTop - Z0, mrDoorX0 + 6, mrY1, (Z0 + mrDoorTop) / 2, walnutFrameMat);
   addBox(12, 20, mrDoorTop - Z0, mrDoorX1 - 6, mrY1, (Z0 + mrDoorTop) / 2, walnutFrameMat);
   addBox(mrDoorX1 - mrDoorX0, 20, 10, (mrDoorX0 + mrDoorX1) / 2, mrY1, mrDoorTop - 5, walnutFrameMat);
+  // 入口扉: ダークブラウン木目＋左縦長クリームすりガラススリット＋レバーハンドル＋上部小プレート (タップ/クリックで室内側 -Y へ開閉)
+  {
+    const dInnerX0 = mrDoorX0 + 12;
+    const dInnerX1 = mrDoorX1 - 12;
+    const dw = dInnerX1 - dInnerX0; // 134
+    const dh = mrDoorTop - 10 - FL_TOP; // 330
+    const dCz = FL_TOP + dh / 2;
+    const dTh = 9;
+    const doorWoodTex = makeLocalTex(256, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#38241d';
+      ctx.fillRect(0, 0, w, h);
+      for (let x = 0; x < w; x += 4) {
+        const v = Math.sin(x * 0.14) * 0.5 + Math.cos(x * 0.37) * 0.5;
+        ctx.fillStyle = v > 0 ? 'rgba(84,54,42,0.18)' : 'rgba(22,12,8,0.20)';
+        ctx.fillRect(x, 0, 3, h);
+      }
+      ctx.strokeStyle = 'rgba(20,11,8,0.65)';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, w - 6, h - 6);
+    });
+    const mrDoorWoodMat = new THREE.MeshStandardMaterial({ map: doorWoodTex, roughness: 0.48, metalness: 0.06, side: THREE.DoubleSide });
+    const mrDoorSlitMat = new THREE.MeshStandardMaterial({
+      color: 0xf4ebd3,
+      emissive: 0x6e644a,
+      emissiveIntensity: 0.32,
+      roughness: 0.28,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    });
+    const mrDoorTrimMat = new THREE.MeshStandardMaterial({ color: 0x221510, roughness: 0.55 });
+    const mrDoorGrp = new THREE.Group();
+    // 右(東)蝶番 x=dInnerX1、扉板は -X 方向へ伸びる (左側にスリット・ハンドル)
+    mrDoorGrp.position.set(dInnerX1, mrY1, 0);
+    const leafBody = new THREE.Mesh(new THREE.BoxGeometry(dw - 1.5, dTh, dh - 1.5), mrDoorWoodMat);
+    leafBody.position.set(-dw / 2, 0, dCz);
+    mrDoorGrp.add(leafBody);
+    // 左側縦長スリット (扉左端から約25%位置: x_local = -dw * 0.74)
+    const slitX = -dw * 0.74;
+    const slitW = 12, slitH = dh - 32;
+    const slitBorder = new THREE.Mesh(new THREE.BoxGeometry(slitW + 4, dTh + 0.8, slitH + 4), mrDoorTrimMat);
+    slitBorder.position.set(slitX, 0, dCz);
+    const slitGlass = new THREE.Mesh(new THREE.BoxGeometry(slitW, dTh + 1.4, slitH), mrDoorSlitMat);
+    slitGlass.position.set(slitX, 0, dCz);
+    mrDoorGrp.add(slitBorder, slitGlass);
+    // 上部中央の小さな2連アイコンプレート (廊下側 +Y 面)
+    const badgeDarkMat = new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.45, metalness: 0.2 });
+    for (const bx of [-dw * 0.52, -dw * 0.43]) {
+      const bPlate = new THREE.Mesh(new THREE.BoxGeometry(6, 1.2, 16), silverMat);
+      bPlate.position.set(bx, dTh / 2 + 0.7, FL_TOP + dh * 0.81);
+      const bCore = new THREE.Mesh(new THREE.BoxGeometry(3.5, 1.6, 8), badgeDarkMat);
+      bCore.position.set(bx, dTh / 2 + 0.8, FL_TOP + dh * 0.81);
+      mrDoorGrp.add(bPlate, bCore);
+    }
+    // 左側クロームレバーハンドル + サムターン錠 (表裏両面)
+    const hBaseX = -dw + 15;
+    const hZ = FL_TOP + dh * 0.46;
+    for (const sideY of [1, -1]) {
+      const esc = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 2.2, 14), silverMat);
+      esc.position.set(hBaseX, sideY * (dTh / 2 + 1.1), hZ);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 7, 10), silverMat);
+      neck.position.set(hBaseX, sideY * (dTh / 2 + 4.5), hZ);
+      const lever = new THREE.Mesh(new THREE.BoxGeometry(26, 2.8, 3.2), silverMat);
+      lever.position.set(hBaseX + 11, sideY * (dTh / 2 + 7.5), hZ + 2);
+      const lockCyl = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 2.4, 12), silverMat);
+      lockCyl.position.set(hBaseX, sideY * (dTh / 2 + 1.2), hZ + 14);
+      mrDoorGrp.add(esc, neck, lever, lockCyl);
+    }
+    doorDefs.push({
+      group: mrDoorGrp,
+      kind: 'swing',
+      swingDir: 1,
+      fixedSwing: 1, // 常に北側(-Y) = 会議室内側へ開く
+      center: { x: (dInnerX0 + dInnerX1) / 2, y: mrY1 },
+      nrm: { x: 0, y: 1 },
+      aabb: { minx: dInnerX0, maxx: dInnerX1, miny: mrY1 - 8, maxy: mrY1 + 8, z0: Z0, z1: mrDoorTop },
+    });
+  }
   // 白壁ピアー (x=-2242..-2148)
   addBox(mrWinX0 - mrDoorX1, 14, lwH, (mrDoorX1 + mrWinX0) / 2, mrY1, lwCz, laboWhiteWallMat);
   addBox(mrWinX0 - mrDoorX1, 16.5, 12, (mrDoorX1 + mrWinX0) / 2, mrY1, FL_TOP + 6, laboBaseMat);
   addSolidBox(mrDoorX1, mrWinX0, mrY1 - 8, mrY1 + 8, Z0, Z_CEIL);
-  // 縦長大型4連FIXガラス窓 (x=-2148..-976, 11.72m)
+  // 縦長大型3連FIXガラス窓 (x=-2148..-1269、一番右の4枚目は白壁へ変更)
   addBox(mrWinX1 - mrWinX0, 14, mrWinZ0 - Z0, (mrWinX0 + mrWinX1) / 2, mrY1, (Z0 + mrWinZ0) / 2, laboWhiteWallMat);
   addBox(mrWinX1 - mrWinX0, 16.5, 12, (mrWinX0 + mrWinX1) / 2, mrY1, FL_TOP + 6, laboBaseMat);
   addBox(mrWinX1 - mrWinX0, 14, Z_CEIL - mrWinZ1, (mrWinX0 + mrWinX1) / 2, mrY1, (mrWinZ1 + Z_CEIL) / 2, laboWhiteWallMat);
-  // 濃茶木目外枠 + 中間縦框3本(4連分割) + 白インナー枠 + 透過ガラス板
+  // 濃茶木目外枠 + 中間縦框2本(3連分割) + 白インナー枠 + 透過ガラス板
   addBox(mrWinX1 - mrWinX0, 18, 8, (mrWinX0 + mrWinX1) / 2, mrY1, mrWinZ0 + 4, walnutFrameMat);
   addBox(mrWinX1 - mrWinX0, 18, 8, (mrWinX0 + mrWinX1) / 2, mrY1, mrWinZ1 - 4, walnutFrameMat);
-  const mrBayCount = 4;
+  const mrBayCount = 3;
   const mrBayW = (mrWinX1 - mrWinX0) / mrBayCount;
   for (let i = 0; i <= mrBayCount; i++) {
     const px = mrWinX0 + i * mrBayW;
@@ -4951,7 +5029,7 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
   addBox(mrWinX1 - mrWinX0 - 16, 10, 4.5, (mrWinX0 + mrWinX1) / 2, mrY1, mrWinZ1 - 10.2, doorFrameWhiteMat);
   addBox(mrWinX1 - mrWinX0 - 22, 2.2, mrWinZ1 - mrWinZ0 - 24, (mrWinX0 + mrWinX1) / 2, mrY1, (mrWinZ0 + mrWinZ1) / 2, meetingGlassMat);
   addSolidBox(mrWinX0, mrWinX1, mrY1 - 8, mrY1 + 8, Z0, Z_CEIL);
-  // 東端白コーナー壁 (x=-976..-850)
+  // 東端白コーナー壁 (x=-1269..-850: 旧4枚目ガラス窓区間を白壁化)
   addBox(mrX1 - mrWinX1, 14, lwH, (mrWinX1 + mrX1) / 2, mrY1, lwCz, laboWhiteWallMat);
   addBox(mrX1 - mrWinX1, 16.5, 12, (mrWinX1 + mrX1) / 2, mrY1, FL_TOP + 6, laboBaseMat);
   addSolidBox(mrWinX1, mrX1, mrY1 - 8, mrY1 + 8, Z0, Z_CEIL);
@@ -5839,6 +5917,9 @@ function buildWestSwitchbackStairwell(world, getTex, floorBoxes, solids) {
   // --- 3F 東ドア外 (x:-2926..-2775, y:0..255, z:510) の床欠損ブリッジを補完 ---
   addBox(-2775 - (-2926), 255, 10, (-2926 + -2775) / 2, 127.5, 505, plasterMat);
   addFloorBox(-2926, -2775, 0, 255, 510);
+
+  // --- 3F 東ドア上部の隙間垂れ壁 (z:818..1002, y:26..226) 補完 ---
+  addBox(52, 200, 184, -2901, 126, 910, plasterMat);
 
   // --- 4F 東ドア上部の垂れ壁 (z:1318..1500) 補完 ---
   addBox(50, 175, 182, -2901, 123.5, 1409, plasterMat);
@@ -7655,11 +7736,12 @@ async function init() {
     const isMarble = path === 'proc:marblefloor' || path === 'proc:blackmarble';
     const isWood = inst.name === 'wood';
     const floorTag = inst.name === '屋根' ? `|z${Math.floor(inst.z / 500)}` : '';
-    const key = `${inst.name}|${path}|${inst.tint}|${inst.materialType}|${isGlass ? 1 : 0}${floorTag}`;
+    const is2FCeilBack = inst.name === '屋根' && inst.z >= 495 && inst.z < 550 && face === 'back';
+    const key = `${inst.name}|${path}|${inst.tint}|${inst.materialType}|${isGlass ? 1 : 0}${floorTag}${is2FCeilBack ? '|ceil2f' : ''}`;
     if (matCache.has(key)) return matCache.get(key);
 
     const color = parseTint(inst.tint);
-    let map = getTex(path);
+    let map = is2FCeilBack ? null : getTex(path);
 
     if (!map && inst.name === 'Floor') map = getTex('proc:carpet');
     if (!map && inst.name === '赤床') map = getTex('proc:redcarpet');
@@ -7669,7 +7751,9 @@ async function init() {
     if (!map && inst.name === '大理石') {
       map = getTex(inst.z <= -480 && (inst.d || 0) <= 15 ? 'proc:marblefloor' : 'proc:blackmarble');
     }
-    if (!map && isFloor && inst.name === '屋根') {
+    if (is2FCeilBack) {
+      color.setHex(0x0b0c0e);
+    } else if (!map && isFloor && inst.name === '屋根') {
       if (inst.z >= 500) color.setHex(inst.z >= 1500 ? 0x2f435a : inst.z >= 1000 ? 0x3b5848 : 0x2e3034);
       else color.setHex(0x8a8f94);
     }
@@ -7701,10 +7785,12 @@ async function init() {
                 ? (path === 'proc:marblefloor' ? 0.14 : 0.18)
                 : isWood
                   ? 0.56
-                  : isDarkCeil
-                    ? 0.94
-                    : 0.82,
-            metalness: isGlass ? 0.1 : isMarble ? 0.16 : isWood ? 0.05 : 0.04,
+                  : is2FCeilBack
+                    ? 0.96
+                    : isDarkCeil
+                      ? 0.94
+                      : 0.82,
+            metalness: isGlass ? 0.1 : isMarble ? 0.16 : isWood ? 0.05 : is2FCeilBack ? 0.02 : 0.04,
           });
     matCache.set(key, mat);
     return mat;
@@ -7861,9 +7947,13 @@ async function init() {
     if (n === 'Floor' && !inst.faces.front) {
       inst.faces.front = 'proc:carpet';
     }
-    // main.js.patch: 3F〜5Fの屋根上面にウォールナット木目
+    // main.js.patch: 3F〜5Fの屋根上面にウォールナット木目、2F天井下面(z=500 back面)は模様なしの真っ黒を有効化
     if (n === '屋根' && inst.z >= 500) {
       inst.faces.front = 'proc:walnut';
+      if (inst.z >= 495 && inst.z < 550) {
+        inst.visible = { ...(inst.visible || {}), back: true };
+        inst.faces.back = '';
+      }
     }
 
     // 1F エレベーター前の壁を開口 (x: -488..-262) して狭めた枠(-489..-261)に隙間なく接続
@@ -8584,7 +8674,8 @@ async function init() {
       ((name === 'Floor' || name === '赤床' || name === '屋根' || name === 'ロビー') && face === 'front'),
     matKey: (inst, face) => {
       const floorTag = inst.name === '屋根' ? `|z${Math.floor(inst.z / 500)}` : '';
-      return `${inst.name}|${resolveProcPath(inst, face)}|${inst.tint || ''}|${inst.materialType || ''}${floorTag}`;
+      const ceil2fTag = inst.name === '屋根' && inst.z >= 495 && inst.z < 550 && face === 'back' ? '|ceil2f' : '';
+      return `${inst.name}|${resolveProcPath(inst, face)}|${inst.tint || ''}|${inst.materialType || ''}${floorTag}${ceil2fTag}`;
     },
   });
 
