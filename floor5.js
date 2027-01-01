@@ -795,6 +795,246 @@ export function buildFloor5(ctx) {
   addBox(88, 128, 54, 1705, 610, W_Z0 + 32, patchworkMat);
   addSolid(1660, 1750, 546, 674, W_Z0, W_Z0 + 62);
 
+  // 中央部屋 北東コーナー (x:2185..2282, y:60..260): 観葉植物 + 黒ギターソフトケース + サンバーストカッタウェイアコースティックギター (添付写真2枚目再現)
+  {
+    // 1) サンバースト・カッタウェイ・アコースティックギター (Ovation風マルチサウンドホール＋ストラップ＋カポ)
+    // ローカル軸: +Z=上, +Y=表面(正面), -X=低音側(左肩ストラップ), +X=高音側(カッタウェイ)
+    const guitarRoot = new THREE.Group();
+    guitarRoot.position.set(2252, 214, W_Z0);
+    guitarRoot.rotation.z = Math.PI * 0.44; // 表面が西(-X)・やや南(+Y)向き、カッタウェイが窓(+Y)側
+    const guitarTilt = new THREE.Group();
+    guitarTilt.rotation.x = 0.14; // 上部を東壁側(-Y_local)へ自然に立てかけ
+    guitarRoot.add(guitarTilt);
+
+    // ボディ外郭シェイプ (右上にカッタウェイ付きのエレアコシルエット, 幅62 × 高さ76)
+    const bodyShape = new THREE.Shape();
+    bodyShape.moveTo(0, 0);
+    bodyShape.bezierCurveTo(-18, 0, -32, 10, -31, 25);   // 左下バウト
+    bodyShape.bezierCurveTo(-30, 36, -20, 41, -18, 47);  // 左くびれ
+    bodyShape.bezierCurveTo(-17, 54, -24, 62, -21, 70);  // 左上バウト
+    bodyShape.bezierCurveTo(-18, 76, -8, 76, -5, 74);    // ネック付け根左
+    bodyShape.lineTo(6, 74);                             // ネック付け根右
+    bodyShape.bezierCurveTo(9, 64, 15, 56, 22, 57);      // カッタウェイ内側
+    bodyShape.bezierCurveTo(26, 58, 25, 51, 21, 46);     // カッタウェイ先端ホーン
+    bodyShape.bezierCurveTo(19, 41, 30, 36, 31, 25);     // 右くびれ→右下バウト
+    bodyShape.bezierCurveTo(32, 10, 18, 0, 0, 0);        // 底中央へ閉じる
+
+    // サンバースト表面＋マルチサウンドホール装飾エポレットのテクスチャ
+    const gTopCanvas = document.createElement('canvas');
+    gTopCanvas.width = 512;
+    gTopCanvas.height = 512;
+    const gCtx = gTopCanvas.getContext('2d');
+    const sbGrad = gCtx.createRadialGradient(256, 290, 26, 256, 265, 250);
+    sbGrad.addColorStop(0.0, '#e8ab58');
+    sbGrad.addColorStop(0.45, '#c97e34');
+    sbGrad.addColorStop(0.76, '#6e3415');
+    sbGrad.addColorStop(1.0, '#1e100a');
+    gCtx.fillStyle = sbGrad;
+    gCtx.fillRect(0, 0, 512, 512);
+    // 繊細な縦スプルース木目
+    for (let x = 0; x < 512; x += 3) {
+      gCtx.fillStyle = x % 6 === 0 ? 'rgba(255,228,180,0.06)' : 'rgba(35,16,6,0.07)';
+      gCtx.fillRect(x, 0, 1.5, 512);
+    }
+    // 左右アッパーバウトのオベーション風リーフエポレット＋丸サウンドホール群
+    const drawEpaulette = (side) => {
+      gCtx.save();
+      gCtx.translate(256 + side * 112, 188);
+      gCtx.rotate(side * -0.26);
+      gCtx.fillStyle = '#4a2b18';
+      gCtx.beginPath();
+      gCtx.ellipse(0, 0, 34, 72, 0, 0, Math.PI * 2);
+      gCtx.fill();
+      gCtx.fillStyle = '#9a6b3e';
+      gCtx.beginPath();
+      gCtx.ellipse(side * 4, -8, 22, 50, 0, 0, Math.PI * 2);
+      gCtx.fill();
+      gCtx.fillStyle = '#140c08';
+      const holes = [[0, -34, 15], [side * -10, -8, 12], [side * 8, 14, 10], [side * -6, 36, 7.5]];
+      for (const [hx, hy, hr] of holes) {
+        gCtx.beginPath(); gCtx.arc(hx, hy, hr, 0, Math.PI * 2); gCtx.fill();
+      }
+      gCtx.restore();
+    };
+    drawEpaulette(-1);
+    drawEpaulette(1);
+    const gTopTex = new THREE.CanvasTexture(gTopCanvas);
+    gTopTex.colorSpace = THREE.SRGBColorSpace;
+    gTopTex.needsUpdate = true;
+
+    const gTopMat = new THREE.MeshStandardMaterial({ map: gTopTex, roughness: 0.24, metalness: 0.08, side: THREE.DoubleSide });
+    const gSideMat = new THREE.MeshStandardMaterial({ color: 0x1c1410, roughness: 0.34, metalness: 0.1 });
+    const rosewoodMat = new THREE.MeshStandardMaterial({ color: 0x261812, roughness: 0.45, metalness: 0.05 });
+    const ivoryMat = new THREE.MeshStandardMaterial({ color: 0xf4eee0, roughness: 0.35 });
+    const stringMat = new THREE.MeshStandardMaterial({ color: 0xdcc498, roughness: 0.22, metalness: 0.85 });
+    const strapMat = new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.88, metalness: 0.02, side: THREE.DoubleSide });
+
+    // ExtrudeGeometry (XY平面 → Z厚14) を回転して X=幅, Z=高さ, Y=厚み に配置
+    const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, {
+      depth: 13.5,
+      bevelEnabled: true,
+      bevelThickness: 1.0,
+      bevelSize: 0.9,
+      bevelSegments: 2,
+    });
+    const bUv = bodyGeo.getAttribute('uv');
+    for (let i = 0; i < bUv.count; i++) {
+      bUv.setXY(i, (bUv.getX(i) + 34) / 68, bUv.getY(i) / 78);
+    }
+    bUv.needsUpdate = true;
+    const bodyMesh = new THREE.Mesh(bodyGeo, [gTopMat, gSideMat]);
+    bodyMesh.rotation.x = Math.PI / 2;
+    bodyMesh.position.set(0, 7.5, 0);
+    guitarTilt.add(bodyMesh);
+
+    // 背面ラウンドバックの丸み (Ovation風ブラックボウル)
+    const bowlBack = new THREE.Mesh(new THREE.SphereGeometry(26, 16, 12), gSideMat);
+    bowlBack.scale.set(1.06, 0.42, 1.32);
+    bowlBack.position.set(0, -5.5, 34);
+    guitarTilt.add(bowlBack);
+
+    // ブリッジ + 白サドル + ブリッジピン
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(24, 2.6, 5.8), rosewoodMat);
+    bridge.position.set(0, 8.8, 22);
+    const saddle = new THREE.Mesh(new THREE.BoxGeometry(15, 3.2, 1.2), ivoryMat);
+    saddle.position.set(0, 9.2, 22.8);
+    guitarTilt.add(bridge, saddle);
+
+    // ネック + ローズウッド指板 + フレット + ポジションマーク + ヘッドストック + ペグ6個 + カポ
+    const neckBack = new THREE.Mesh(new THREE.BoxGeometry(9.2, 4.6, 76), darkWoodMat);
+    neckBack.position.set(0, 4.6, 108);
+    const fretboard = new THREE.Mesh(new THREE.BoxGeometry(9.8, 1.6, 86), rosewoodMat);
+    fretboard.position.set(0, 8.2, 101);
+    const nut = new THREE.Mesh(new THREE.BoxGeometry(9.8, 2.2, 1.4), ivoryMat);
+    nut.position.set(0, 8.5, 144);
+    guitarTilt.add(neckBack, fretboard, nut);
+    for (let f = 0; f < 16; f++) {
+      const fz = 64 + f * 4.9;
+      const fret = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.6, 0.45), chromeMat);
+      fret.position.set(0, 9.1, fz);
+      guitarTilt.add(fret);
+      if (f === 2 || f === 4 || f === 6 || f === 9 || f === 11) {
+        const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.6, 8), ivoryMat);
+        dot.position.set(0, 9.12, fz - 2.4);
+        guitarTilt.add(dot);
+      }
+    }
+    // 6本の弦
+    for (let s = 0; s < 6; s++) {
+      const sx = -3.4 + s * 1.36;
+      const str = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 121, 6), stringMat);
+      str.rotation.x = Math.PI / 2;
+      str.position.set(sx, 9.6, 83.5);
+      guitarTilt.add(str);
+    }
+    // ヘッドストック (少し後ろへ角度) + 3対3ペグ + 柄付きカポ
+    const headGrp = new THREE.Group();
+    headGrp.position.set(0, 6.2, 144);
+    headGrp.rotation.x = 0.18;
+    const headPlate = new THREE.Mesh(new THREE.BoxGeometry(12.5, 3.2, 22), rosewoodMat);
+    headPlate.position.set(0, 0, 11);
+    headGrp.add(headPlate);
+    for (let p = 0; p < 3; p++) {
+      for (const side of [-1, 1]) {
+        const pegPost = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 3.4, 8), chromeMat);
+        pegPost.position.set(side * 4.2, 2.2, 5 + p * 5.8);
+        const pegBtn = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.4, 2.8), chromeMat);
+        pegBtn.position.set(side * 8.2, 0, 5 + p * 5.8);
+        headGrp.add(pegPost, pegBtn);
+      }
+    }
+    guitarTilt.add(headGrp);
+    // カポ (写真上端に付いている赤茶柄カポ)
+    const capoMat = new THREE.MeshStandardMaterial({ color: 0x8f3f3a, roughness: 0.45, metalness: 0.25 });
+    const capoBar = new THREE.Mesh(new THREE.BoxGeometry(12.4, 3.2, 2.6), capoMat);
+    capoBar.position.set(0, 9.8, 141.5);
+    guitarTilt.add(capoBar);
+
+    // 左肩に掛かる幅広ブラックストラップ
+    const strapFront = new THREE.Mesh(new THREE.BoxGeometry(8.5, 1.6, 68), strapMat);
+    strapFront.position.set(-19, 9.2, 34);
+    strapFront.rotation.y = 0.08;
+    const strapTop = new THREE.Mesh(new THREE.BoxGeometry(8.8, 16, 2.0), strapMat);
+    strapTop.position.set(-15, 1.5, 69);
+    guitarTilt.add(strapFront, strapTop);
+
+    world.add(guitarRoot);
+
+    // 2) 角に立てかけた黒ソフトギターケース (ギグバッグ: x=2260, y=94)
+    const bagGrp = new THREE.Group();
+    bagGrp.position.set(2260, 94, W_Z0);
+    bagGrp.rotation.z = Math.PI * 0.26;
+    const bagTilt = new THREE.Group();
+    bagTilt.rotation.x = 0.09;
+    const bagMat = new THREE.MeshStandardMaterial({ color: 0x17191d, roughness: 0.88, metalness: 0.04 });
+    const bagLower = new THREE.Mesh(new THREE.CylinderGeometry(20, 23, 86, 16), bagMat);
+    bagLower.rotation.x = Math.PI / 2;
+    bagLower.scale.set(1.25, 0.56, 1.0);
+    bagLower.position.set(0, 0, 44);
+    const bagNeck = new THREE.Mesh(new THREE.CylinderGeometry(9.5, 14, 84, 14), bagMat);
+    bagNeck.rotation.x = Math.PI / 2;
+    bagNeck.scale.set(1.15, 0.65, 1.0);
+    bagNeck.position.set(0, -1, 126);
+    const bagPocket = new THREE.Mesh(new THREE.BoxGeometry(30, 5.5, 42), new THREE.MeshStandardMaterial({ color: 0x1f2228, roughness: 0.85 }));
+    bagPocket.position.set(0, 12.5, 36);
+    bagTilt.add(bagLower, bagNeck, bagPocket);
+    bagGrp.add(bagTilt);
+    world.add(bagGrp);
+
+    // 3) 北壁沿いの観葉植物 (ドラセナ・コンシンネ: 鉢＋受け皿＋細い2本幹＋細長い放射状の葉)
+    const plantGrp = new THREE.Group();
+    plantGrp.position.set(2204, 92, W_Z0);
+    const potMat = new THREE.MeshStandardMaterial({ color: 0x1d1e20, roughness: 0.65, metalness: 0.08 });
+    const saucerMat = new THREE.MeshStandardMaterial({ color: 0x7b5642, roughness: 0.72 });
+    const soilMat = new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: 0.96 });
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0xa49272, roughness: 0.84 });
+    const leafGreenMat = new THREE.MeshStandardMaterial({ color: 0x3f6132, roughness: 0.62, side: THREE.DoubleSide });
+    const leafVarMat = new THREE.MeshStandardMaterial({ color: 0x5c7742, roughness: 0.58, side: THREE.DoubleSide });
+
+    const saucer = new THREE.Mesh(new THREE.CylinderGeometry(18.5, 16, 3.6, 16), saucerMat);
+    saucer.rotation.x = Math.PI / 2;
+    saucer.position.set(0, 0, 1.8);
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(15.5, 12.2, 26, 16), potMat);
+    pot.rotation.x = Math.PI / 2;
+    pot.position.set(0, 0, 15.5);
+    const soil = new THREE.Mesh(new THREE.CylinderGeometry(14.5, 14.5, 1.5, 14), soilMat);
+    soil.rotation.x = Math.PI / 2;
+    soil.position.set(0, 0, 27.5);
+    plantGrp.add(saucer, pot, soil);
+
+    const addLeafBurst = (bx, by, bz, count, lenMin, lenMax) => {
+      for (let i = 0; i < count; i++) {
+        const az = (i / count) * Math.PI * 2 + (bz * 0.13);
+        const len = lenMin + ((i * 19) % 10) / 10 * (lenMax - lenMin);
+        const pitch = 0.25 + ((i * 7) % 10) / 10 * 0.85;
+        const lGrp = new THREE.Group();
+        lGrp.position.set(bx, by, bz);
+        lGrp.rotation.z = az;
+        const blade = new THREE.Mesh(new THREE.PlaneGeometry(2.6, len), i % 3 === 0 ? leafVarMat : leafGreenMat);
+        blade.rotation.x = Math.PI / 2 - pitch;
+        blade.position.set(0, Math.cos(pitch) * (len / 2), Math.sin(pitch) * (len / 2));
+        lGrp.add(blade);
+        plantGrp.add(lGrp);
+      }
+    };
+    // 細い幹2本 + 下段・上段の細長い葉の束
+    const stem1 = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.0, 102, 8), stemMat);
+    stem1.rotation.x = Math.PI / 2;
+    stem1.rotation.z = 0.05;
+    stem1.position.set(-4, -2, 76);
+    const stem2 = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.9, 86, 8), stemMat);
+    stem2.rotation.x = Math.PI / 2;
+    stem2.rotation.z = -0.06;
+    stem2.position.set(4, 2, 68);
+    plantGrp.add(stem1, stem2);
+    addLeafBurst(0, 0, 30, 16, 28, 46);
+    addLeafBurst(-5, -2, 124, 22, 34, 58);
+    addLeafBurst(5, 2, 108, 18, 30, 50);
+
+    world.add(plantGrp);
+    addSolid(2182, 2284, 58, 252, W_Z0, W_Z0 + 170);
+  }
+
   // シャワールーム用すりガラスパーティション & シャワーヘッド生成ヘルパー
   const showerGlassMat = new THREE.MeshStandardMaterial({ color: 0xe6eff4, roughness: 0.25, metalness: 0.08, transparent: true, opacity: 0.52 });
   const showerTrayMat = new THREE.MeshStandardMaterial({ color: 0xdfe4e8, roughness: 0.45 });

@@ -11,7 +11,7 @@ import {
 } from './gd.js?v=45';
 import { createDrawers, createDoors, createElevator, drawerRuns } from './interact.js?v=48';
 import { buildProps, SOLID_PROP } from './props.js?v=45';
-import { buildFloor5 } from './floor5.js?v=18';
+import { buildFloor5 } from './floor5.js?v=19';
 
 const GROUND_1F = -490;
 const FLOOR_2F = 60;
@@ -6851,8 +6851,29 @@ function buildToiletsAllFloors(world, floorBoxes, solids) {
   const doorDefs = [];
 
   const wallMat = new THREE.MeshStandardMaterial({ color: 0xecebe5, roughness: 0.88, metalness: 0.02, side: THREE.DoubleSide });
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0xe4e3dc, roughness: 0.5, metalness: 0.06, side: THREE.DoubleSide });
-  const doorLeafMat = new THREE.MeshStandardMaterial({ color: 0x3b3632, roughness: 0.52, metalness: 0.08, side: THREE.DoubleSide });
+  const toiletDoorWoodTex = makeCanvasTex(256, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#3f241f';
+    ctx.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 3) {
+      const v = Math.sin(x * 0.17) * 0.5 + Math.cos(x * 0.43) * 0.5;
+      ctx.fillStyle = v > 0 ? 'rgba(92,58,48,0.16)' : 'rgba(22,11,9,0.20)';
+      ctx.fillRect(x, 0, 2.2, h);
+    }
+    ctx.strokeStyle = 'rgba(26,14,11,0.55)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, w - 4, h - 4);
+  }, false);
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x351e1a, roughness: 0.48, metalness: 0.06, side: THREE.DoubleSide });
+  const doorLeafMat = new THREE.MeshStandardMaterial({ map: toiletDoorWoodTex, roughness: 0.46, metalness: 0.06, side: THREE.DoubleSide });
+  const slitTrimMat = new THREE.MeshStandardMaterial({ color: 0x261512, roughness: 0.55, side: THREE.DoubleSide });
+  const slitGlassMat = new THREE.MeshStandardMaterial({
+    color: 0xf6f0dc,
+    emissive: 0x9c9476,
+    emissiveIntensity: 0.48,
+    roughness: 0.24,
+    metalness: 0.04,
+    side: THREE.DoubleSide,
+  });
   const chromeMat = new THREE.MeshStandardMaterial({ color: 0xd0d4d8, roughness: 0.24, metalness: 0.84, side: THREE.DoubleSide });
   const porcelainMat = new THREE.MeshStandardMaterial({ color: 0xf7f8f8, roughness: 0.18, metalness: 0.06, side: THREE.DoubleSide });
   const seatMat = new THREE.MeshStandardMaterial({ color: 0xeef0f2, roughness: 0.28, metalness: 0.04, side: THREE.DoubleSide });
@@ -6888,55 +6909,119 @@ function buildToiletsAllFloors(world, floorBoxes, solids) {
     men:    makeTileMat('#d4dde4', '#c5d1da', 907),
   };
 
-  const makeSignTex = (kind) => makeCanvasTex(192, 192, (ctx, w, h) => {
+  // 添付写真準拠: 背景プレートなしのスタイリッシュなメタリック切り抜きピクトグラム
+  // unisex = 男女ペア / men = 男性マーク1つのみ / women = 女性マーク1つのみ
+  const makeSignTex = (kind) => makeCanvasTex(256, 256, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
-    if (kind === 'women') {
-      ctx.fillStyle = '#cf4f68';
-      ctx.beginPath(); ctx.roundRect(10, 10, w - 20, h - 20, 22); ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.arc(96, 48, 16, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(96, 68); ctx.lineTo(62, 126); ctx.lineTo(130, 126); ctx.closePath(); ctx.fill();
-      ctx.fillRect(80, 126, 12, 30);
-      ctx.fillRect(100, 126, 12, 30);
-      ctx.font = 'bold 20px "Hiragino Sans", "Yu Gothic", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('WOMEN', 96, 174);
-    } else if (kind === 'men') {
-      ctx.fillStyle = '#2f6ea8';
-      ctx.beginPath(); ctx.roundRect(10, 10, w - 20, h - 20, 22); ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.arc(96, 48, 16, 0, Math.PI * 2); ctx.fill();
-      ctx.fillRect(72, 70, 48, 50);
-      ctx.fillRect(76, 120, 15, 36);
-      ctx.fillRect(101, 120, 15, 36);
-      ctx.font = 'bold 20px "Hiragino Sans", "Yu Gothic", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('MEN', 96, 174);
+    const drawMan = (cx, scale = 1) => {
+      ctx.save();
+      ctx.translate(cx, h * 0.5);
+      ctx.scale(scale, scale);
+      const grad = ctx.createLinearGradient(-22, -88, 22, 92);
+      grad.addColorStop(0, '#f4f6f8');
+      grad.addColorStop(0.5, '#c8cfd6');
+      grad.addColorStop(1, '#eef1f4');
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = 'rgba(30,22,18,0.45)';
+      ctx.lineWidth = 2.5;
+      // 頭
+      ctx.beginPath(); ctx.arc(0, -68, 12.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // 肩〜胴体＋腕
+      ctx.beginPath();
+      ctx.roundRect(-24, -50, 48, 56, 11);
+      ctx.fill(); ctx.stroke();
+      // 腕の抜きスリット (写真のようにシャープに)
+      ctx.clearRect(-15, -34, 4.5, 42);
+      ctx.clearRect(10.5, -34, 4.5, 42);
+      // 脚2本
+      ctx.beginPath(); ctx.roundRect(-13, 4, 10.5, 76, 4.5); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(2.5, 4, 10.5, 76, 4.5); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    };
+    const drawWoman = (cx, scale = 1) => {
+      ctx.save();
+      ctx.translate(cx, h * 0.5);
+      ctx.scale(scale, scale);
+      const grad = ctx.createLinearGradient(-24, -88, 24, 92);
+      grad.addColorStop(0, '#f6efe0');
+      grad.addColorStop(0.45, '#d4c3a3');
+      grad.addColorStop(1, '#f0e7d4');
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = 'rgba(30,22,18,0.45)';
+      ctx.lineWidth = 2.5;
+      // 頭
+      ctx.beginPath(); ctx.arc(0, -68, 12.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // 上半身＋フレアスカート
+      ctx.beginPath();
+      ctx.moveTo(-13, -50);
+      ctx.quadraticCurveTo(0, -53, 13, -50);
+      ctx.lineTo(28, 14);
+      ctx.quadraticCurveTo(29, 20, 22, 20);
+      ctx.lineTo(-22, 20);
+      ctx.quadraticCurveTo(-29, 20, -28, 14);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      // 細身の腕シルエット
+      ctx.beginPath(); ctx.roundRect(-24, -46, 7.5, 42, 4); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(16.5, -46, 7.5, 42, 4); ctx.fill();
+      // 脚2本
+      ctx.beginPath(); ctx.roundRect(-11, 20, 9.5, 60, 4); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(1.5, 20, 9.5, 60, 4); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    };
+    if (kind === 'men') {
+      drawMan(w * 0.5, 1.04);
+    } else if (kind === 'women') {
+      drawWoman(w * 0.5, 1.04);
     } else {
-      ctx.fillStyle = '#474c52';
-      ctx.beginPath(); ctx.roundRect(10, 10, w - 20, h - 20, 22); ctx.fill();
-      ctx.fillStyle = '#f4f6f8';
-      // 男性
-      ctx.beginPath(); ctx.arc(58, 52, 13, 0, Math.PI * 2); ctx.fill();
-      ctx.fillRect(42, 68, 32, 42);
-      ctx.fillRect(45, 110, 11, 32);
-      ctx.fillRect(60, 110, 11, 32);
-      // 仕切り線
-      ctx.fillRect(94, 38, 4, 106);
-      // 女性
-      ctx.beginPath(); ctx.arc(134, 52, 13, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(134, 68); ctx.lineTo(108, 118); ctx.lineTo(160, 118); ctx.closePath(); ctx.fill();
-      ctx.fillRect(120, 118, 9, 24);
-      ctx.fillRect(139, 118, 9, 24);
-      ctx.font = 'bold 22px "Hiragino Sans", "Yu Gothic", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('共同', 96, 172);
+      drawMan(w * 0.34, 0.96);
+      drawWoman(w * 0.67, 0.96);
     }
   }, false);
   const signMats = {
     unisex: new THREE.MeshBasicMaterial({ map: makeSignTex('unisex'), transparent: true, side: THREE.DoubleSide }),
     women:  new THREE.MeshBasicMaterial({ map: makeSignTex('women'), transparent: true, side: THREE.DoubleSide }),
     men:    new THREE.MeshBasicMaterial({ map: makeSignTex('men'), transparent: true, side: THREE.DoubleSide }),
+  };
+
+  // 添付写真準拠のトイレ扉板生成 (右蝶番ローカル原点 x=0 から -dw 方向へ伸びる: 左側に縦スリット＋レバーハンドル＋錠、上部中央にメタリックマーク)
+  const populateToiletDoorLeaf = (leafGroup, dw, dh, z0, cz, signKind) => {
+    const dTh = 9.5;
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(dw - 2, dTh, dh - 2), doorLeafMat);
+    leaf.position.set(-dw / 2, 0, cz);
+    leafGroup.add(leaf);
+
+    // 左側の細い縦長すりガラス光スリット (写真通り: 左端から約22%位置、上下余白あり)
+    const slitX = -dw * 0.78;
+    const slitW = Math.max(5.5, dw * 0.055);
+    const slitH = dh - 44;
+    const slitBorder = new THREE.Mesh(new THREE.BoxGeometry(slitW + 2.6, dTh + 0.6, slitH + 2.6), slitTrimMat);
+    slitBorder.position.set(slitX, 0, cz);
+    const slitGlass = new THREE.Mesh(new THREE.BoxGeometry(slitW, dTh + 1.2, slitH), slitGlassMat);
+    slitGlass.position.set(slitX, 0, cz);
+    leafGroup.add(slitBorder, slitGlass);
+
+    // 左側シルバーレバーハンドル + 丸座 + 上部表示錠 (表裏両面、レバーは右方向へ伸びる)
+    const hBaseX = -dw + 13;
+    const hZ = z0 + Math.min(138, dh * 0.45);
+    for (const sideY of [1, -1]) {
+      const esc = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 1.8, 14), chromeMat);
+      esc.position.set(hBaseX, sideY * (dTh / 2 + 0.9), hZ);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 6.2, 10), chromeMat);
+      neck.position.set(hBaseX, sideY * (dTh / 2 + 4.0), hZ);
+      const lever = new THREE.Mesh(new THREE.BoxGeometry(22, 2.4, 2.8), chromeMat);
+      lever.position.set(hBaseX + 9.5, sideY * (dTh / 2 + 6.8), hZ + 2.0);
+      const lockRing = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.0, 2.0, 12), chromeMat);
+      lockRing.position.set(hBaseX, sideY * (dTh / 2 + 1.0), hZ + 12.5);
+      leafGroup.add(esc, neck, lever, lockRing);
+    }
+
+    // 上部中央のメタリック切り抜きピクトグラム (廊下側 +Y 面)
+    const signSize = Math.min(46, dw * 0.34);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(signSize, signSize), signMats[signKind] || signMats.unisex);
+    sign.rotation.x = Math.PI / 2;
+    sign.position.set(-dw * 0.46, dTh / 2 + 0.7, z0 + Math.min(228, dh * 0.75));
+    leafGroup.add(sign);
   };
 
   const addBox = (w, h, d, cx, cy, cz, mat) => {
@@ -7000,33 +7085,19 @@ function buildToiletsAllFloors(world, floorBoxes, solids) {
     const dh = z1 - z0;
     const cx = (dx0 + dx1) / 2;
     const cz = (z0 + z1) / 2;
-    addBox(5, 28, dh, dx0 - 2.5, yWall, cz, frameMat);
-    addBox(5, 28, dh, dx1 + 2.5, yWall, cz, frameMat);
-    addBox(dw + 10, 28, 6, cx, yWall, z1 + 3, frameMat);
-    // 可動扉 (ヒンジは西端 dx0、内開き = -Y 北側へ rotation.z = -90°)
+    addBox(6, 28, dh, dx0 - 3, yWall, cz, frameMat);
+    addBox(6, 28, dh, dx1 + 3, yWall, cz, frameMat);
+    addBox(dw + 12, 28, 7, cx, yWall, z1 + 3.5, frameMat);
+    // 可動扉 (右蝶番 dx1、内開き = -Y 北側へ rotation.z = +90°)
     const leafGroup = new THREE.Group();
-    leafGroup.position.set(dx0, yWall, 0);
-    const leaf = new THREE.Mesh(new THREE.BoxGeometry(dw - 2, 10, dh - 2), doorLeafMat);
-    leaf.position.set(dw / 2, 0, cz);
-    leafGroup.add(leaf);
-    // レバーハンドル (廊下側 +Y 面・内側 -Y 面)
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(16, 5, 3), chromeMat);
-    handle.position.set(dw - 18, 7.5, z0 + Math.min(118, dh * 0.42));
-    leafGroup.add(handle);
-    const handleIn = new THREE.Mesh(new THREE.BoxGeometry(16, 5, 3), chromeMat);
-    handleIn.position.set(dw - 18, -7.5, z0 + Math.min(118, dh * 0.42));
-    leafGroup.add(handleIn);
-    // ピクトグラム表示 (廊下側 +Y 面)
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(46, 46), signMats[signKind]);
-    sign.rotation.x = Math.PI / 2;
-    sign.position.set(dw / 2, 5.8, z0 + Math.min(220, dh * 0.72));
-    leafGroup.add(sign);
+    leafGroup.position.set(dx1, yWall, 0);
+    populateToiletDoorLeaf(leafGroup, dw, dh, z0, cz, signKind);
 
     doorDefs.push({
       group: leafGroup,
       kind: 'swing',
       swingDir: 1,
-      fixedSwing: -1, // 常に北側(-Y) = トイレ内側へ開く
+      fixedSwing: 1, // 常に北側(-Y) = トイレ内側へ開く
       center: { x: cx, y: yWall },
       nrm: { x: 0, y: 1 },
       aabb: { minx: dx0, maxx: dx1, miny: yWall - 12, maxy: yWall + 12, z0, z1 },
@@ -7130,46 +7201,36 @@ function buildToiletsAllFloors(world, floorBoxes, solids) {
     const addDiagDoor = (s0, s1, dz1, signKind) => {
       const dw = s1 - s0, dh = dz1 - z0;
       const sm = (s0 + s1) / 2, cz = (z0 + dz1) / 2;
-      const hx = P0x + ux * s0, hy = P0y + uy * s0;
+      const sx0 = P0x + ux * s0, sy0 = P0y + uy * s0;
+      const hx = P0x + ux * s1, hy = P0y + uy * s1; // 右蝶番 (s1)
       const cx = P0x + ux * sm, cy = P0y + uy * sm;
       // 濃茶木目枠 (斜め角度合わせ)
       const fGrp = new THREE.Group();
       fGrp.position.set(cx, cy, 0);
       fGrp.rotation.z = wallAng;
-      const jL = new THREE.Mesh(new THREE.BoxGeometry(5, 22, dh), frameMat); jL.position.set(-dw / 2 - 2.5, 0, cz);
-      const jR = new THREE.Mesh(new THREE.BoxGeometry(5, 22, dh), frameMat); jR.position.set(dw / 2 + 2.5, 0, cz);
-      const hd = new THREE.Mesh(new THREE.BoxGeometry(dw + 10, 22, 6), frameMat); hd.position.set(0, 0, dz1 + 3);
+      const jL = new THREE.Mesh(new THREE.BoxGeometry(6, 22, dh), frameMat); jL.position.set(-dw / 2 - 3, 0, cz);
+      const jR = new THREE.Mesh(new THREE.BoxGeometry(6, 22, dh), frameMat); jR.position.set(dw / 2 + 3, 0, cz);
+      const hd = new THREE.Mesh(new THREE.BoxGeometry(dw + 12, 22, 7), frameMat); hd.position.set(0, 0, dz1 + 3.5);
       fGrp.add(jL, jR, hd);
       g.add(fGrp);
-      // 可動扉 (ヒンジは s0、内開き = -法線方向 = 北西トイレ内へ baseRotZ + (-90°))
+      // 可動扉 (右蝶番 s1、内開き = -法線方向 = 北西トイレ内へ baseRotZ + (+90°))
       const leafGroup = new THREE.Group();
       leafGroup.position.set(hx, hy, 0);
       leafGroup.rotation.z = wallAng;
-      const leaf = new THREE.Mesh(new THREE.BoxGeometry(dw - 2, 10, dh - 2), doorLeafMat);
-      leaf.position.set(dw / 2, 0, cz);
-      const handle = new THREE.Mesh(new THREE.BoxGeometry(16, 5, 3), chromeMat);
-      handle.position.set(dw - 18, 7.5, z0 + Math.min(118, dh * 0.42));
-      const handleIn = new THREE.Mesh(new THREE.BoxGeometry(16, 5, 3), chromeMat);
-      handleIn.position.set(dw - 18, -7.5, z0 + Math.min(118, dh * 0.42));
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(46, 46), signMats[signKind]);
-      sign.rotation.x = Math.PI / 2;
-      sign.position.set(dw / 2, 5.8, z0 + Math.min(220, dh * 0.72));
-      leafGroup.add(leaf, handle, handleIn, sign);
-      // 扉Aabb (斜め壁に合わせたOBB角度 + 接近検知用外接範囲)
-      const ex = P0x + ux * s1, ey = P0y + uy * s1;
+      populateToiletDoorLeaf(leafGroup, dw, dh, z0, cz, signKind);
       doorDefs.push({
         group: leafGroup,
         kind: 'swing',
         baseRotZ: wallAng,
         swingDir: 1,
-        fixedSwing: -1, // 常に北西側 = トイレ内側へ開く
+        fixedSwing: 1, // 常に北西側 = トイレ内側へ開く
         center: { x: cx, y: cy },
         nrm: { x: -uy, y: ux },
         aabb: {
-          minx: Math.min(hx, ex) - 10,
-          maxx: Math.max(hx, ex) + 10,
-          miny: Math.min(hy, ey) - 10,
-          maxy: Math.max(hy, ey) + 10,
+          minx: Math.min(sx0, hx) - 10,
+          maxx: Math.max(sx0, hx) + 10,
+          miny: Math.min(sy0, hy) - 10,
+          maxy: Math.max(sy0, hy) + 10,
           a: wallAng,
           z0,
           z1: dz1,
@@ -7177,7 +7238,7 @@ function buildToiletsAllFloors(world, floorBoxes, solids) {
       });
     };
 
-    // 斜め壁に女子扉(左 s=30..136)・男子扉(右 s=196..302)を並べて配置
+    // 斜め壁に女子扉(左 s=30..136)・男子扉(右 s=196..302)を並べて配置 (マークは女のみ／男のみ)
     const sW0 = 30, sW1 = 136, sM0 = 196, sM1 = 302, dTop3 = 810;
     addDiagWallSeg(0, sW0, z0, zTop);
     addDiagHeader(sW0, sW1, dTop3, zTop);
@@ -7228,26 +7289,12 @@ function buildToiletsAllFloors(world, floorBoxes, solids) {
     addRoomCeiling(-2875, -2475, y0, yIn, zTop);
   }
 
-  // --- 5F 男女別トイレ (14_b1c8c2a6 / IMG_1543 再現: 右端に濃い茶色の扉1つ → 前室 → 女子・男子トイレ横並び) ---
+  // --- 5F 男女別トイレ (14_b1c8c2a6 / IMG_1543 再現: 入口扉1つ → 前室 → 女子・男子トイレ横並び) ---
   {
     const z0 = 1510, zTop = 1975;
     const xW = -2875, xE = -2325, xInE = -2350;
     const yN = -552, yNIn = -527, yMidIn = -335, yMidOut = -315, yIn = -200, yOut = -175;
     const xDiv = -2612; // 女子(-2875..-2622) / 男子(-2602..-2350) 仕切り中心
-    const darkWalnutDoorMat = new THREE.MeshStandardMaterial({ color: 0x4b2419, roughness: 0.42, metalness: 0.06, side: THREE.DoubleSide });
-    const f5OuterSignTex = makeCanvasTex(192, 192, (ctx, w, h) => {
-      ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = '#f2ede6';
-      // 控えめな白ピクトグラム (14_b1c8c2a6 実物準拠)
-      ctx.beginPath(); ctx.arc(62, 54, 14, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(62, 72); ctx.lineTo(36, 128); ctx.lineTo(88, 128); ctx.closePath(); ctx.fill();
-      ctx.fillRect(49, 128, 10, 30); ctx.fillRect(65, 128, 10, 30);
-      ctx.fillRect(95, 42, 3, 114);
-      ctx.beginPath(); ctx.arc(130, 54, 14, 0, Math.PI * 2); ctx.fill();
-      ctx.fillRect(112, 72, 36, 48);
-      ctx.fillRect(115, 120, 12, 38); ctx.fillRect(133, 120, 12, 38);
-    }, false);
-    const f5OuterSignMat = new THREE.MeshBasicMaterial({ map: f5OuterSignTex, transparent: true, side: THREE.DoubleSide });
 
     // 北壁 (y=-552..-527) & 東壁 (x=-2350..-2325)
     addBox(xE - xW, yNIn - yN, zTop - z0, (xW + xE) / 2, (yN + yNIn) / 2, (z0 + zTop) / 2, wallMat);
@@ -7259,39 +7306,8 @@ function buildToiletsAllFloors(world, floorBoxes, solids) {
     addSouthWallWithDoors(xW, xE, yIn, yOut, z0, zTop, [
       { dx0: -2760, dx1: -2650, z1: 1825 },
     ]);
-    // 5F トイレ入口の濃い茶色ドア (1枚)
-    {
-      const dx0 = -2760, dx1 = -2650, z1 = 1825, yWall = (yIn + yOut) / 2;
-      const dw = dx1 - dx0, dh = z1 - z0, cx = (dx0 + dx1) / 2, cz = (z0 + z1) / 2;
-      addBox(5, 28, dh, dx0 - 2.5, yWall, cz, darkWalnutDoorMat);
-      addBox(5, 28, dh, dx1 + 2.5, yWall, cz, darkWalnutDoorMat);
-      addBox(dw + 10, 28, 6, cx, yWall, z1 + 3, darkWalnutDoorMat);
-      const leafGroup = new THREE.Group();
-      leafGroup.position.set(dx0, yWall, 0);
-      const leaf = new THREE.Mesh(new THREE.BoxGeometry(dw - 2, 10, dh - 2), darkWalnutDoorMat);
-      leaf.position.set(dw / 2, 0, cz);
-      leafGroup.add(leaf);
-      const handle = new THREE.Mesh(new THREE.BoxGeometry(16, 5, 3), chromeMat);
-      handle.position.set(dw - 18, 7.5, z0 + 118);
-      leafGroup.add(handle);
-      const handleIn = new THREE.Mesh(new THREE.BoxGeometry(16, 5, 3), chromeMat);
-      handleIn.position.set(dw - 18, -7.5, z0 + 118);
-      leafGroup.add(handleIn);
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(34, 34), f5OuterSignMat);
-      sign.rotation.x = Math.PI / 2;
-      sign.position.set(dw / 2, 5.8, z0 + 218);
-      leafGroup.add(sign);
-      g.add(leafGroup);
-      doorDefs.push({
-        group: leafGroup,
-        kind: 'swing',
-        swingDir: 1,
-        fixedSwing: -1,
-        center: { x: cx, y: yWall },
-        nrm: { x: 0, y: 1 },
-        aabb: { minx: dx0, maxx: dx1, miny: yWall - 12, maxy: yWall + 12, z0, z1 },
-      });
-    }
+    // 5F トイレ入口ドア (添付写真準拠の濃茶スリット扉＋男女ペアマーク)
+    addToiletDoor(-2760, -2650, (yIn + yOut) / 2, z0, 1825, 'unisex');
 
     // 5F トイレ前室 & 個室全体の歩行床AABB + マーブル調前室床・天井
     addFloorBox(xW, xInE, yNIn, yOut, z0);
@@ -7305,13 +7321,13 @@ function buildToiletsAllFloors(world, floorBoxes, solids) {
       { dx0: -2810, dx1: -2700, z1: 1810 },
       { dx0: -2535, dx1: -2425, z1: 1810 },
     ]);
-    // 女子トイレ (西 -2875..-2622)
+    // 女子トイレ (西 -2875..-2622, 女性マーク1つのみ)
     addBox((xDiv - 10) - xW, yMidIn - yNIn, 2.4, (xW + xDiv - 10) / 2, (yNIn + yMidIn) / 2, z0 + 1.2, tileMats.women);
     addToiletDoor(-2810, -2700, (yMidIn + yMidOut) / 2, z0, 1810, 'women');
     addToiletUnit(-2750, yNIn, z0);
     addWashBasin(xDiv - 10, -415, z0, -1);
     addRoomCeiling(xW, xDiv - 10, yNIn, yMidIn, zTop);
-    // 男子トイレ (東 -2602..-2350)
+    // 男子トイレ (東 -2602..-2350, 男性マーク1つのみ)
     addBox(xInE - (xDiv + 10), yMidIn - yNIn, 2.4, (xDiv + 10 + xInE) / 2, (yNIn + yMidIn) / 2, z0 + 1.2, tileMats.men);
     addToiletDoor(-2535, -2425, (yMidIn + yMidOut) / 2, z0, 1810, 'men');
     addToiletUnit(-2490, yNIn, z0);
