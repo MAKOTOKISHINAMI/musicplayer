@@ -2201,15 +2201,121 @@ function build2FMuseumDetails(world, solids) {
   const d2Back = new THREE.Mesh(new THREE.BoxGeometry(d2W - 28, 4, d2H - 14), darkTopMat);
   d2Back.position.set(0, -d2D / 2 + 6, (d2H - 14) / 2 + 1);
   disp2.add(d2Back);
-  // 天板上の白いカタログ棚・パンフレット列
-  const hutch = new THREE.Mesh(new THREE.BoxGeometry(150, 22, 42), whiteMat);
-  hutch.position.set(32, -20, d2H + 21.5);
+  // 天板上の白いカタログ棚・パンフレット列 + 社員旅行フォトアルバム1冊 (タップ/クリックで9枚閲覧)
+  const albumPickables = [];
+  const hutch = new THREE.Mesh(new THREE.BoxGeometry(116, 22, 42), whiteMat);
+  hutch.position.set(54, -20, d2H + 21.5);
   disp2.add(hutch);
-  for (let i = 0; i < 6; i++) {
-    const bMat = new THREE.MeshStandardMaterial({ color: i % 3 === 0 ? 0xf2f0eb : i % 3 === 1 ? 0xdca452 : 0x565a60, roughness: 0.65, side: THREE.DoubleSide });
-    const sh = new THREE.Mesh(new THREE.BoxGeometry(28, 36, 2.5), bMat);
-    sh.position.set(-86 + i * 32, 12, d2H + 6.5);
+  for (const bx of [-96, -68, 56, 88]) {
+    const bMat = new THREE.MeshStandardMaterial({ color: bx < 0 ? 0xf2f0eb : (bx > 70 ? 0x565a60 : 0xdca452), roughness: 0.65, side: THREE.DoubleSide });
+    const sh = new THREE.Mesh(new THREE.BoxGeometry(24, 34, 2.5), bMat);
+    sh.position.set(bx, 12, d2H + 6.5);
     disp2.add(sh);
+  }
+  // 社員旅行アルバム 3Dハードカバー本 (デスク中央左: 世界座標 x≈-1260, y≈-392, z≈182..222, 手前+Y向きに42°傾斜展示)
+  {
+    const albumGrp = new THREE.Group();
+    albumGrp.position.set(-20, 0, d2H);
+
+    // 木製ブックスタンド (土台＋背もたれ＋受けリップ)
+    const standWoodMat = new THREE.MeshStandardMaterial({ color: 0x5c3c24, roughness: 0.52, metalness: 0.05 });
+    const standBase = new THREE.Mesh(new THREE.BoxGeometry(52, 36, 3.2), standWoodMat);
+    standBase.position.set(0, 2, 1.6);
+    const standBack = new THREE.Mesh(new THREE.BoxGeometry(44, 3.2, 30), standWoodMat);
+    standBack.position.set(0, -10, 16);
+    standBack.rotation.x = 0.65;
+    const standLip = new THREE.Mesh(new THREE.BoxGeometry(52, 5.0, 5.0), standWoodMat);
+    standLip.position.set(0, 17, 4.2);
+    albumGrp.add(standBase, standBack, standLip);
+
+    // 本本体グループ (rotation.x = PI/2 + 0.65 により、-Z面が南+Y・上+Z向き、+Yが北上、+Xが東右で鏡像なし正立表示)
+    const bookTilt = new THREE.Group();
+    bookTilt.position.set(0, 2, 22);
+    bookTilt.rotation.x = Math.PI / 2 + 0.65;
+
+    const bkW = 54, bkH = 40, bkT = 7.6;
+    const navyCoverMat = new THREE.MeshStandardMaterial({ color: 0x1e334d, roughness: 0.62, metalness: 0.08 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd9b366, roughness: 0.34, metalness: 0.65 });
+    const pageEdgeTex = makeCanvasTex(128, 64, (g, w, h) => {
+      g.fillStyle = '#f5efe2';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(130,114,90,0.22)';
+      for (let y = 2; y < h; y += 3) g.fillRect(0, y, w, 1);
+    }, false);
+    const pageBlockMat = new THREE.MeshStandardMaterial({ map: pageEdgeTex, roughness: 0.85, side: THREE.DoubleSide });
+
+    // 表紙(-Z側)・裏表紙(+Z側)・背表紙(-X左端)・中ページ束
+    const frontCover = new THREE.Mesh(new THREE.BoxGeometry(bkW, bkH, 1.4), navyCoverMat);
+    frontCover.position.set(0, 0, -bkT / 2 + 0.7);
+    const backCover = new THREE.Mesh(new THREE.BoxGeometry(bkW, bkH, 1.4), navyCoverMat);
+    backCover.position.set(0, 0, bkT / 2 - 0.7);
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(2.0, bkH, bkT), navyCoverMat);
+    spine.position.set(-bkW / 2 + 1.0, 0, 0);
+    const spineBand1 = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.8, bkT + 0.2), goldMat);
+    spineBand1.position.set(-bkW / 2 + 1.0, bkH * 0.34, 0);
+    const spineBand2 = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.8, bkT + 0.2), goldMat);
+    spineBand2.position.set(-bkW / 2 + 1.0, -bkH * 0.34, 0);
+    const pages = new THREE.Mesh(new THREE.BoxGeometry(bkW - 3.6, bkH - 2.6, bkT - 2.8), pageBlockMat);
+    pages.position.set(0.8, 0, 0);
+
+    // 表紙デザイン (濃紺リネン＋金枠＋タイトル＋表紙写真プレビュー枠)
+    const coverTex = makeCanvasTex(512, 384, (g, w, h) => {
+      g.fillStyle = '#1b2f48';
+      g.fillRect(0, 0, w, h);
+      // 細かな布地テクスチャ
+      g.fillStyle = 'rgba(255,255,255,0.03)';
+      for (let x = 0; x < w; x += 4) g.fillRect(x, 0, 1, h);
+      for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1);
+      // 外枠ゴールドライン
+      g.strokeStyle = '#d9b56c';
+      g.lineWidth = 6;
+      g.strokeRect(20, 20, w - 40, h - 40);
+      g.lineWidth = 2;
+      g.strokeRect(30, 30, w - 60, h - 60);
+      // 上部タイトル
+      g.fillStyle = '#f6e4ba';
+      g.font = 'bold 34px "Hiragino Sans", "Yu Gothic", sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('社員旅行アルバム', w / 2, 74);
+      // 中央写真窓プレースホルダ
+      g.fillStyle = '#f3ede0';
+      g.fillRect(102, 108, w - 204, 184);
+      g.fillStyle = '#2d4563';
+      g.fillRect(112, 118, w - 224, 164);
+      // 下部バッジ
+      g.fillStyle = '#d9b56c';
+      g.font = 'bold 20px "Hiragino Sans", "Yu Gothic", sans-serif';
+      g.fillText('PHOTO ALBUM  •  全9枚  •  タップで閲覧', w / 2, 330);
+    }, false);
+    const coverFace = new THREE.Mesh(
+      new THREE.PlaneGeometry(bkW - 1.2, bkH - 1.2),
+      new THREE.MeshBasicMaterial({ map: coverTex, side: THREE.DoubleSide })
+    );
+    coverFace.position.set(0, 0, -bkT / 2 - 0.15);
+
+    // 表紙中央の実写真プレビュー (trip_01.jpg を読み込み次第表示)
+    const previewMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide });
+    const previewPlane = new THREE.Mesh(new THREE.PlaneGeometry(29.5, 17.2), previewMat);
+    previewPlane.position.set(0, -0.8, -bkT / 2 - 0.35);
+    new THREE.TextureLoader().load('./public/assets/album/trip_01.jpg', (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      previewMat.map = tex;
+      previewMat.opacity = 1;
+      previewMat.needsUpdate = true;
+    });
+
+    // クリック/タップ用の当たり判定メッシュ (少し大きめに取って操作しやすく)
+    const hitMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(bkW + 18, bkH + 16, bkT + 26),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    hitMesh.userData.tripAlbum = true;
+    albumPickables.push(hitMesh, coverFace, previewPlane, frontCover);
+
+    bookTilt.add(frontCover, backCover, spine, spineBand1, spineBand2, pages, coverFace, previewPlane, hitMesh);
+    albumGrp.add(bookTilt);
+    disp2.add(albumGrp);
   }
   world.add(disp2);
   solids.push({ cx: -1240, cy: -392, hw: 122, hh: 40, a: 0, z0: F, z1: F + 155, open: false });
@@ -2369,6 +2475,8 @@ function build2FMuseumDetails(world, solids) {
   const lMuseum = new THREE.PointLight(0xffe6b8, 4.5, 14, 1.4);
   lMuseum.position.set(-1520, -280, 415);
   world.add(lMuseum);
+
+  return { albumPickables };
 }
 
 function build2FDrawerRoomDetails(world, solids) {
@@ -4817,6 +4925,10 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
   addBox(1445, 1212, 2.4, -1702.5, 156, FL_TOP - 1.2, makeScaledCarpetMat(1445, 1212)); // x=-2425..-980, y=-450..762
   addBox(130, 475, 2.4, -915, -212.5, FL_TOP - 1.2, makeScaledCarpetMat(130, 475));      // x=-980..-850, y=-450..25
   addBox(449, 937, 2.4, -2649.5, 293.5, FL_TOP - 1.2, makeScaledCarpetMat(449, 937)); // x=-2874..-2425, y=-175..762
+  // 3F エレベーター扉前ポケット (x=-480..-270, y=-60..25) の木目スラブ露出を3Fカーペット＋ステンレス敷居で完全カバー
+  addBox(210, 68, 6.5, -375, -9, FL_TOP - 3.25, makeScaledCarpetMat(210, 68));        // y=-43..25: 廊下と同柄カーペット
+  addBox(210, 17, 6.2, -375, -51.5, FL_TOP - 3.4, silverMat);                         // y=-60..-43: ステンレスエレベーター敷居
+  addBox(210, 2.2, 6.6, -375, -43.0, FL_TOP - 3.2, silverMat);                        // カーペット・敷居の見切り目地バー
   addBox(94, 40, 12, -2827, 665, 506, laboWhiteWallMat); // 廊下拡張部西端の床スラブ下地補完
 
   // 会議室 & 廊下マテリアル
@@ -4899,8 +5011,9 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
   const tvScreenMat = new THREE.MeshStandardMaterial({ map: tvScreenTex, roughness: 0.16, metalness: 0.28, side: THREE.DoubleSide });
   const tvCableMat = new THREE.MeshStandardMaterial({ color: 0x1d1e20, roughness: 0.7 });
   const tvZ = FL_TOP + 232;
-  const tvW = 231, tvH = 138; // 1.5倍サイズ (154x92 → 231x138)
-  for (const tvY of [-270.5, -29.5]) {
+  const tvW = 231, tvH = 138; // 1.5倍サイズ (154x92 → 231x138)、東壁中心 mrCy(-65) に左右均等配置
+  const tvGap = 10;
+  for (const tvY of [mrCy - (tvW + tvGap) / 2, mrCy + (tvW + tvGap) / 2]) {
     addBox(5.5, tvW, tvH, mrX1 - 10, tvY, tvZ, tvFrameMat);
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(tvW - 9, tvH - 9), tvScreenMat);
     scr.rotation.set(Math.PI / 2, Math.PI / 2, 0);
@@ -4911,8 +5024,8 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
       addBox(2.0, 2.0, 14, mrX1 - 7.5, tvY + cy, tvZ - tvH / 2 - 7, tvCableMat);
     }
   }
-  // 2連TV下の中央ガラス棚 + シルバー縦マウント柱 + 小型カメラ/スピーカー
-  const shelfY = -150, shelfZ = FL_TOP + 124;
+  // 2連TV下の中央ガラス棚 + シルバー縦マウント柱 + 小型カメラ/スピーカー (東壁中心 mrCy = -65)
+  const shelfY = mrCy, shelfZ = FL_TOP + 124;
   const shelfGlassMat = new THREE.MeshStandardMaterial({ color: 0xcbe0de, transparent: true, opacity: 0.42, roughness: 0.12, metalness: 0.35, side: THREE.DoubleSide });
   addBox(26, 112, 2.2, mrX1 - 19, shelfY, shelfZ, shelfGlassMat);
   const mountPost = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, 34, 16), silverMat);
@@ -5054,6 +5167,210 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
       disc.position.set(dlx, dly, dlz - 0.3);
       g.add(trim, disc);
     }
+  }
+
+  // 会議室テーブル＆カラフルオフィスチェア (添付写真準拠: 淡木目カーブ連結テーブル＋白丸脚＋透明アクリル仕切り＋4色キャスターチェア10脚)
+  {
+    const mrTH = 146; // テーブル天板上面高さ (FL_TOP + 146, 3Fスケール準拠)
+    const mrTopThick = 6.2;
+    const ashWoodTex = makeLocalTex(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#e7dfd1';
+      ctx.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 3) {
+        const wave = Math.sin(y * 0.065) * 0.5 + Math.cos(y * 0.19) * 0.5;
+        ctx.fillStyle = wave > 0.15 ? 'rgba(202,188,166,0.28)' : 'rgba(255,250,242,0.24)';
+        ctx.fillRect(0, y, w, 2.2);
+      }
+      for (let i = 0; i < 42; i++) {
+        const gy = (i * 19 + 7) % h;
+        ctx.strokeStyle = i % 3 === 0 ? 'rgba(176,158,132,0.26)' : 'rgba(255,252,245,0.22)';
+        ctx.lineWidth = 1.2 + (i % 2) * 0.7;
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.bezierCurveTo(w * 0.3, gy + ((i % 2 ? 1 : -1) * 9), w * 0.7, gy + ((i % 2 ? -1 : 1) * 7), w, gy);
+        ctx.stroke();
+      }
+    }, 1, 1);
+    ashWoodTex.wrapS = ashWoodTex.wrapT = THREE.RepeatWrapping;
+    const ashTopMat = new THREE.MeshStandardMaterial({ map: ashWoodTex, roughness: 0.40, metalness: 0.04, side: THREE.DoubleSide });
+    const ashEdgeMat = new THREE.MeshStandardMaterial({ color: 0xd9cebc, roughness: 0.48, metalness: 0.04 });
+    const legWhiteMat = new THREE.MeshStandardMaterial({ color: 0xedeff2, roughness: 0.32, metalness: 0.24 });
+    const wheelDarkMat = new THREE.MeshStandardMaterial({ color: 0x22252a, roughness: 0.65, metalness: 0.1 });
+    const acrylicDivMat = new THREE.MeshStandardMaterial({
+      color: 0xeaf6f4,
+      transparent: true,
+      opacity: 0.24,
+      roughness: 0.08,
+      metalness: 0.18,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const acrylicEdgeMat = new THREE.MeshStandardMaterial({
+      color: 0xdff2ef,
+      transparent: true,
+      opacity: 0.55,
+      roughness: 0.1,
+      metalness: 0.2,
+    });
+
+    const addBeanTable = (cx, cy, len, halfW, bend) => {
+      const shape = new THREE.Shape();
+      const segs = 48;
+      for (let i = 0; i <= segs; i++) {
+        const t = (i / segs) * Math.PI * 2;
+        const px = Math.cos(t) * (len / 2);
+        const py = Math.sin(t) * halfW + bend * Math.cos(t * 2) * 0.52;
+        if (i === 0) shape.moveTo(px, py);
+        else shape.lineTo(px, py);
+      }
+      const topGeo = new THREE.ExtrudeGeometry(shape, {
+        depth: mrTopThick,
+        bevelEnabled: true,
+        bevelThickness: 0.8,
+        bevelSize: 0.8,
+        bevelSegments: 2,
+      });
+      const uv = topGeo.getAttribute('uv');
+      for (let i = 0; i < uv.count; i++) {
+        uv.setXY(i, uv.getX(i) / 280, uv.getY(i) / 200);
+      }
+      uv.needsUpdate = true;
+      const topMesh = new THREE.Mesh(topGeo, [ashTopMat, ashEdgeMat]);
+      topMesh.position.set(cx, cy, FL_TOP + mrTH - mrTopThick);
+      g.add(topMesh);
+
+      // 白スチール丸脚 4本 (カーブ形状の内側に収まるよう配置)
+      const legH = mrTH - mrTopThick - 2;
+      const legPts = [
+        [-len * 0.36, bend * 0.22 + halfW * 0.45],
+        [-len * 0.36, bend * 0.22 - halfW * 0.45],
+        [len * 0.36, bend * 0.22 + halfW * 0.45],
+        [len * 0.36, bend * 0.22 - halfW * 0.45],
+      ];
+      for (const [lx, ly] of legPts) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(5.0, 4.6, legH, 14), legWhiteMat);
+        leg.rotation.x = Math.PI / 2;
+        leg.position.set(cx + lx, cy + ly, FL_TOP + 2 + legH / 2);
+        const foot = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 5.8, 2.4, 14), wheelDarkMat);
+        foot.rotation.x = Math.PI / 2;
+        foot.position.set(cx + lx, cy + ly, FL_TOP + 1.2);
+        g.add(leg, foot);
+      }
+    };
+
+    // 3連カーブ連結テーブル (S字ウェーブ配置: x=-2060..-1120、入口扉スイング・東サイネージ前とも十分な通路確保)
+    addBeanTable(-1905, mrCy, 314, 84, 44);
+    addBeanTable(-1590, mrCy, 314, 84, -44);
+    addBeanTable(-1275, mrCy, 314, 84, 44);
+
+    // 透明アクリル卓上パーテーション (写真右端再現: 白クランプ脚付き × 2枚)
+    for (const dx of [-1747.5, -1432.5]) {
+      const divW = 142, divH = 82;
+      const divZ = FL_TOP + mrTH + divH / 2 + 2;
+      addBox(2.0, divW, divH, dx, mrCy, divZ, acrylicDivMat);
+      addBox(2.4, divW, 1.4, dx, mrCy, FL_TOP + mrTH + divH + 2, acrylicEdgeMat);
+      for (const dy of [-46, 46]) {
+        addBox(22, 14, 2.4, dx, mrCy + dy, FL_TOP + mrTH + 1.2, legWhiteMat);
+        addBox(5.5, 10, 14, dx, mrCy + dy, FL_TOP + mrTH + 7.5, legWhiteMat);
+      }
+    }
+
+    // カラフル人間工学オフィスチェア (写真準拠: ライム / スカイブルー / マゼンタ / ディープティール + 白5本脚キャスター)
+    // ローカル +X が正面、背もたれは -X 側
+    const mrChairMats = {
+      lime: new THREE.MeshStandardMaterial({ color: 0xb8cf1b, roughness: 0.72, metalness: 0.02 }),
+      sky: new THREE.MeshStandardMaterial({ color: 0x0096db, roughness: 0.72, metalness: 0.02 }),
+      pink: new THREE.MeshStandardMaterial({ color: 0xd82884, roughness: 0.72, metalness: 0.02 }),
+      teal: new THREE.MeshStandardMaterial({ color: 0x00658f, roughness: 0.72, metalness: 0.02 }),
+    };
+    const addMeetingChair = (cx, cy, rotZ, colorKey) => {
+      const cg = new THREE.Group();
+      cg.position.set(cx, cy, FL_TOP);
+      cg.rotation.z = rotZ;
+      const fabricMat = mrChairMats[colorKey] || mrChairMats.lime;
+
+      // 白5本脚キャスターベース
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 8.2, 10, 14), legWhiteMat);
+      hub.rotation.x = Math.PI / 2;
+      hub.position.set(0, 0, 22);
+      cg.add(hub);
+      for (let i = 0; i < 5; i++) {
+        const ang = (i / 5) * Math.PI * 2 + 0.3;
+        const armGrp = new THREE.Group();
+        armGrp.rotation.z = ang;
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(36, 5.2, 4.6), legWhiteMat);
+        arm.rotation.y = 0.14;
+        arm.position.set(19, 0, 18.5);
+        const casterStem = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 6, 8), legWhiteMat);
+        casterStem.rotation.x = Math.PI / 2;
+        casterStem.position.set(35, 0, 12.5);
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, 5.4, 12), wheelDarkMat);
+        wheel.position.set(35, 0, 6.2);
+        const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 5.8, 10), legWhiteMat);
+        wheelHub.position.set(35, 0, 6.2);
+        armGrp.add(arm, casterStem, wheel, wheelHub);
+        cg.add(armGrp);
+      }
+
+      // 昇降ガスシリンダー & 座面下メカ
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.8, 66, 12), legWhiteMat);
+      post.rotation.x = Math.PI / 2;
+      post.position.set(0, 0, 54);
+      const mech = new THREE.Mesh(new THREE.BoxGeometry(32, 26, 8), legWhiteMat);
+      mech.position.set(-2, 0, 85);
+      cg.add(post, mech);
+
+      // 座面クッション (丸みのある前面エッジ付き)
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(64, 68, 10), fabricMat);
+      seat.position.set(3, 0, 92);
+      const frontLip = new THREE.Mesh(new THREE.CylinderGeometry(5.0, 5.0, 68, 12), fabricMat);
+      frontLip.position.set(35, 0, 92);
+      cg.add(seat, frontLip);
+
+      // カーブしたハイバック背もたれシェル (背面フレーム + 曲面クッション + 丸みのある上縁)
+      const backGrp = new THREE.Group();
+      backGrp.position.set(-28, 0, 94);
+      backGrp.rotation.y = -0.15;
+      const backBody = new THREE.Mesh(new THREE.BoxGeometry(9.5, 62, 74), fabricMat);
+      backBody.position.set(0, 0, 39);
+      const backTop = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 4.8, 62, 12), fabricMat);
+      backTop.position.set(0, 0, 76);
+      // 左右の柔らかなサイド丸み
+      for (const sy of [-31, 31]) {
+        const sideEdge = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 4.8, 74, 10), fabricMat);
+        sideEdge.rotation.x = Math.PI / 2;
+        sideEdge.position.set(0.6, sy, 39);
+        backGrp.add(sideEdge);
+      }
+      backGrp.add(backBody, backTop);
+      cg.add(backGrp);
+
+      g.add(cg);
+    };
+
+    // 全10脚をテーブル中心向き(内向き)にバランス配置
+    const mrChairSpecs = [
+      // 西端 (+X向き)
+      [-2102, mrCy + 22, -0.14, 'lime'],
+      // 北側 4脚 (+Y向き: テーブルに向かって着座)
+      [-1915, mrCy - 144, Math.PI / 2 - 0.12, 'sky'],
+      [-1685, mrCy - 118, Math.PI / 2 + 0.15, 'pink'],
+      [-1495, mrCy - 118, Math.PI / 2 - 0.15, 'lime'],
+      [-1265, mrCy - 144, Math.PI / 2 + 0.12, 'sky'],
+      // 南側 4脚 (-Y向き: テーブルに向かって着座)
+      [-1915, mrCy + 144, -Math.PI / 2 + 0.12, 'teal'],
+      [-1685, mrCy + 162, -Math.PI / 2 - 0.15, 'lime'],
+      [-1495, mrCy + 162, -Math.PI / 2 + 0.15, 'sky'],
+      [-1265, mrCy + 144, -Math.PI / 2 - 0.12, 'pink'],
+      // 東端 (-X向き)
+      [-1078, mrCy + 22, Math.PI + 0.14, 'teal'],
+    ];
+    for (const [cx, cy, rz, col] of mrChairSpecs) {
+      addMeetingChair(cx, cy, rz, col);
+    }
+
+    // テーブル本体の当たり判定 (外周4辺を快適に回遊可能)
+    addSolidBox(-2055, -1125, mrCy - 102, mrCy + 102, Z0, FL_TOP + mrTH + 12);
   }
 
   // 廊下南側の白壁: x=-2874..-717 を手すりライン y=758 で完全面一化 & 右端柱との隙間解消
@@ -5906,13 +6223,7 @@ function buildWestSwitchbackStairwell(world, getTex, floorBoxes, solids) {
     addBox(XE - XW, YS - YLAND, 2.2, (XE + XW) / 2, (YLAND + YS) / 2, zTop - SLAB_T - 1.1, plasterMat);
     // 南壁巾木
     addBox(XE - XW, 2.5, 13, (XE + XW) / 2, ysFloor - 1.2, zTop + 6.5, baseboardMat);
-    // 東扉踊り場の横長蛍光灯＋階表示
-    const labelDown = `▼${f}`;
-    const labelUp = f < 4 ? `${f + 1}▲` : '';
-    addWallLightSign(XW + 5.5, 430, zTop + 315, '+X', labelDown, labelUp);
   }
-  // 1F 踊り場にも蛍光灯＋階表示 (1F→2F)
-  addWallLightSign(XE - 5.5, 560, FLOORS[0] + 315, '-X', '▼1', '2▲');
 
   // --- 3F 東ドア外 (x:-2926..-2775, y:0..255, z:510) の床欠損ブリッジを補完 ---
   addBox(-2775 - (-2926), 255, 10, (-2926 + -2775) / 2, 127.5, 505, plasterMat);
@@ -7440,6 +7751,196 @@ function createProductZoomModal({ imageUrl, titleText, productUrl, ariaLabel }) 
       ensureModal().show();
     },
     closeModal() { if (modal) modal.hide(); },
+    isModalOpen() { return !!(modal && modal.overlay.style.display === 'flex'); },
+  };
+}
+
+const COMPANY_TRIP_ALBUM_PHOTOS = [
+  './public/assets/album/trip_01.jpg',
+  './public/assets/album/trip_02.jpg',
+  './public/assets/album/trip_03.jpg',
+  './public/assets/album/trip_04.jpg',
+  './public/assets/album/trip_05.jpg',
+  './public/assets/album/trip_06.jpg',
+  './public/assets/album/trip_07.jpg',
+  './public/assets/album/trip_08.jpg',
+  './public/assets/album/trip_09.jpg',
+];
+
+function createPhotoAlbumModal({ photos, titleText }) {
+  let modal = null;
+  let curIdx = 0;
+
+  const ensureModal = () => {
+    if (modal) return modal;
+    const overlay = document.createElement('div');
+    overlay.style.cssText = [
+      'position:fixed', 'inset:0', 'z-index:56', 'display:none',
+      'align-items:center', 'justify-content:center', 'padding:16px',
+      'background:rgba(10,14,22,0.84)', 'backdrop-filter:blur(8px)',
+      '-webkit-backdrop-filter:blur(8px)', 'pointer-events:auto',
+    ].join(';');
+
+    const card = document.createElement('div');
+    card.style.cssText = [
+      'position:relative', 'width:min(94vw,840px)', 'max-height:92vh',
+      'background:#1a2230', 'border:1px solid rgba(217,181,108,0.42)',
+      'border-radius:20px', 'padding:16px 18px 16px',
+      'box-shadow:0 26px 70px rgba(0,0,0,0.58)', 'display:flex',
+      'flex-direction:column', 'gap:12px', 'box-sizing:border-box', 'color:#f5f2ea',
+    ].join(';');
+
+    // ヘッダー (タイトル + ページ番号 + 閉じる)
+    const header = document.createElement('div');
+    header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;';
+    const titleWrap = document.createElement('div');
+    titleWrap.style.cssText = 'display:flex;align-items:baseline;gap:10px;min-width:0;';
+    const title = document.createElement('div');
+    title.textContent = titleText || '社員旅行アルバム';
+    title.style.cssText = 'font:700 18px/1.3 system-ui,-apple-system,sans-serif;color:#f6e4ba;white-space:nowrap;';
+    const counter = document.createElement('div');
+    counter.style.cssText = 'font:600 13px/1 system-ui,-apple-system,sans-serif;color:#b8c4d4;';
+    titleWrap.append(title, counter);
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = '×';
+    closeBtn.setAttribute('aria-label', '閉じる');
+    closeBtn.style.cssText = [
+      'width:36px', 'height:36px', 'flex:0 0 36px', 'border:none', 'border-radius:50%',
+      'background:rgba(255,255,255,0.12)', 'color:#ffffff', 'font-size:24px',
+      'line-height:1', 'cursor:pointer', 'display:flex', 'align-items:center',
+      'justify-content:center', 'pointer-events:auto',
+    ].join(';');
+    header.append(titleWrap, closeBtn);
+
+    // メイン写真エリア + 前へ/次へボタン
+    const stage = document.createElement('div');
+    stage.style.cssText = [
+      'position:relative', 'width:100%', 'height:min(58vh,500px)', 'border-radius:14px',
+      'overflow:hidden', 'background:#0e131b', 'display:flex',
+      'align-items:center', 'justify-content:center', 'user-select:none',
+    ].join(';');
+
+    const img = document.createElement('img');
+    img.alt = titleText || '社員旅行アルバム';
+    img.style.cssText = 'max-width:100%;max-height:100%;object-fit:contain;display:block;pointer-events:none;';
+    stage.appendChild(img);
+
+    const mkNavBtn = (label, side) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.setAttribute('aria-label', side === 'left' ? '前の写真' : '次の写真');
+      b.style.cssText = [
+        'position:absolute', 'top:50%', 'transform:translateY(-50%)',
+        side === 'left' ? 'left:10px' : 'right:10px',
+        'width:44px', 'height:44px', 'border:1px solid rgba(255,255,255,0.28)',
+        'border-radius:50%', 'background:rgba(16,22,32,0.72)', 'color:#ffffff',
+        'font-size:20px', 'line-height:1', 'cursor:pointer', 'display:flex',
+        'align-items:center', 'justify-content:center', 'pointer-events:auto',
+      ].join(';');
+      return b;
+    };
+    const prevBtn = mkNavBtn('◀', 'left');
+    const nextBtn = mkNavBtn('▶', 'right');
+    stage.append(prevBtn, nextBtn);
+
+    // 下部サムネイル一覧 (9枚)
+    const strip = document.createElement('div');
+    strip.style.cssText = [
+      'display:flex', 'gap:8px', 'overflow-x:auto', 'padding:4px 2px 2px',
+      'justify-content:flex-start', 'align-items:center',
+    ].join(';');
+    const thumbBtns = [];
+
+    const renderPage = (idx) => {
+      if (!photos.length) return;
+      curIdx = ((idx % photos.length) + photos.length) % photos.length;
+      img.src = photos[curIdx];
+      counter.textContent = `${curIdx + 1} / ${photos.length}`;
+      thumbBtns.forEach((tb, i) => {
+        const active = i === curIdx;
+        tb.style.borderColor = active ? '#e2bc6b' : 'rgba(255,255,255,0.18)';
+        tb.style.opacity = active ? '1' : '0.62';
+        tb.style.transform = active ? 'scale(1.04)' : 'scale(1)';
+        if (active && tb.scrollIntoView) tb.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      });
+    };
+
+    const stop = (ev) => ev.stopPropagation();
+    photos.forEach((src, i) => {
+      const tb = document.createElement('button');
+      tb.type = 'button';
+      tb.setAttribute('aria-label', `${i + 1}枚目の写真`);
+      tb.style.cssText = [
+        'flex:0 0 auto', 'width:72px', 'height:52px', 'padding:0',
+        'border:2px solid rgba(255,255,255,0.18)', 'border-radius:8px',
+        'overflow:hidden', 'background:#0e131b', 'cursor:pointer',
+        'transition:opacity .15s,transform .15s,border-color .15s',
+        'pointer-events:auto',
+      ].join(';');
+      const ti = document.createElement('img');
+      ti.src = src;
+      ti.alt = `写真 ${i + 1}`;
+      ti.loading = 'lazy';
+      ti.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;';
+      tb.appendChild(ti);
+      tb.addEventListener('pointerdown', stop);
+      tb.addEventListener('click', (ev) => { ev.stopPropagation(); renderPage(i); });
+      strip.appendChild(tb);
+      thumbBtns.push(tb);
+    });
+
+    // スワイプでページめくり (iPad / スマホ対応)
+    let swipeX0 = null;
+    stage.addEventListener('touchstart', (ev) => {
+      ev.stopPropagation();
+      if (ev.changedTouches && ev.changedTouches.length) swipeX0 = ev.changedTouches[0].clientX;
+    }, { passive: true });
+    stage.addEventListener('touchend', (ev) => {
+      ev.stopPropagation();
+      if (swipeX0 !== null && ev.changedTouches && ev.changedTouches.length) {
+        const dx = ev.changedTouches[0].clientX - swipeX0;
+        if (Math.abs(dx) > 40) renderPage(curIdx + (dx < 0 ? 1 : -1));
+      }
+      swipeX0 = null;
+    }, { passive: true });
+
+    const hide = () => { overlay.style.display = 'none'; };
+    card.addEventListener('pointerdown', stop);
+    card.addEventListener('click', stop);
+    prevBtn.addEventListener('pointerdown', stop);
+    prevBtn.addEventListener('click', (ev) => { ev.stopPropagation(); renderPage(curIdx - 1); });
+    nextBtn.addEventListener('pointerdown', stop);
+    nextBtn.addEventListener('click', (ev) => { ev.stopPropagation(); renderPage(curIdx + 1); });
+    closeBtn.addEventListener('pointerdown', stop);
+    closeBtn.addEventListener('click', (ev) => { ev.stopPropagation(); hide(); });
+    overlay.addEventListener('pointerdown', (ev) => { if (ev.target === overlay) ev.stopPropagation(); });
+    overlay.addEventListener('click', (ev) => { if (ev.target === overlay) { ev.stopPropagation(); hide(); } });
+
+    card.append(header, stage, strip);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+    modal = {
+      overlay,
+      show: (startIdx = 0) => {
+        renderPage(startIdx);
+        overlay.style.display = 'flex';
+      },
+      hide,
+      step: (delta) => renderPage(curIdx + delta),
+    };
+    return modal;
+  };
+
+  return {
+    openModal(startIdx = 0) {
+      try { document.exitPointerLock?.(); } catch {}
+      ensureModal().show(startIdx);
+    },
+    closeModal() { if (modal) modal.hide(); },
+    stepPage(delta) { if (modal && modal.overlay.style.display === 'flex') modal.step(delta); },
     isModalOpen() { return !!(modal && modal.overlay.style.display === 'flex'); },
   };
 }
@@ -9493,7 +9994,7 @@ async function init() {
   const doors = createDoors(world, doorDefs, solids);
   build2FCorridorDetails(world, solids);
   build2FGalleryDetails(world, solids);
-  build2FMuseumDetails(world, solids);
+  const museum2F = build2FMuseumDetails(world, solids);
   build2FDrawerRoomDetails(world, solids);
   buildSpiralStairDetails(world, sceneData, getTex, solids);
   const elevHall1F = build1FElevatorHallDetails(world, solids);
@@ -9502,6 +10003,10 @@ async function init() {
   const verticalSignage = create2FVerticalSignage(world);
   const bridgeSignages = create2FBridgeSignages(world);
   const showroomPhotoCubes = createShowroomPhotoCubes(world, modelInsts);
+  const tripAlbumModal = createPhotoAlbumModal({
+    photos: COMPANY_TRIP_ALBUM_PHOTOS,
+    titleText: '社員旅行アルバム',
+  });
 
   // 南側外壁タイル面 (外壁 y=760) に大王ロゴを正立・背景透過で配置 (上下反転・黒背景の解消)
   const daioLogoTex = getTex('assets/image/IMG_6897.png');
@@ -12519,6 +13024,13 @@ async function init() {
       showroomPhotoCubes.openModal();
       return true;
     }
+    if (museum2F && museum2F.albumPickables && museum2F.albumPickables.length) {
+      const albumHits = raycaster.intersectObjects(museum2F.albumPickables, false);
+      if (albumHits.length && albumHits[0].distance < 12) {
+        tripAlbumModal.openModal(0);
+        return true;
+      }
+    }
     const bDoorHits = raycaster.intersectObjects(balconyDoor.pickables, false);
     if (bDoorHits.length && bDoorHits[0].distance < 14) {
       balconyDoor.toggle();
@@ -12539,10 +13051,15 @@ async function init() {
 
   window.addEventListener('keydown', (e) => {
     keys.add(e.code);
-    if (e.code === 'Escape' && (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen())) {
+    if (e.code === 'Escape' && (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen())) {
       showroomPhotoCubes.closeModal();
       clasp555LModal.closeModal();
+      tripAlbumModal.closeModal();
       return;
+    }
+    if (tripAlbumModal.isModalOpen()) {
+      if (e.code === 'ArrowLeft') { e.preventDefault(); tripAlbumModal.stepPage(-1); return; }
+      if (e.code === 'ArrowRight') { e.preventDefault(); tripAlbumModal.stepPage(1); return; }
     }
     if (e.code === 'KeyC') {
       P.clip = !P.clip;
@@ -12802,7 +13319,7 @@ async function init() {
     // すでに消えているタッチIDが残留しないよう先に同期 (iPad Safari対策)
     reconcileTouches(e.touches);
     if (e.target && e.target.closest?.('button, a, input, #hud, #help, #joystick')) return;
-    if (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen()) return;
+    if (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen()) return;
     for (const t of e.changedTouches) {
       if (t.clientX < window.innerWidth * 0.42 && joy.id === null) {
         joy.id = t.identifier;
