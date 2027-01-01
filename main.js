@@ -2201,120 +2201,171 @@ function build2FMuseumDetails(world, solids) {
   const d2Back = new THREE.Mesh(new THREE.BoxGeometry(d2W - 28, 4, d2H - 14), darkTopMat);
   d2Back.position.set(0, -d2D / 2 + 6, (d2H - 14) / 2 + 1);
   disp2.add(d2Back);
-  // 天板上の白いカタログ棚・パンフレット列 + 社員旅行フォトアルバム1冊 (タップ/クリックで9枚閲覧)
+  // 天板上の白いカタログ棚・パンフレット列 + パーツカタログ(左) & 社員旅行アルバム(右)をさりげなく平置き
   const albumPickables = [];
-  const hutch = new THREE.Mesh(new THREE.BoxGeometry(116, 22, 42), whiteMat);
-  hutch.position.set(54, -20, d2H + 21.5);
+  const catalogPickables = [];
+  const hutch = new THREE.Mesh(new THREE.BoxGeometry(106, 22, 42), whiteMat);
+  hutch.position.set(60, -20, d2H + 21.5);
   disp2.add(hutch);
-  for (const bx of [-96, -68, 56, 88]) {
-    const bMat = new THREE.MeshStandardMaterial({ color: bx < 0 ? 0xf2f0eb : (bx > 70 ? 0x565a60 : 0xdca452), roughness: 0.65, side: THREE.DoubleSide });
+  for (const bx of [54, 86]) {
+    const bMat = new THREE.MeshStandardMaterial({ color: bx > 70 ? 0x565a60 : 0xdca452, roughness: 0.65, side: THREE.DoubleSide });
     const sh = new THREE.Mesh(new THREE.BoxGeometry(24, 34, 2.5), bMat);
     sh.position.set(bx, 12, d2H + 6.5);
     disp2.add(sh);
   }
-  // 社員旅行アルバム 3Dハードカバー本 (デスク中央左: 世界座標 x≈-1260, y≈-392, z≈182..222, 手前+Y向きに42°傾斜展示)
+
+  // 1) 左隣: 大王製作所 パーツカタログ "つなぐ" Ver.4 (A4縦・平置き・タップでWebカタログ案内)
   {
+    const catW = 36, catH = 50.6, catT = 2.8;
+    const catGrp = new THREE.Group();
+    catGrp.position.set(-64, 8, d2H);
+    catGrp.rotation.z = 0.04; // さりげなく置かれた自然な角度
+
+    const catWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8f8f6, roughness: 0.42, metalness: 0.02 });
+    const catEdgeTex = makeCanvasTex(64, 32, (g, w, h) => {
+      g.fillStyle = '#f2f1ec';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(110,115,120,0.22)';
+      for (let y = 2; y < h; y += 3) g.fillRect(0, y, w, 1);
+    }, false);
+    const catEdgeMat = new THREE.MeshStandardMaterial({ map: catEdgeTex, roughness: 0.78, side: THREE.DoubleSide });
+
+    const catBody = new THREE.Mesh(new THREE.BoxGeometry(catW, catH, catT), [
+      catEdgeMat, catWhiteMat, catEdgeMat, catEdgeMat, catWhiteMat, catWhiteMat,
+    ]);
+    catBody.position.set(0, 0, catT / 2);
+
+    // フォールバック表紙 (白地＋オレンジ大王マーク＋大王製作所＋Parts Catalogue Series "つなぐ" Ver.4)
+    const catFallbackTex = makeCanvasTex(360, 506, (g, w, h) => {
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, w, h);
+      // 放射状のカラーパーツ装飾
+      const cols = ['#2490c8', '#228b4c', '#d84226', '#ebb820', '#9640a8', '#e55890', '#606870', '#a4adb4'];
+      for (let i = 0; i < 24; i++) {
+        const ang = (i / 24) * Math.PI * 2;
+        g.save();
+        g.translate(w * 0.5, h * 0.30);
+        g.rotate(ang);
+        g.strokeStyle = cols[i % cols.length];
+        g.lineWidth = i % 3 === 0 ? 4.5 : 2.5;
+        g.beginPath();
+        g.moveTo(64, 0);
+        g.lineTo(155, 0);
+        g.stroke();
+        g.restore();
+      }
+      // 中央オレンジロゴマーク
+      g.fillStyle = '#e8611a';
+      g.beginPath();
+      g.arc(w * 0.5, h * 0.29, 22, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#ffffff';
+      for (const [ox, oy, r] of [[-7, -5, 4.5], [7, -4, 4], [0, 7, 5]]) {
+        g.beginPath(); g.arc(w * 0.5 + ox, h * 0.29 + oy, r, 0, Math.PI * 2); g.fill();
+      }
+      g.fillStyle = '#282c30';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = '600 11px "Hiragino Sans", "Yu Gothic", sans-serif';
+      g.fillText('つなぐをつくる', w * 0.5, h * 0.215);
+      g.font = 'bold 18px "Hiragino Sans", "Yu Gothic", sans-serif';
+      g.fillText('大王製作所', w * 0.5, h * 0.365);
+      g.font = '600 8px sans-serif';
+      g.fillText('DAIO MANUFACTURING', w * 0.5, h * 0.39);
+      g.fillStyle = '#adb2b8';
+      g.font = 'bold 15px sans-serif';
+      g.fillText('Parts Catalogue Series', w * 0.5, h * 0.87);
+      g.font = '400 19px "Hiragino Sans", "Yu Gothic", sans-serif';
+      g.fillText('“つなぐ” Ver.4', w * 0.5, h * 0.925);
+    }, false);
+    const catCoverMat = new THREE.MeshStandardMaterial({
+      map: catFallbackTex,
+      roughness: 0.32,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    });
+    new THREE.TextureLoader().load('./public/assets/catalog/parts_04_cover.jpg', (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      catCoverMat.map = tex;
+      catCoverMat.needsUpdate = true;
+    });
+    // 平置き上面: rotation.x = Math.PI で南(+Y)から北(-Y)向きに見下ろした時に正立・鏡像なし
+    const catCoverPlane = new THREE.Mesh(new THREE.PlaneGeometry(catW - 0.4, catH - 0.4), catCoverMat);
+    catCoverPlane.rotation.x = Math.PI;
+    catCoverPlane.position.set(0, 0, catT + 0.18);
+
+    const catHit = new THREE.Mesh(
+      new THREE.BoxGeometry(catW + 10, catH + 10, catT + 14),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    catHit.position.set(0, 0, catT / 2 + 4);
+    catHit.userData.partsCatalog = true;
+    catalogPickables.push(catHit, catCoverPlane, catBody);
+
+    catGrp.add(catBody, catCoverPlane, catHit);
+    disp2.add(catGrp);
+  }
+
+  // 2) 右隣: 社員旅行アルバム (スタンドなし・平置き・「社員旅行」のみのさりげない布張り表紙)
+  {
+    const bkW = 44, bkH = 34, bkT = 4.6;
     const albumGrp = new THREE.Group();
-    albumGrp.position.set(-20, 0, d2H);
+    albumGrp.position.set(-10, 12, d2H);
+    albumGrp.rotation.z = -0.05; // さりげなく平置きされた自然な角度
 
-    // 木製ブックスタンド (土台＋背もたれ＋受けリップ)
-    const standWoodMat = new THREE.MeshStandardMaterial({ color: 0x5c3c24, roughness: 0.52, metalness: 0.05 });
-    const standBase = new THREE.Mesh(new THREE.BoxGeometry(52, 36, 3.2), standWoodMat);
-    standBase.position.set(0, 2, 1.6);
-    const standBack = new THREE.Mesh(new THREE.BoxGeometry(44, 3.2, 30), standWoodMat);
-    standBack.position.set(0, -10, 16);
-    standBack.rotation.x = 0.65;
-    const standLip = new THREE.Mesh(new THREE.BoxGeometry(52, 5.0, 5.0), standWoodMat);
-    standLip.position.set(0, 17, 4.2);
-    albumGrp.add(standBase, standBack, standLip);
-
-    // 本本体グループ (rotation.x = PI/2 + 0.65 により、-Z面が南+Y・上+Z向き、+Yが北上、+Xが東右で鏡像なし正立表示)
-    const bookTilt = new THREE.Group();
-    bookTilt.position.set(0, 2, 22);
-    bookTilt.rotation.x = Math.PI / 2 + 0.65;
-
-    const bkW = 54, bkH = 40, bkT = 7.6;
-    const navyCoverMat = new THREE.MeshStandardMaterial({ color: 0x1e334d, roughness: 0.62, metalness: 0.08 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd9b366, roughness: 0.34, metalness: 0.65 });
-    const pageEdgeTex = makeCanvasTex(128, 64, (g, w, h) => {
+    const clothMat = new THREE.MeshStandardMaterial({ color: 0xe2dbcd, roughness: 0.86, metalness: 0.02 });
+    const spineMat = new THREE.MeshStandardMaterial({ color: 0x5c5347, roughness: 0.82, metalness: 0.04 });
+    const pageEdgeTex = makeCanvasTex(128, 48, (g, w, h) => {
       g.fillStyle = '#f5efe2';
       g.fillRect(0, 0, w, h);
       g.fillStyle = 'rgba(130,114,90,0.22)';
       for (let y = 2; y < h; y += 3) g.fillRect(0, y, w, 1);
     }, false);
-    const pageBlockMat = new THREE.MeshStandardMaterial({ map: pageEdgeTex, roughness: 0.85, side: THREE.DoubleSide });
+    const pageBlockMat = new THREE.MeshStandardMaterial({ map: pageEdgeTex, roughness: 0.88, side: THREE.DoubleSide });
 
-    // 表紙(-Z側)・裏表紙(+Z側)・背表紙(-X左端)・中ページ束
-    const frontCover = new THREE.Mesh(new THREE.BoxGeometry(bkW, bkH, 1.4), navyCoverMat);
-    frontCover.position.set(0, 0, -bkT / 2 + 0.7);
-    const backCover = new THREE.Mesh(new THREE.BoxGeometry(bkW, bkH, 1.4), navyCoverMat);
-    backCover.position.set(0, 0, bkT / 2 - 0.7);
-    const spine = new THREE.Mesh(new THREE.BoxGeometry(2.0, bkH, bkT), navyCoverMat);
-    spine.position.set(-bkW / 2 + 1.0, 0, 0);
-    const spineBand1 = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.8, bkT + 0.2), goldMat);
-    spineBand1.position.set(-bkW / 2 + 1.0, bkH * 0.34, 0);
-    const spineBand2 = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.8, bkT + 0.2), goldMat);
-    spineBand2.position.set(-bkW / 2 + 1.0, -bkH * 0.34, 0);
-    const pages = new THREE.Mesh(new THREE.BoxGeometry(bkW - 3.6, bkH - 2.6, bkT - 2.8), pageBlockMat);
-    pages.position.set(0.8, 0, 0);
+    const backCover = new THREE.Mesh(new THREE.BoxGeometry(bkW, bkH, 0.9), clothMat);
+    backCover.position.set(0, 0, 0.45);
+    const pages = new THREE.Mesh(new THREE.BoxGeometry(bkW - 3.2, bkH - 2.0, bkT - 1.8), pageBlockMat);
+    pages.position.set(0.8, 0, bkT / 2);
+    const frontCover = new THREE.Mesh(new THREE.BoxGeometry(bkW, bkH, 0.9), clothMat);
+    frontCover.position.set(0, 0, bkT - 0.45);
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(5.2, bkH + 0.1, bkT + 0.1), spineMat);
+    spine.position.set(-bkW / 2 + 2.6, 0, bkT / 2);
 
-    // 表紙デザイン (濃紺リネン＋金枠＋タイトル＋表紙写真プレビュー枠)
+    // 表紙デザイン: さりげないリネン布地に「社員旅行」の文字のみ
     const coverTex = makeCanvasTex(512, 384, (g, w, h) => {
-      g.fillStyle = '#1b2f48';
+      g.fillStyle = '#e5dfd2';
       g.fillRect(0, 0, w, h);
-      // 細かな布地テクスチャ
-      g.fillStyle = 'rgba(255,255,255,0.03)';
-      for (let x = 0; x < w; x += 4) g.fillRect(x, 0, 1, h);
-      for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1);
-      // 外枠ゴールドライン
-      g.strokeStyle = '#d9b56c';
-      g.lineWidth = 6;
-      g.strokeRect(20, 20, w - 40, h - 40);
-      g.lineWidth = 2;
-      g.strokeRect(30, 30, w - 60, h - 60);
-      // 上部タイトル
-      g.fillStyle = '#f6e4ba';
-      g.font = 'bold 34px "Hiragino Sans", "Yu Gothic", sans-serif';
+      // 控えめなリネン織り目
+      g.fillStyle = 'rgba(90,78,62,0.035)';
+      for (let x = 0; x < w; x += 3) g.fillRect(x, 0, 1, h);
+      for (let y = 0; y < h; y += 3) g.fillRect(0, y, w, 1);
+      // 左端の背表紙クロス帯
+      g.fillStyle = '#5c5347';
+      g.fillRect(0, 0, 58, h);
+      // シンプルな「社員旅行」タイトルのみ
+      g.fillStyle = '#474037';
+      g.font = '600 44px "Hiragino Mincho ProN", "Yu Mincho", "Hiragino Sans", serif';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText('社員旅行アルバム', w / 2, 74);
-      // 中央写真窓プレースホルダ
-      g.fillStyle = '#f3ede0';
-      g.fillRect(102, 108, w - 204, 184);
-      g.fillStyle = '#2d4563';
-      g.fillRect(112, 118, w - 224, 164);
-      // 下部バッジ
-      g.fillStyle = '#d9b56c';
-      g.font = 'bold 20px "Hiragino Sans", "Yu Gothic", sans-serif';
-      g.fillText('PHOTO ALBUM  •  全9枚  •  タップで閲覧', w / 2, 330);
+      g.fillText('社員旅行', w * 0.55, h * 0.48);
     }, false);
     const coverFace = new THREE.Mesh(
-      new THREE.PlaneGeometry(bkW - 1.2, bkH - 1.2),
-      new THREE.MeshBasicMaterial({ map: coverTex, side: THREE.DoubleSide })
+      new THREE.PlaneGeometry(bkW - 0.4, bkH - 0.4),
+      new THREE.MeshStandardMaterial({ map: coverTex, roughness: 0.84, metalness: 0.02, side: THREE.DoubleSide })
     );
-    coverFace.position.set(0, 0, -bkT / 2 - 0.15);
+    coverFace.rotation.x = Math.PI;
+    coverFace.position.set(0, 0, bkT + 0.16);
 
-    // 表紙中央の実写真プレビュー (trip_01.jpg を読み込み次第表示)
-    const previewMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide });
-    const previewPlane = new THREE.Mesh(new THREE.PlaneGeometry(29.5, 17.2), previewMat);
-    previewPlane.position.set(0, -0.8, -bkT / 2 - 0.35);
-    new THREE.TextureLoader().load('./public/assets/album/trip_01.jpg', (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      previewMat.map = tex;
-      previewMat.opacity = 1;
-      previewMat.needsUpdate = true;
-    });
-
-    // クリック/タップ用の当たり判定メッシュ (少し大きめに取って操作しやすく)
     const hitMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(bkW + 18, bkH + 16, bkT + 26),
+      new THREE.BoxGeometry(bkW + 10, bkH + 10, bkT + 14),
       new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
     );
+    hitMesh.position.set(0, 0, bkT / 2 + 4);
     hitMesh.userData.tripAlbum = true;
-    albumPickables.push(hitMesh, coverFace, previewPlane, frontCover);
+    albumPickables.push(hitMesh, coverFace, frontCover);
 
-    bookTilt.add(frontCover, backCover, spine, spineBand1, spineBand2, pages, coverFace, previewPlane, hitMesh);
-    albumGrp.add(bookTilt);
+    albumGrp.add(backCover, pages, frontCover, spine, coverFace, hitMesh);
     disp2.add(albumGrp);
   }
   world.add(disp2);
@@ -2476,7 +2527,7 @@ function build2FMuseumDetails(world, solids) {
   lMuseum.position.set(-1520, -280, 415);
   world.add(lMuseum);
 
-  return { albumPickables };
+  return { albumPickables, catalogPickables };
 }
 
 function build2FDrawerRoomDetails(world, solids) {
@@ -7647,8 +7698,10 @@ const PHOTO_CUBE_FACE_IMG = './public/assets/photo_cube_face.png';
 const PHOTO_CUBE_URL = 'https://www.daiomfg.co.jp/products/detail/view/805';
 const CLASP_555L_IMG = './public/assets/aistudio/IMG_1584_aae97d4a.jpeg';
 const CLASP_555L_URL = 'https://www.daiomfg.co.jp/products/detail/view/565';
+const PARTS_CATALOG_IMG = './public/assets/catalog/parts_04_cover.jpg';
+const PARTS_CATALOG_URL = 'https://www.daiomfg.co.jp/catalog/parts_04/?pNo=1';
 
-function createProductZoomModal({ imageUrl, titleText, productUrl, ariaLabel }) {
+function createProductZoomModal({ imageUrl, titleText, productUrl, ariaLabel, buttonText, aspectRatio }) {
   let modal = null;
   const ensureModal = () => {
     if (modal) return modal;
@@ -7662,7 +7715,7 @@ function createProductZoomModal({ imageUrl, titleText, productUrl, ariaLabel }) 
 
     const card = document.createElement('div');
     card.style.cssText = [
-      'position:relative', 'width:min(90vw,460px)', 'background:#ffffff',
+      'position:relative', 'width:min(90vw,460px)', 'max-height:92vh', 'background:#ffffff',
       'border-radius:20px', 'padding:18px 18px 20px',
       'box-shadow:0 24px 64px rgba(0,0,0,0.45)', 'display:flex',
       'flex-direction:column', 'align-items:center', 'gap:12px',
@@ -7683,7 +7736,7 @@ function createProductZoomModal({ imageUrl, titleText, productUrl, ariaLabel }) 
 
     const imgWrap = document.createElement('div');
     imgWrap.style.cssText = [
-      'width:100%', 'aspect-ratio:4/3', 'border-radius:14px', 'overflow:hidden',
+      'width:100%', `aspect-ratio:${aspectRatio || '4/3'}`, 'max-height:66vh', 'border-radius:14px', 'overflow:hidden',
       'background:#f4f4f2', 'display:flex', 'align-items:center',
       'justify-content:center', 'margin-top:8px',
     ].join(';');
@@ -7711,18 +7764,23 @@ function createProductZoomModal({ imageUrl, titleText, productUrl, ariaLabel }) 
       'box-shadow:0 6px 18px rgba(27,95,168,0.32)', 'cursor:pointer',
       'pointer-events:auto',
     ].join(';');
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = buttonText || '商品ページ';
     link.innerHTML =
       '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>' +
       '<line x1="3" y1="6" x2="21" y2="6"></line>' +
       '<path d="M16 10a4 4 0 0 1-8 0"></path>' +
-      '</svg>' +
-      '<span>商品ページ</span>' +
+      '</svg>';
+    link.appendChild(labelSpan);
+    link.insertAdjacentHTML(
+      'beforeend',
       '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>' +
       '<polyline points="15 3 21 3 21 9"></polyline>' +
       '<line x1="10" y1="14" x2="21" y2="3"></line>' +
-      '</svg>';
+      '</svg>'
+    );
 
     const stop = (ev) => ev.stopPropagation();
     card.addEventListener('pointerdown', stop);
@@ -10005,7 +10063,15 @@ async function init() {
   const showroomPhotoCubes = createShowroomPhotoCubes(world, modelInsts);
   const tripAlbumModal = createPhotoAlbumModal({
     photos: COMPANY_TRIP_ALBUM_PHOTOS,
-    titleText: '社員旅行アルバム',
+    titleText: '社員旅行',
+  });
+  const partsCatalogModal = createProductZoomModal({
+    imageUrl: PARTS_CATALOG_IMG,
+    titleText: 'パーツカタログ “つなぐ” Ver.4',
+    productUrl: PARTS_CATALOG_URL,
+    ariaLabel: 'Webカタログを開く',
+    buttonText: 'Webカタログを開く',
+    aspectRatio: '450/632',
   });
 
   // 南側外壁タイル面 (外壁 y=760) に大王ロゴを正立・背景透過で配置 (上下反転・黒背景の解消)
@@ -13031,6 +13097,13 @@ async function init() {
         return true;
       }
     }
+    if (museum2F && museum2F.catalogPickables && museum2F.catalogPickables.length) {
+      const catHits = raycaster.intersectObjects(museum2F.catalogPickables, false);
+      if (catHits.length && catHits[0].distance < 12) {
+        partsCatalogModal.openModal();
+        return true;
+      }
+    }
     const bDoorHits = raycaster.intersectObjects(balconyDoor.pickables, false);
     if (bDoorHits.length && bDoorHits[0].distance < 14) {
       balconyDoor.toggle();
@@ -13051,10 +13124,11 @@ async function init() {
 
   window.addEventListener('keydown', (e) => {
     keys.add(e.code);
-    if (e.code === 'Escape' && (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen())) {
+    if (e.code === 'Escape' && (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen() || partsCatalogModal.isModalOpen())) {
       showroomPhotoCubes.closeModal();
       clasp555LModal.closeModal();
       tripAlbumModal.closeModal();
+      partsCatalogModal.closeModal();
       return;
     }
     if (tripAlbumModal.isModalOpen()) {
@@ -13319,7 +13393,7 @@ async function init() {
     // すでに消えているタッチIDが残留しないよう先に同期 (iPad Safari対策)
     reconcileTouches(e.touches);
     if (e.target && e.target.closest?.('button, a, input, #hud, #help, #joystick')) return;
-    if (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen()) return;
+    if (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen() || partsCatalogModal.isModalOpen()) return;
     for (const t of e.changedTouches) {
       if (t.clientX < window.innerWidth * 0.42 && joy.id === null) {
         joy.id = t.identifier;
