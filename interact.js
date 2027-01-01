@@ -110,27 +110,54 @@ export function createDrawers(world, drawers, mats, opts = {}) {
 /* ------------------------------------------------------------------ ドア */
 // doors: [{ group, kind:'auto'(スライド)|'swing'(開き戸: center,nrm が必要)|'elev', axis:'x'|'y', dir:±1, len, aabb:{minx,maxx,miny,maxy,z0,z1}, elevIdx }]
 export function createDoors(world, doors, solids) {
+  const pickables = [];
   for (const d of doors) {
-    d.amt = 0; d.base = d.group.position.clone();
+    d.amt = 0; d.target = 0; d.base = d.group.position.clone();
     d.solid = { cx: (d.aabb.minx + d.aabb.maxx) / 2, cy: (d.aabb.miny + d.aabb.maxy) / 2, hw: (d.aabb.maxx - d.aabb.minx) / 2, hh: (d.aabb.maxy - d.aabb.miny) / 2, a: d.aabb.a || 0, z0: d.aabb.z0, z1: d.aabb.z1, open: false };
     solids.push(d.solid); world.add(d.group);
+    if (d.kind !== 'auto' && d.kind !== 'elev') {
+      d.group.traverse((o) => {
+        if (o.isMesh) {
+          o.userData.doorRef = d;
+          pickables.push(o);
+        }
+      });
+    }
   }
   return {
     doors,
+    pickables,
+    toggleHit(obj, P) {
+      let cur = obj;
+      while (cur && (!cur.userData || !cur.userData.doorRef)) cur = cur.parent;
+      const hitDoor = cur && cur.userData && cur.userData.doorRef;
+      if (!hitDoor || hitDoor.kind === 'auto' || hitDoor.kind === 'elev') return false;
+      const nextTarget = (hitDoor.target ?? 0) > 0.5 ? 0 : 1;
+      // 両開き扉(同じ aabb を共有)は左右同時に開閉
+      const targets = doors.filter((x) => x === hitDoor || (hitDoor.aabb && x.aabb === hitDoor.aabb));
+      for (const d of targets) {
+        if (d.kind === 'swing' && nextTarget === 1 && (d.target ?? 0) === 0) {
+          d.swing = d.fixedSwing != null
+            ? d.fixedSwing
+            : (Math.sign((P.gx - d.center.x) * d.nrm.x + (P.gy - d.center.y) * d.nrm.y) || 1);
+        }
+        d.target = nextTarget;
+      }
+      return true;
+    },
     update(dt, P, elev) {
       for (const d of doors) {
         if (d.kind === 'elev') d.amt = elev ? elev.landingAmt(d.elevIdx) : 0;
-        else {
+        else if (d.kind === 'auto') {
+          // エントランスガラス自動ドアのみ接近で自動開閉
           const dist = distXY(P, d.aabb), sameFloor = P.feetZ >= d.aabb.z0 - 120 && P.feetZ <= d.aabb.z1;
           let want = d.target ?? 0;
           if (sameFloor && dist < 230) want = 1; else if (!sameFloor || dist > 330) want = 0;
-          // 開き戸: fixedSwing 指定時は常に部屋の内側方向へ開く。未指定時のみプレイヤー側へ開く
-          if (d.kind === 'swing' && want === 1 && (d.target ?? 0) === 0) {
-            d.swing = d.fixedSwing != null
-              ? d.fixedSwing
-              : (Math.sign((P.gx - d.center.x) * d.nrm.x + (P.gy - d.center.y) * d.nrm.y) || 1);
-          }
-          d.target = want; d.amt = clamp01(d.amt + Math.sign(want - d.amt) * dt * (d.kind === 'swing' ? 1.9 : 2.6));
+          d.target = want; d.amt = clamp01(d.amt + Math.sign(want - d.amt) * dt * 2.6);
+        } else {
+          // 通常の扉・両開き扉はすべてタップ／クリックで開閉
+          const want = d.target ?? 0;
+          d.amt = clamp01(d.amt + Math.sign(want - d.amt) * dt * (d.kind === 'swing' ? 2.1 : 2.6));
         }
         if (d.kind === 'swing') d.group.rotation.z = (d.baseRotZ || 0) + (d.swingDir || 1) * (d.fixedSwing != null ? d.fixedSwing : (d.swing || 1)) * d.amt * Math.PI / 2; // 蝶番まわりに90°まで回転(斜め壁/両開き/内開き固定対応)
         else if (d.kind === 'elev' || d.kind === 'elevPocket') {

@@ -9,7 +9,7 @@ import {
   bakeCubes,
   instanceAABB,
 } from './gd.js?v=45';
-import { createDrawers, createDoors, createElevator, drawerRuns } from './interact.js?v=47';
+import { createDrawers, createDoors, createElevator, drawerRuns } from './interact.js?v=48';
 import { buildProps, SOLID_PROP } from './props.js?v=45';
 import { buildFloor5 } from './floor5.js?v=18';
 
@@ -2573,31 +2573,31 @@ function build2FDrawerRoomDetails(world, solids) {
     new THREE.MeshStandardMaterial({ map: posterTex, roughness: 0.72, side: THREE.DoubleSide })
   );
   wallPoster.rotation.x = Math.PI / 2;
-  wallPoster.position.set(-1445, 752.4, 286);
+  wallPoster.position.set(-1445, 752.4, 376);
   world.add(wallPoster);
 
   const whitePanelMat = new THREE.MeshStandardMaterial({ color: 0xeae8e1, roughness: 0.45, metalness: 0.05 });
-  // サーモスタット / コントローラー
+  // サーモスタット / コントローラー (デスク1.5倍化に合わせて上方へ移動)
   const ctrlBox = new THREE.Mesh(new THREE.BoxGeometry(34, 4, 34), whitePanelMat);
-  ctrlBox.position.set(-1445, 753.2, 224);
+  ctrlBox.position.set(-1445, 753.2, 309);
   world.add(ctrlBox);
   const ctrlScreen = new THREE.Mesh(
     new THREE.PlaneGeometry(16, 14),
     new THREE.MeshStandardMaterial({ color: 0x3b4844, roughness: 0.35 })
   );
   ctrlScreen.rotation.x = Math.PI / 2;
-  ctrlScreen.position.set(-1445, 755.5, 226);
+  ctrlScreen.position.set(-1445, 755.5, 311);
   world.add(ctrlScreen);
 
-  // 下段の白いスイッチ/インターホン盤
+  // 下段の白いスイッチ/インターホン盤 (上方へ移動)
   const interBox = new THREE.Mesh(new THREE.BoxGeometry(36, 3.6, 30), whitePanelMat);
-  interBox.position.set(-1445, 753.0, 184);
+  interBox.position.set(-1445, 753.0, 269);
   world.add(interBox);
   const interGrid = new THREE.Mesh(
     new THREE.BoxGeometry(24, 1.0, 18),
     new THREE.MeshStandardMaterial({ color: 0xd5d2cb, roughness: 0.5 })
   );
-  interGrid.position.set(-1445, 755.0, 184);
+  interGrid.position.set(-1445, 755.0, 269);
   world.add(interGrid);
 
   // 共通マテリアル
@@ -2625,59 +2625,74 @@ function build2FDrawerRoomDetails(world, solids) {
   world.add(sheetStack);
   solids.push({ cx: -1477, cy: 814, hw: 48, hh: 61, a: 0, z0: F, z1: F + 120, open: false });
 
-  // 4. PC＆計量デスク (x=-1428..-1042, y=754..848, z=50..126)
-  const deskX0 = -1428;
-  const deskX1 = -1042;
-  const deskW = deskX1 - deskX0; // 386
-  const deskCX = (deskX0 + deskX1) / 2; // -1235
-  const deskD = 92;
-  const deskCY = 754 + deskD / 2; // 800
-  const deskTopZ = F + 76; // 126
+  // 4. PC＆計量デスク (1.5倍サイズ・右側の東壁 x=-876 まで広げて配置)
+  const deskScale = 1.5;
+  const deskOriginX = -1428;
+  const deskOriginY = 754;
+  const deskGroup = new THREE.Group();
+  deskGroup.position.set(deskOriginX, deskOriginY, F);
+  deskGroup.scale.set(deskScale, deskScale, deskScale);
+  world.add(deskGroup);
+
+  const deskW = 368; // 1.5倍で 552 → x:-1428..-876 (東壁 -875.2 にぴったり収容)
+  const deskCX = deskW / 2; // 184
+  const deskD = 92;  // 1.5倍で 138 → y:754..892
+  const deskCY = deskD / 2; // 46
+  const deskTopZ = 76; // 1.5倍で 114 → z:50..164
 
   // 天板 (ダークブラウン木目)
   const deskTop = new THREE.Mesh(new THREE.BoxGeometry(deskW, deskD, 5), darkWoodMat);
   deskTop.position.set(deskCX, deskCY, deskTopZ - 2.5);
-  world.add(deskTop);
+  deskGroup.add(deskTop);
   // 白い幕板 / 前枠
   const deskApron = new THREE.Mesh(new THREE.BoxGeometry(deskW - 4, 8, 11), whiteFrameMat);
   deskApron.position.set(deskCX, deskCY + deskD / 2 - 6, deskTopZ - 10.5);
-  world.add(deskApron);
+  deskGroup.add(deskApron);
   // 背面パネル
   const deskBack = new THREE.Mesh(new THREE.BoxGeometry(deskW - 6, 4, 68), whiteFrameMat);
-  deskBack.position.set(deskCX, 756, F + 34);
-  world.add(deskBack);
+  deskBack.position.set(deskCX, 2, 34);
+  deskGroup.add(deskBack);
 
   // 左右3段袖引き出し (白い側板フレーム + こげ茶前面 + シルバーアーチ取っ手)
   const makePedestal = (px) => {
     const pw = 88, pd = 82, ph = 69;
     const body = new THREE.Mesh(new THREE.BoxGeometry(pw, pd, ph), whiteFrameMat);
-    body.position.set(px, deskCY - 2, F + ph / 2);
-    world.add(body);
+    body.position.set(px, deskCY - 2, ph / 2);
+    deskGroup.add(body);
     for (let i = 0; i < 3; i++) {
-      const dz = F + 12 + i * 22.5;
+      const dz = 12 + i * 22.5;
       const front = new THREE.Mesh(new THREE.BoxGeometry(pw - 6, 3.2, 20), darkWoodMat);
       front.position.set(px, deskCY + pd / 2 - 0.5, dz);
-      world.add(front);
+      deskGroup.add(front);
       const handle = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 22, 10), chromeMat);
       handle.rotation.z = Math.PI / 2;
       handle.position.set(px, deskCY + pd / 2 + 3.0, dz + 2);
-      world.add(handle);
+      deskGroup.add(handle);
       for (const hx of [-8.5, 8.5]) {
         const post = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.2, 1.8), chromeMat);
         post.position.set(px + hx, deskCY + pd / 2 + 1.5, dz + 2);
-        world.add(post);
+        deskGroup.add(post);
       }
     }
   };
-  makePedestal(deskX0 + 48);
-  makePedestal(deskX1 - 48);
-  solids.push({ cx: deskCX, cy: deskCY, hw: deskW / 2, hh: deskD / 2, a: 0, z0: F, z1: deskTopZ + 4, open: false });
+  makePedestal(48);
+  makePedestal(deskW - 48);
+  solids.push({
+    cx: deskOriginX + (deskW * deskScale) / 2,
+    cy: deskOriginY + (deskD * deskScale) / 2,
+    hw: (deskW * deskScale) / 2,
+    hh: (deskD * deskScale) / 2,
+    a: 0,
+    z0: F,
+    z1: F + deskTopZ * deskScale + 4,
+    open: false,
+  });
 
   // 5. 電子カウンティングはかり & クリーム色ボウル (デスク左側、IMG_1580 / IMG_1581)
-  const scaleX = -1360;
+  const scaleX = 68;
   const scaleBase = new THREE.Mesh(new THREE.BoxGeometry(118, 70, 22), blackPlasticMat);
-  scaleBase.position.set(scaleX, 796, deskTopZ + 11);
-  world.add(scaleBase);
+  scaleBase.position.set(scaleX, 42, deskTopZ + 11);
+  deskGroup.add(scaleBase);
   // 傾斜コンソール画面 (シアン液晶 + テンキー)
   const scCanvas = document.createElement('canvas');
   scCanvas.width = 256;
@@ -2713,20 +2728,20 @@ function build2FDrawerRoomDetails(world, solids) {
   scaleTex.colorSpace = THREE.SRGBColorSpace;
   const consoleBox = new THREE.Mesh(new THREE.BoxGeometry(74, 34, 6), blackPlasticMat);
   consoleBox.rotation.x = -0.78;
-  consoleBox.position.set(scaleX - 18, 834, deskTopZ + 18);
-  world.add(consoleBox);
+  consoleBox.position.set(scaleX - 18, 80, deskTopZ + 18);
+  deskGroup.add(consoleBox);
   const consoleFace = new THREE.Mesh(
     new THREE.PlaneGeometry(70, 30),
     new THREE.MeshBasicMaterial({ map: scaleTex })
   );
   consoleFace.rotation.x = Math.PI / 2 - 0.78;
-  consoleFace.position.set(scaleX - 18, 836.2, deskTopZ + 20.2);
-  world.add(consoleFace);
+  consoleFace.position.set(scaleX - 18, 82.2, deskTopZ + 20.2);
+  deskGroup.add(consoleFace);
 
   // ステンレストレイ
   const platter = new THREE.Mesh(new THREE.BoxGeometry(78, 60, 2.5), silverMat);
-  platter.position.set(scaleX + 8, 796, deskTopZ + 23.2);
-  world.add(platter);
+  platter.position.set(scaleX + 8, 42, deskTopZ + 23.2);
+  deskGroup.add(platter);
 
   // クリーム色の計量ボウル (LatheGeometry)
   const bowlPts = [
@@ -2746,8 +2761,8 @@ function build2FDrawerRoomDetails(world, solids) {
     new THREE.MeshStandardMaterial({ color: 0xeae2c2, roughness: 0.36, metalness: 0.04, side: THREE.DoubleSide })
   );
   bowl.rotation.x = Math.PI / 2;
-  bowl.position.set(scaleX + 12, 796, deskTopZ + 24.4);
-  world.add(bowl);
+  bowl.position.set(scaleX + 12, 42, deskTopZ + 24.4);
+  deskGroup.add(bowl);
 
   // 透明計量カップ
   const cup = new THREE.Mesh(
@@ -2755,28 +2770,28 @@ function build2FDrawerRoomDetails(world, solids) {
     new THREE.MeshPhysicalMaterial({ color: 0xe8f0f4, transparent: true, opacity: 0.42, roughness: 0.14, side: THREE.DoubleSide })
   );
   cup.rotation.x = Math.PI / 2;
-  cup.position.set(scaleX - 24, 782, deskTopZ + 34.4);
-  world.add(cup);
+  cup.position.set(scaleX - 24, 28, deskTopZ + 34.4);
+  deskGroup.add(cup);
 
   // 6. コードレス子機・白いモニター台・PCモニター・キーボード・マウス
-  const phoneX = -1288;
+  const phoneX = 140;
   const phoneBase = new THREE.Mesh(new THREE.BoxGeometry(16, 16, 8), blackPlasticMat);
-  phoneBase.position.set(phoneX, 784, deskTopZ + 4);
-  world.add(phoneBase);
+  phoneBase.position.set(phoneX, 30, deskTopZ + 4);
+  deskGroup.add(phoneBase);
   const handset = new THREE.Mesh(new THREE.BoxGeometry(8, 5, 28), blackPlasticMat);
-  handset.position.set(phoneX, 784, deskTopZ + 18);
-  world.add(handset);
+  handset.position.set(phoneX, 30, deskTopZ + 18);
+  deskGroup.add(handset);
 
   // 白いモニター台 (コの字シェルフ)
-  const riserX = -1208;
-  const riserY = 782;
+  const riserX = 212;
+  const riserY = 28;
   const riserTop = new THREE.Mesh(new THREE.BoxGeometry(114, 38, 2.8), whiteFrameMat);
   riserTop.position.set(riserX, riserY, deskTopZ + 18);
-  world.add(riserTop);
+  deskGroup.add(riserTop);
   for (const lx of [-55.5, 55.5]) {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(2.6, 38, 18), whiteFrameMat);
     leg.position.set(riserX + lx, riserY, deskTopZ + 9);
-    world.add(leg);
+    deskGroup.add(leg);
   }
 
   // PCモニター (黒ベゼル + 楕円スタンド)
@@ -2784,20 +2799,20 @@ function build2FDrawerRoomDetails(world, solids) {
   monBase.rotation.x = Math.PI / 2;
   monBase.scale.set(1.2, 1, 0.75);
   monBase.position.set(riserX, riserY, deskTopZ + 20.5);
-  world.add(monBase);
+  deskGroup.add(monBase);
   const monNeck = new THREE.Mesh(new THREE.BoxGeometry(9, 4, 16), blackPlasticMat);
   monNeck.position.set(riserX, riserY - 4, deskTopZ + 28);
-  world.add(monNeck);
+  deskGroup.add(monNeck);
   const monBezel = new THREE.Mesh(new THREE.BoxGeometry(96, 4.2, 56), blackPlasticMat);
   monBezel.position.set(riserX, riserY - 1, deskTopZ + 56);
-  world.add(monBezel);
+  deskGroup.add(monBezel);
   const monScreen = new THREE.Mesh(
     new THREE.PlaneGeometry(90, 50),
     new THREE.MeshStandardMaterial({ color: 0x0c0e11, roughness: 0.16, metalness: 0.35 })
   );
   monScreen.rotation.x = Math.PI / 2;
   monScreen.position.set(riserX, riserY + 1.3, deskTopZ + 56);
-  world.add(monScreen);
+  deskGroup.add(monScreen);
 
   // キーボード
   const kbCanvas = document.createElement('canvas');
@@ -2818,38 +2833,38 @@ function build2FDrawerRoomDetails(world, solids) {
     new THREE.BoxGeometry(72, 24, 2.2),
     [blackPlasticMat, blackPlasticMat, blackPlasticMat, blackPlasticMat, new THREE.MeshStandardMaterial({ map: kbTex, roughness: 0.5 }), blackPlasticMat]
   );
-  keyboard.position.set(riserX - 4, 822, deskTopZ + 1.1);
-  world.add(keyboard);
+  keyboard.position.set(riserX - 4, 68, deskTopZ + 1.1);
+  deskGroup.add(keyboard);
 
   // マウス
   const mouse = new THREE.Mesh(new THREE.SphereGeometry(5.6, 14, 10), blackPlasticMat);
   mouse.scale.set(0.85, 1.35, 0.52);
-  mouse.position.set(riserX + 56, 824, deskTopZ + 1.6);
-  world.add(mouse);
+  mouse.position.set(riserX + 56, 70, deskTopZ + 1.6);
+  deskGroup.add(mouse);
 
   // 白い電源タップ
   const powerStrip = new THREE.Mesh(new THREE.BoxGeometry(28, 12, 5.5), whiteFrameMat);
-  powerStrip.position.set(-1128, 780, deskTopZ + 2.8);
-  world.add(powerStrip);
+  powerStrip.position.set(288, 26, deskTopZ + 2.8);
+  deskGroup.add(powerStrip);
 
   // 7. 黒いアーム式デスクライト (右奥)
-  const lampX = -1086, lampY = 772;
+  const lampX = 326, lampY = 18;
   const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(11, 12, 4, 18), blackPlasticMat);
   lampBase.rotation.x = Math.PI / 2;
   lampBase.position.set(lampX, lampY, deskTopZ + 2);
-  world.add(lampBase);
+  deskGroup.add(lampBase);
   const lampArm1 = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 42, 10), silverMat);
   lampArm1.position.set(lampX - 4, lampY + 3, deskTopZ + 23);
   lampArm1.rotation.set(Math.PI / 2 - 0.12, 0, -0.22);
-  world.add(lampArm1);
+  deskGroup.add(lampArm1);
   const lampArm2 = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 36, 10), blackPlasticMat);
   lampArm2.position.set(lampX - 10, lampY + 12, deskTopZ + 52);
   lampArm2.rotation.set(Math.PI / 2 + 0.35, 0, 0.32);
-  world.add(lampArm2);
+  deskGroup.add(lampArm2);
   const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 11, 18, 16), blackPlasticMat);
   lampShade.position.set(lampX - 14, lampY + 20, deskTopZ + 66);
   lampShade.rotation.set(0.7, 0, -0.35);
-  world.add(lampShade);
+  deskGroup.add(lampShade);
 
   // 8. 卓上カレンダー (右端)
   const calCanvas = document.createElement('canvas');
@@ -2873,18 +2888,18 @@ function build2FDrawerRoomDetails(world, solids) {
     new THREE.PlaneGeometry(34, 28),
     new THREE.MeshStandardMaterial({ map: calTex, roughness: 0.72, side: THREE.DoubleSide })
   );
-  calFront.position.set(-1084, 816, deskTopZ + 12);
+  calFront.position.set(328, 62, deskTopZ + 12);
   calFront.rotation.set(Math.PI / 2 - 0.25, 0, -0.38);
-  world.add(calFront);
+  deskGroup.add(calFront);
   const calBack = new THREE.Mesh(
     new THREE.PlaneGeometry(34, 28),
     new THREE.MeshStandardMaterial({ color: 0xe6e3dc, roughness: 0.78, side: THREE.DoubleSide })
   );
-  calBack.position.set(-1088, 808, deskTopZ + 12);
+  calBack.position.set(324, 54, deskTopZ + 12);
   calBack.rotation.set(Math.PI / 2 + 0.25, 0, -0.38);
-  world.add(calBack);
+  deskGroup.add(calBack);
 
-  // 9. 白フレーム＋黄緑メッシュのオフィスチェア (IMG_1580 / IMG_1478)
+  // 9. 白フレーム＋黄緑メッシュのオフィスチェア (1.5倍サイズ・右側のPC正面へシフト)
   const chairGroup = new THREE.Group();
   const limeMeshMat = new THREE.MeshStandardMaterial({ color: 0xaab446, roughness: 0.85, metalness: 0.02, side: THREE.DoubleSide });
   // 5本脚キャスター
@@ -2935,14 +2950,114 @@ function build2FDrawerRoomDetails(world, solids) {
     armPost.position.set(ax, 20, 56);
     chairGroup.add(armPost);
   }
-  chairGroup.position.set(-1214, 886, F);
+  chairGroup.scale.set(deskScale, deskScale, deskScale);
+  chairGroup.position.set(-1115, 954, F);
   chairGroup.rotation.z = 0.28; // 自然に少し斜め向き
   world.add(chairGroup);
 
   // デスク手元を照らす暖かい補助光（Three.jsワールド単位=メートル指定）
   const deskLight = new THREE.PointLight(0xffe9c2, 2.2, 6.5, 1.5);
-  deskLight.position.set(-1220, 820, 260);
+  deskLight.position.set(-1140, 840, 290);
   world.add(deskLight);
+
+  // 10. 2F 吹き抜け木目壁 (x=-712, y=1721, z=322, +X向き) 鏡面クローム切り文字「LIBRARY」ロゴサイン
+  {
+    const logoW = 148, logoH = 38;
+    const logoY = 1721, logoZ = 322;
+    const makeLibraryTex = (mode) => {
+      const c = document.createElement('canvas');
+      c.width = 1024;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, c.width, c.height);
+      const letters = ['L', 'I', 'B', 'R', 'A', 'R', 'Y'];
+      const xs = [112, 240, 372, 504, 642, 774, 902];
+      const baseY = 186;
+      ctx.font = '500 132px "Times New Roman", Georgia, "Yu Mincho", serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+
+      if (mode === 'shadow') {
+        ctx.fillStyle = 'rgba(18, 10, 6, 0.52)';
+        ctx.filter = 'blur(4px)';
+        for (let i = 0; i < letters.length; i++) ctx.fillText(letters[i], xs[i], baseY);
+        ctx.fillRect(62, baseY - 2, 892, 12);
+      } else if (mode === 'depth') {
+        ctx.fillStyle = '#3c4046';
+        for (let i = 0; i < letters.length; i++) ctx.fillText(letters[i], xs[i], baseY);
+        ctx.fillRect(62, baseY - 3, 892, 11);
+      } else {
+        // 鏡面クロームのリアルな縦反射グラデーション (上:明るめシルバー / 中央:ダーク水平線 / 下:暖色反射)
+        const grad = ctx.createLinearGradient(0, baseY - 108, 0, baseY + 12);
+        grad.addColorStop(0.0, '#ffffff');
+        grad.addColorStop(0.22, '#dce2e8');
+        grad.addColorStop(0.46, '#9098a2');
+        grad.addColorStop(0.56, '#f6f8fa');
+        grad.addColorStop(0.76, '#6a5b50');
+        grad.addColorStop(0.92, '#ebeef2');
+        grad.addColorStop(1.0, '#ffffff');
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 2.2;
+        for (let i = 0; i < letters.length; i++) {
+          ctx.fillText(letters[i], xs[i], baseY);
+          ctx.strokeText(letters[i], xs[i], baseY);
+        }
+        // 全文字を下端で繋ぐクローム横バー
+        const barGrad = ctx.createLinearGradient(0, baseY - 3, 0, baseY + 9);
+        barGrad.addColorStop(0, '#ffffff');
+        barGrad.addColorStop(0.45, '#cfd6dc');
+        barGrad.addColorStop(0.75, '#7c7670');
+        barGrad.addColorStop(1, '#f4f6f8');
+        ctx.fillStyle = barGrad;
+        ctx.fillRect(62, baseY - 3, 892, 11);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return tex;
+    };
+
+    const addLogoPlane = (xPos, yOff, zOff, mat) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(logoW, logoH), mat);
+      // 西壁 x=-712 の東向き (+X): Lが左(+Y側)、Yが右(-Y側)で正立表示
+      m.rotation.set(Math.PI / 2, -Math.PI / 2, 0);
+      m.position.set(xPos, logoY + yOff, logoZ + zOff);
+      world.add(m);
+      return m;
+    };
+    // 1) 木目壁に落ちる立体ドロップシャドウ
+    addLogoPlane(-711.1, -1.0, -1.2, new THREE.MeshBasicMaterial({
+      map: makeLibraryTex('shadow'),
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }));
+    // 2) 切り文字の金属側面・厚みレイヤー
+    addLogoPlane(-710.1, -0.3, -0.3, new THREE.MeshStandardMaterial({
+      map: makeLibraryTex('depth'),
+      transparent: true,
+      alphaTest: 0.2,
+      roughness: 0.35,
+      metalness: 0.75,
+      side: THREE.DoubleSide,
+    }));
+    // 3) 表面の鏡面クローム切り文字
+    addLogoPlane(-708.9, 0, 0, new THREE.MeshStandardMaterial({
+      map: makeLibraryTex('front'),
+      transparent: true,
+      alphaTest: 0.2,
+      roughness: 0.16,
+      metalness: 0.88,
+      emissive: 0x2a2e34,
+      emissiveIntensity: 0.22,
+      side: THREE.DoubleSide,
+    }));
+    // 4) 実寸立体のクローム下端連結バー
+    const libBar = new THREE.Mesh(new THREE.BoxGeometry(2.4, logoW * (892 / 1024), 1.8), chromeMat);
+    libBar.position.set(-710.0, logoY, logoZ - 8.8);
+    world.add(libBar);
+  }
 }
 
 /* ------------------------------------------------------------------ 螺旋階段 手すり・両端の白い段差・円形水盤台座 (IMG_0335 / IMG_0600 / 20.jpeg / 612321759 再現) */
@@ -4941,26 +5056,94 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
   addBox(265, 444, 46, -887.5, 540, Z_CEIL - 23, laboCeilMat);
 
   // --- 10. 3F 西ロビー右側の収納部屋 & 洗面ミニキッチン (IMG_0357 / screenshot_3 再現) ---
-  // 収納部屋ブロック: x=-2635..-2402, y=65..320 (会議室西壁 x=-2400 に密着、南面・西面・北面を白壁仕上げ)
+  // 収納部屋ブロック: x=-2635..-2402, y=65..320 (会議室西壁 x=-2400 に密着、扉開口を開けて内部収納棚を配置)
   const stX0 = -2635, stX1 = -2402, stY0 = 65, stY1 = 320;
   const stW = stX1 - stX0, stD = stY1 - stY0;
   const stCx = (stX0 + stX1) / 2, stCy = (stY0 + stY1) / 2;
-  // 南面・北面・西面の白壁 + 白巾木
-  addBox(stW, 10, lwH, stCx, stY1 - 5, lwCz, laboWhiteWallMat);
-  addBox(stW + 2, 12.5, 12, stCx, stY1 - 5, FL_TOP + 6, laboBaseMat);
-  addBox(stW, 10, lwH, stCx, stY0 + 5, lwCz, laboWhiteWallMat);
-  addBox(stW + 2, 12.5, 12, stCx, stY0 + 5, FL_TOP + 6, laboBaseMat);
-  addBox(10, stD, lwH, stX0 + 5, stCy, lwCz, laboWhiteWallMat);
-  addBox(12.5, stD + 2, 12, stX0 + 5, stCy, FL_TOP + 6, laboBaseMat);
-  // 内部塞ぎ & 当たり判定
-  addBox(stW - 4, stD - 4, 2, stCx, stCy, Z_CEIL - 2, meetingCeilWhiteMat);
-  addSolidBox(stX0 - 2, stX1, stY0 - 2, stY1 + 2, Z0, Z_CEIL);
-
-  // 西面 (x=-2635) の収納扉: IMG_6908_051c6e59.jpeg / 扉2 と同一の濃茶縦木目4パネル両開き扉 + アルミ縦帯
   const stDoorY0 = 84, stDoorY1 = 300, stDoorH = 385;
   const stDoorX = stX0 - 3;
   const stJambW = 5, stHeaderH = 6, stSillH = 2.5;
   const stZ0 = FL_TOP, stZ1 = FL_TOP + stDoorH;
+  // 南面・北面・東奥面・西袖壁(扉開口 y:84..300 を確保)の白壁 + 白巾木
+  addBox(stW, 10, lwH, stCx, stY1 - 5, lwCz, laboWhiteWallMat);
+  addBox(stW + 2, 12.5, 12, stCx, stY1 - 5, FL_TOP + 6, laboBaseMat);
+  addBox(stW, 10, lwH, stCx, stY0 + 5, lwCz, laboWhiteWallMat);
+  addBox(stW + 2, 12.5, 12, stCx, stY0 + 5, FL_TOP + 6, laboBaseMat);
+  addBox(6, stD - 20, lwH, stX1 - 3, stCy, lwCz, laboWhiteWallMat);
+  addBox(8, stD - 20, 12, stX1 - 4, stCy, FL_TOP + 6, laboBaseMat);
+  // 西面: 扉開口(y:84..300, z:FL_TOP..stZ1)を残して南北袖壁と上部垂れ壁のみ配置
+  addBox(10, stDoorY0 - stY0, lwH, stX0 + 5, (stY0 + stDoorY0) / 2, lwCz, laboWhiteWallMat);
+  addBox(12.5, stDoorY0 - stY0, 12, stX0 + 5, (stY0 + stDoorY0) / 2, FL_TOP + 6, laboBaseMat);
+  addBox(10, stY1 - stDoorY1, lwH, stX0 + 5, (stDoorY1 + stY1) / 2, lwCz, laboWhiteWallMat);
+  addBox(12.5, stY1 - stDoorY1, 12, stX0 + 5, (stDoorY1 + stY1) / 2, FL_TOP + 6, laboBaseMat);
+  addBox(10, stDoorY1 - stDoorY0, Z_CEIL - stZ1, stX0 + 5, (stDoorY0 + stDoorY1) / 2, (stZ1 + Z_CEIL) / 2, laboWhiteWallMat);
+  // 室内天井・ダウンライト & 外周壁のみの当たり判定 (中へ覗き込み可能)
+  addBox(stW - 4, stD - 4, 2, stCx, stCy, Z_CEIL - 2, meetingCeilWhiteMat);
+  {
+    const stDlTrim = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 1.4, 16), downlightTrimMat);
+    stDlTrim.rotation.x = Math.PI / 2;
+    stDlTrim.position.set(-2545, stCy, Z_CEIL - 3.6);
+    const stDlDisc = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, 1.8, 16), downlightMat);
+    stDlDisc.rotation.x = Math.PI / 2;
+    stDlDisc.position.set(-2545, stCy, Z_CEIL - 3.9);
+    g.add(stDlTrim, stDlDisc);
+  }
+  addSolidBox(stX0 - 2, stX1, stY1 - 10, stY1 + 2, Z0, Z_CEIL);
+  addSolidBox(stX0 - 2, stX1, stY0 - 2, stY0 + 10, Z0, Z_CEIL);
+  addSolidBox(stX0 - 4, stX0 + 10, stY0, stDoorY0, Z0, Z_CEIL);
+  addSolidBox(stX0 - 4, stX0 + 10, stDoorY1, stY1, Z0, Z_CEIL);
+
+  // 収納部屋内の大型5段スチール収納棚 + 段ボール箱・ファイル・収納ケース
+  {
+    const rackX0 = -2492, rackX1 = -2410, rackY0 = 86, rackY1 = 298;
+    const rackW = rackX1 - rackX0, rackD = rackY1 - rackY0;
+    const rackCx = (rackX0 + rackX1) / 2, rackCy = (rackY0 + rackY1) / 2;
+    const rackH = 330;
+    const rackPostMat = new THREE.MeshStandardMaterial({ color: 0xb6bcc2, roughness: 0.38, metalness: 0.62 });
+    const rackBoardMat = new THREE.MeshStandardMaterial({ color: 0xdcc8a8, roughness: 0.72, metalness: 0.04 });
+    const boxCraftMat = new THREE.MeshStandardMaterial({ color: 0xc29b68, roughness: 0.85 });
+    const boxWhiteMat = new THREE.MeshStandardMaterial({ color: 0xefefe9, roughness: 0.65 });
+    const binNavyMat = new THREE.MeshStandardMaterial({ color: 0x2d4662, roughness: 0.52 });
+    const binderMats = [
+      new THREE.MeshStandardMaterial({ color: 0x2e649c, roughness: 0.55 }),
+      new THREE.MeshStandardMaterial({ color: 0x3b7a54, roughness: 0.55 }),
+      new THREE.MeshStandardMaterial({ color: 0xb84c3e, roughness: 0.55 }),
+      new THREE.MeshStandardMaterial({ color: 0xd4a438, roughness: 0.55 }),
+    ];
+    for (const px of [rackX0 + 3, rackX1 - 3]) {
+      for (const py of [rackY0 + 3, rackCy, rackY1 - 3]) {
+        addBox(5, 5, rackH, px, py, FL_TOP + rackH / 2, rackPostMat);
+      }
+    }
+    const tiers = [FL_TOP + 22, FL_TOP + 96, FL_TOP + 170, FL_TOP + 244, FL_TOP + 318];
+    for (const tz of tiers) {
+      addBox(rackW, rackD, 5, rackCx, rackCy, tz, rackBoardMat);
+    }
+    // 1段目 (最下段): 大型収納コンテナ・段ボール
+    addBox(64, 58, 46, rackCx, 128, tiers[0] + 25.5, binNavyMat);
+    addBox(64, 58, 46, rackCx, 194, tiers[0] + 25.5, binNavyMat);
+    addBox(62, 54, 44, rackCx, 258, tiers[0] + 24.5, boxCraftMat);
+    // 2段目: 書類アーカイブ箱 × 3
+    for (const by of [122, 192, 260]) {
+      addBox(58, 52, 42, rackCx, by, tiers[1] + 23.5, boxWhiteMat);
+      addBox(2, 22, 10, rackCx - 29.5, by, tiers[1] + 28, new THREE.MeshStandardMaterial({ color: 0x3b444c, roughness: 0.6 }));
+    }
+    // 3段目: カラーA4ファイルバインダー列 + 備品箱
+    for (let i = 0; i < 10; i++) {
+      addBox(46, 8.5, 48, rackCx - 4, 104 + i * 11, tiers[2] + 26.5, binderMats[i % binderMats.length]);
+    }
+    addBox(54, 62, 36, rackCx, 256, tiers[2] + 20.5, boxCraftMat);
+    // 4段目: 段ボール箱・備品ボックス
+    addBox(56, 60, 42, rackCx, 128, tiers[3] + 23.5, boxCraftMat);
+    addBox(54, 52, 38, rackCx, 196, tiers[3] + 21.5, boxWhiteMat);
+    addBox(56, 56, 40, rackCx, 258, tiers[3] + 22.5, boxCraftMat);
+    // 5段目 (最上段): ストック用段ボール
+    addBox(54, 64, 38, rackCx, 140, tiers[4] + 21.5, boxCraftMat);
+    addBox(54, 64, 38, rackCx, 232, tiers[4] + 21.5, boxWhiteMat);
+    addSolidBox(rackX0 - 4, stX1, rackY0 - 4, rackY1 + 4, Z0, Z0 + rackH + 20);
+  }
+
+  // 西面 (x=-2635) の収納扉: IMG_6908_051c6e59.jpeg / 扉2 と同一の濃茶縦木目4パネル両開き扉 (タップ/クリック開閉)
   g.add(createDoor2FrameThree(stDoorX, stDoorY0, stDoorY1, stZ0, stZ1, 12, stJambW, stHeaderH, stSillH));
   const stInnerY0 = stDoorY0 + stJambW;
   const stInnerY1 = stDoorY1 - stJambW;
@@ -4969,11 +5152,20 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
   const stLeafZ1 = stZ1 - stHeaderH;
   const stLeafH = stLeafZ1 - stLeafZ0;
   const stCenterZ = (stLeafZ0 + stLeafZ1) / 2;
+  const stDoorAabb = {
+    minx: stDoorX - 8, maxx: stDoorX + 8,
+    miny: stDoorY0, maxy: stDoorY1,
+    z0: Z0, z1: stZ1,
+    cx: stDoorX, cy: (stDoorY0 + stDoorY1) / 2,
+  };
+  const stDoorCenter = { x: stDoorX, y: (stDoorY0 + stDoorY1) / 2 };
+  const stDoorNrm = { x: -1, y: 0 };
   const stLeafL = createDoor2LeafThree(stLeafW, stLeafH, 8, stCenterZ, 1);
   stLeafL.position.set(stDoorX - 1, stInnerY0, 0);
   const stLeafR = createDoor2LeafThree(stLeafW, stLeafH, 8, stCenterZ, -1);
   stLeafR.position.set(stDoorX - 1, stInnerY1, 0);
-  g.add(stLeafL, stLeafR);
+  doorDefs.push({ group: stLeafL, kind: 'swing', swingDir: 1, fixedSwing: 1, center: stDoorCenter, nrm: stDoorNrm, aabb: stDoorAabb });
+  doorDefs.push({ group: stLeafR, kind: 'swing', swingDir: -1, fixedSwing: 1, center: stDoorCenter, nrm: stDoorNrm, aabb: stDoorAabb });
 
   // 右奥の洗面・ミニキッチンカウンター (x=-2462..-2402, y=-172..48, IMG_0357 右奥)
   const cabGlossMat = new THREE.MeshStandardMaterial({ color: 0x1e2526, roughness: 0.2, metalness: 0.38, side: THREE.DoubleSide });
@@ -5126,6 +5318,10 @@ function build3FSouthConferenceRoom(world, solids) {
   addBox(X1 - dX1, 3.2, H, (dX1 + X1) / 2, Y0 + 1.8, CZ, wallWhiteMat);
   addBox(X1 - dX1, 4.5, 12, (dX1 + X1) / 2, Y0 + 2.4, FL + 6, baseMat);
   addBox(dX1 - dX0, 3.2, CEIL - dTop, (dX0 + dX1) / 2, Y0 + 1.8, (dTop + CEIL) / 2, wallWhiteMat);
+  // 北東角の隙間塞ぎ: 東壁柱(x=-835..-717, y=831..)を北側(左方向)へ y=758 まで面一延長
+  addBox(118, 74, H, (-835 + -717) / 2, (758 + 832) / 2, CZ, wallWhiteMat);
+  addBox(4.5, 68, 12, X1 - 0.5, (Y0 + 832) / 2, FL + 6, baseMat);
+  addSolidBox(-837, -717, 758, 833, FL, CEIL);
 
   // 北壁スイッチ・リモコン盤 (ドア西横 x=-1350, 46_c69de8d6 右端再現)
   addBox(22, 3, 24, -1355, Y0 + 4.5, FL + 150, new THREE.MeshStandardMaterial({ color: 0xf7f7f4, roughness: 0.45 }));
@@ -5214,23 +5410,23 @@ function build3FSouthConferenceRoom(world, solids) {
   const tvFrameMat = new THREE.MeshStandardMaterial({ color: 0x131518, roughness: 0.32, metalness: 0.30 });
   const tvLeftMat = new THREE.MeshStandardMaterial({ map: tvScreenTex, roughness: 0.18, metalness: 0.22, side: THREE.DoubleSide });
   const tvOffMat = new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.14, metalness: 0.38, side: THREE.DoubleSide });
-  const tvZ = FL + 278, tvW = 290, tvH = 166;
-  // 左TV (南 y=1797) & 右TV (北 y=1503)
-  for (const [tvY, mat] of [[1797, tvLeftMat], [1503, tvOffMat]]) {
+  const tvZ = FL + 312, tvW = 435, tvH = 249;
+  // 左TV (南 y=1872) & 右TV (北 y=1428) — 1.5倍サイズ (290x166 → 435x249)
+  for (const [tvY, mat] of [[1872, tvLeftMat], [1428, tvOffMat]]) {
     addBox(6, tvW, tvH, X0 + 10, tvY, tvZ, tvFrameMat);
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(tvW - 10, tvH - 10), mat);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(tvW - 12, tvH - 12), mat);
     scr.rotation.set(Math.PI / 2, -Math.PI / 2, 0);
     scr.position.set(X0 + 13.6, tvY, tvZ);
     g.add(scr);
   }
-  // 中央シルバーマウント柱 + 2段クリアガラス棚 + カメラ/STB
+  // 中央シルバーマウント柱 + 2段クリアガラス棚 + カメラ/STB (大型TV下端に干渉しない高さへ調整)
   const shelfGlassMat = new THREE.MeshStandardMaterial({ color: 0xcbe2de, transparent: true, opacity: 0.44, roughness: 0.10, metalness: 0.35, side: THREE.DoubleSide });
-  addBox(12, 28, 132, X0 + 12, 1650, FL + 148, silverMat);
-  addBox(42, 118, 3, X0 + 26, 1650, FL + 128, shelfGlassMat);
-  addBox(42, 118, 3, X0 + 26, 1650, FL + 174, shelfGlassMat);
-  addBox(30, 82, 10, X0 + 25, 1650, FL + 181, darkMetalMat); // STB/BDプレーヤー
+  addBox(12, 28, 124, X0 + 12, 1650, FL + 124, silverMat);
+  addBox(42, 118, 3, X0 + 26, 1650, FL + 108, shelfGlassMat);
+  addBox(42, 118, 3, X0 + 26, 1650, FL + 150, shelfGlassMat);
+  addBox(30, 82, 10, X0 + 25, 1650, FL + 157, darkMetalMat); // STB/BDプレーヤー
   const camBody = new THREE.Mesh(new THREE.SphereGeometry(9, 14, 10), darkMetalMat);
-  camBody.position.set(X0 + 22, 1650, FL + 195);
+  camBody.position.set(X0 + 22, 1650, FL + 171);
   g.add(camBody);
 
   // 左奥コーナーの白収納キャビネット + 機器類 (IMG_2436)
@@ -12208,6 +12404,11 @@ async function init() {
       floor5.onHit(f5Hits[0].object);
       return true;
     }
+    const doorHits = raycaster.intersectObjects(doors.pickables, false);
+    if (doorHits.length && doorHits[0].distance < 12) {
+      doors.toggleHit(doorHits[0].object, P);
+      return true;
+    }
     return false;
   }
 
@@ -12386,7 +12587,9 @@ async function init() {
   const endMouseLook = () => { draggingLook = false; };
   window.addEventListener('pointerup', endMouseLook);
   window.addEventListener('pointercancel', endMouseLook);
+  let lastTouchTapAt = 0;
   renderer.domElement.addEventListener('click', (e) => {
+    if (performance.now() - lastTouchTapAt < 450) return;
     if (document.pointerLockElement === renderer.domElement) {
       interactAt(0, 0);
       return;
@@ -12415,8 +12618,8 @@ async function init() {
   });
 
   // ジョイスティック操作 (PCのマウス/タッチ両対応 & 歩行/運転共通)
-  const joy = { id: null, sx: 0, sy: 0, x: 0, y: 0 };
-  let lookId = null, lookLX = 0, lookLY = 0;
+  const joy = { id: null, sx: 0, sy: 0, x: 0, y: 0, moved: 0, isTouch: false };
+  let lookId = null, lookLX = 0, lookLY = 0, lookMoved = 0;
   function updateStickFromClient(cx, cy) {
     const dx = Math.max(-44, Math.min(44, cx - joy.sx));
     const dy = Math.max(-44, Math.min(44, cy - joy.sy));
@@ -12428,6 +12631,8 @@ async function init() {
     joy.id = null;
     joy.x = 0;
     joy.y = 0;
+    joy.moved = 0;
+    joy.isTouch = false;
     if (stickEl) stickEl.style.transform = '';
   }
   function hasTouchId(touchList, id) {
@@ -12449,6 +12654,7 @@ async function init() {
       joy.id = `ptr:${e.pointerId}`;
       joy.sx = rect.left + rect.width / 2;
       joy.sy = rect.top + rect.height / 2;
+      joy.isTouch = false;
       joystickEl.setPointerCapture?.(e.pointerId);
       updateStickFromClient(e.clientX, e.clientY);
     });
@@ -12477,31 +12683,54 @@ async function init() {
         joy.id = t.identifier;
         joy.sx = t.clientX;
         joy.sy = t.clientY;
+        joy.moved = 0;
+        joy.isTouch = true;
       } else if (lookId === null) {
         lookId = t.identifier;
         lookLX = t.clientX;
         lookLY = t.clientY;
+        lookMoved = 0;
       }
     }
   }, { passive: true });
   window.addEventListener('touchmove', (e) => {
     for (const t of e.changedTouches) {
       if (t.identifier === joy.id) {
+        joy.moved = Math.max(joy.moved, Math.hypot(t.clientX - joy.sx, t.clientY - joy.sy));
         updateStickFromClient(t.clientX, t.clientY);
       } else if (t.identifier === lookId) {
-        P.yaw -= (t.clientX - lookLX) * 0.0052;
-        P.pitch = Math.max(-1.35, Math.min(1.35, P.pitch - (t.clientY - lookLY) * 0.0052));
+        const dx = t.clientX - lookLX;
+        const dy = t.clientY - lookLY;
+        lookMoved += Math.hypot(dx, dy);
+        P.yaw -= dx * 0.0052;
+        P.pitch = Math.max(-1.35, Math.min(1.35, P.pitch - dy * 0.0052));
         lookLX = t.clientX;
         lookLY = t.clientY;
       }
     }
   }, { passive: true });
   const endTouch = (e) => {
+    const isCancel = e.type === 'touchcancel';
     for (const t of e.changedTouches) {
       if (t.identifier === joy.id) {
+        const tapOk = !isCancel && joy.isTouch && joy.moved < 10;
         resetStick();
+        if (tapOk) {
+          lastTouchTapAt = performance.now();
+          const nx = (t.clientX / window.innerWidth) * 2 - 1;
+          const ny = -(t.clientY / window.innerHeight) * 2 + 1;
+          interactAt(nx, ny);
+        }
       } else if (t.identifier === lookId) {
+        const tapOk = !isCancel && lookMoved < 10;
         lookId = null;
+        lookMoved = 0;
+        if (tapOk) {
+          lastTouchTapAt = performance.now();
+          const nx = (t.clientX / window.innerWidth) * 2 - 1;
+          const ny = -(t.clientY / window.innerHeight) * 2 + 1;
+          interactAt(nx, ny);
+        }
       }
     }
     reconcileTouches(e.touches);
