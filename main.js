@@ -11,7 +11,7 @@ import {
 } from './gd.js?v=45';
 import { createDrawers, createDoors, createElevator, drawerRuns } from './interact.js?v=46';
 import { buildProps, SOLID_PROP } from './props.js?v=45';
-import { buildFloor5 } from './floor5.js?v=11';
+import { buildFloor5 } from './floor5.js?v=17';
 
 const GROUND_1F = -490;
 const FLOOR_2F = 60;
@@ -4252,21 +4252,23 @@ function buildWestSwitchbackStairwell(world, getTex, floorBoxes, solids) {
   addSolid(-3534, XW, YN, 340, FLOORS[0], FLOORS[1]);
 
   // --- 2F〜5F 各階ランディング (1F=グレー, 2F=オレンジ系, 3F=緑, 4F/5F=水色) ---
+  const YS5 = 540; // 5F階段室南壁内面 (5Fトレーニングルーム北壁 y=560 の裏に綺麗に収める)
   const landingMatKeys = ['bluegray', 'terracotta', 'lime', 'blue', 'blue'];
   for (let f = 1; f < FLOORS.length; f++) {
     const zTop = FLOORS[f];
     const mat = vinylMats[landingMatKeys[f]];
+    const ysFloor = f === 4 ? YS5 : YS;
     // 東扉踊り場 (2F〜5F 東ドア y:27..220 の直前)
     addBox(XE - DX1, YLAND - YDOOR_N, SLAB_T, (XE + DX1) / 2, (YDOOR_N + YLAND) / 2, zTop - SLAB_T / 2, mat);
     addFloorBox(DX1 - 2, XE + 4, YDOOR_N - 2, YLAND + 2, zTop);
-    // 南側全面折り返し踊り場 (y:240..650、東踊り場⇔西階段登り口を繋ぐ)
-    addBox(XE - XW, YS - YLAND, SLAB_T, (XE + XW) / 2, (YLAND + YS) / 2, zTop - SLAB_T / 2, mat);
-    addFloorBox(XW - 2, XE + 4, YLAND - 2, YS + 2, zTop);
-    // 踊り場下面の白い天井面
+    // 南側全面折り返し踊り場 (2F〜4Fは y:240..650、5Fはトレーニングルーム四角化に合わせて y:240..540)
+    addBox(XE - XW, ysFloor - YLAND, SLAB_T, (XE + XW) / 2, (YLAND + ysFloor) / 2, zTop - SLAB_T / 2, mat);
+    addFloorBox(XW - 2, XE + 4, YLAND - 2, ysFloor + 2, zTop);
+    // 踊り場下面の白い天井面 (4F階段室の天井欠損防止のため y:240..650 まで全面カバー)
     addBox(XE - DX1, YLAND - YDOOR_N, 2.2, (XE + DX1) / 2, (YDOOR_N + YLAND) / 2, zTop - SLAB_T - 1.1, plasterMat);
     addBox(XE - XW, YS - YLAND, 2.2, (XE + XW) / 2, (YLAND + YS) / 2, zTop - SLAB_T - 1.1, plasterMat);
     // 南壁巾木
-    addBox(XE - XW, 2.5, 13, (XE + XW) / 2, YS - 1.2, zTop + 6.5, baseboardMat);
+    addBox(XE - XW, 2.5, 13, (XE + XW) / 2, ysFloor - 1.2, zTop + 6.5, baseboardMat);
     // 東扉踊り場の横長蛍光灯＋階表示
     const labelDown = `▼${f}`;
     const labelUp = f < 4 ? `${f + 1}▲` : '';
@@ -4282,25 +4284,26 @@ function buildWestSwitchbackStairwell(world, getTex, floorBoxes, solids) {
   // --- 4F 東ドア上部の垂れ壁 (z:1318..1500) 補完 ---
   addBox(50, 175, 182, -2901, 123.5, 1409, plasterMat);
 
-  // --- 5F 階段室外壁 & 天井 (z:1500..1980) ---
+  // --- 5F 階段室外壁 & 天井 (z:1500..1980、南端 YS5=540 でトレーニングルーム北壁 y=560 と干渉ゼロ) ---
   const Z5_TOP = 1980;
   const H5 = Z5_TOP - 1500;
   const Z5_MID = 1500 + H5 / 2;
+  const YS5_OUT = YS5 + 16; // 556 (トレーニングルーム北壁中心560の北側に密着)
   // 北壁・西壁・南壁
   addBox(XE - XW + 80, 40, H5, (XE + XW) / 2, YN - 20, Z5_MID, plasterMat);
   addSolid(XW - 40, XE + 40, YN - 40, YN, 1500, Z5_TOP);
-  addBox(40, YS - YN + 80, H5, XW - 20, (YN + YS) / 2, Z5_MID, plasterMat);
-  addSolid(XW - 40, XW, YN - 40, YS + 40, 1500, Z5_TOP);
-  addBox(XE - XW + 80, 40, H5, (XE + XW) / 2, YS + 20, Z5_MID, plasterMat);
-  addSolid(XW - 40, XE + 40, YS, YS + 40, 1500, Z5_TOP);
+  addBox(40, YS5_OUT - (YN - 40), H5, XW - 20, (YN - 40 + YS5_OUT) / 2, Z5_MID, plasterMat);
+  addSolid(XW - 40, XW, YN - 40, YS5_OUT, 1500, Z5_TOP);
+  addBox(XE - XW + 80, 16, H5, (XE + XW) / 2, YS5 + 8, Z5_MID, plasterMat);
+  addSolid(XW - 40, XE + 40, YS5, YS5_OUT, 1500, Z5_TOP);
   // 東壁 (5F ドア y:57..220, z:1510..1818 を開口)
   addBox(50, 57 - YN, H5, XE + 25, (YN + 57) / 2, Z5_MID, plasterMat);
   addSolid(XE, XE + 50, YN, 57, 1500, Z5_TOP);
-  addBox(50, YS - 220, H5, XE + 25, (220 + YS) / 2, Z5_MID, plasterMat);
-  addSolid(XE, XE + 50, 220, YS, 1500, Z5_TOP);
+  addBox(50, YS5_OUT - 220, H5, XE + 25, (220 + YS5_OUT) / 2, Z5_MID, plasterMat);
+  addSolid(XE, XE + 50, 220, YS5_OUT, 1500, Z5_TOP);
   addBox(50, 163, Z5_TOP - 1818, XE + 25, 138.5, (1818 + Z5_TOP) / 2, plasterMat);
   // 天井スラブ
-  addBox(XE - XW + 40, YS - YN + 40, 18, (XE + XW) / 2, (YN + YS) / 2, Z5_TOP + 9, plasterMat);
+  addBox(XE - XW + 40, YS5_OUT - (YN - 20), 18, (XE + XW) / 2, (YN - 20 + YS5_OUT) / 2, Z5_TOP + 9, plasterMat);
 
   // --- 4つの折り返しフライト (1F→2F, 2F→3F, 3F→4F, 4F→5F) ---
   // 北側折り返しワインダー4段の正確な多角形 (中心 pivot = (DIV_CX, YWIND))
@@ -6312,7 +6315,9 @@ async function init() {
     }
 
     // === 南面1F〜3F全体（辺ごと）を上部 y=2558 → 下部 y=2465 へ緩やかに内側傾斜 & 室内側白壁を木目へ統一 ===
-    // 1) 左翼2F〜4F白壁 (x:-3700..-325, y:2550..2750, z:0..1500): 左翼 -3700..-875 のみ残し、右側(-875..-325)は傾斜南壁グループへ統合
+    // 1) 左翼2F〜4F白壁 (x:-3700..-325, y:2550..2750, z:0..1500):
+    //    2F〜3F (z:0..1000) は車庫・2F/3F外観として x:-3700..-875 (y:2550..2750) を維持し、
+    //    4F (z:1000..1500) も3F外壁と完全面一の y=2750 (x:-3649..-875) に揃えて斜め壁角(-875,2750)と接続
     if (
       n === '黒壁白壁' &&
       Math.abs(inst.x - (-3700)) < 10 &&
@@ -6320,7 +6325,9 @@ async function init() {
       inst.w >= 3300 &&
       inst.d >= 1450
     ) {
-      staticCubes.push({ ...inst, x: -3700, w: 2825 }); // 左翼 -3700..-875 (y:2550..2750)
+      staticCubes.push({ ...inst, x: -3700, w: 2825, z: 0, d: 1000 });                          // 2F〜3F 左翼 -3700..-875 (y:2550..2750)
+      staticCubes.push({ ...inst, angle: 0, x: -3649, w: 2774, y: 2726, h: 24, z: 1000, d: 500 }); // 4F 南外壁 -3649..-875 (y:2726..2750, 3Fと面一)
+      staticCubes.push({ ...inst, angle: 0, x: -3649, w: 76, y: 2550, h: 200, z: 1000, d: 500 });  // 4F 西端接続壁 (-3649..-3573, y:2550..2750)
       continue;
     }
     // 1b) 左翼2F床 (idx:15 x:-3500..-875, y:700..2625, z:0..50) の東端を白返し壁(x=-874.5)の内側 x=-876 で止める
@@ -6392,7 +6399,11 @@ async function init() {
       continue;
     }
     if (n === '黒壁白壁' && Math.abs(inst.x - (-835)) < 10 && Math.abs(inst.y - 2095) < 10 && Math.abs(inst.z - 500) < 5 && inst.d >= 950) {
-      staticCubes.push({ ...inst, h: 427 }); // 3F〜4F y:2095..2522
+      staticCubes.push({ ...inst, h: 427, z: 500, d: 500 });  // 3Fのみ維持 (4Fの窓右横の不要柱は撤去)
+      continue;
+    }
+    if (n === 'wood' && Math.abs(inst.x - (-837)) < 10 && Math.abs(inst.y - 2193) < 10 && Math.abs((inst.angle || 0) - 90) < 3 && Math.abs(inst.z - 500) < 5 && inst.d >= 950) {
+      staticCubes.push({ ...inst, z: 500, d: 500 });          // 3Fのみ維持 (4Fの柱付属木目板も撤去)
       continue;
     }
     if (n === 'wood' && Math.abs(inst.x - (-859)) < 10 && Math.abs(inst.y - 2458) < 10 && Math.abs((inst.angle || 0) - 90) < 3) {
@@ -7424,6 +7435,18 @@ async function init() {
     tR.position.set(evOuterR - 1, 27, midZ);
     world.add(tR);
 
+    // 3F (z:850..1000) / 4F (z:1350..1500) エレベーター枠上部の隙間を廊下白壁と同色・同厚 (y:-54..25) で埋める
+    if (idx === 2 || idx === 3) {
+      const ceilZ = idx === 2 ? 1000 : 1500;
+      const hdrH = ceilZ - (z1 - 2);
+      if (hdrH > 1) {
+        const hdrMat = new THREE.MeshStandardMaterial({ color: 0xdcded8, roughness: 0.85, metalness: 0.02, side: THREE.DoubleSide });
+        const hdrMesh = new THREE.Mesh(new THREE.BoxGeometry(evOuterR - evOuterL, 79, hdrH), hdrMat);
+        hdrMesh.position.set((evOuterL + evOuterR) / 2, -14.5, z1 - 2 + hdrH / 2);
+        world.add(hdrMesh);
+      }
+    }
+
     // 呼び出しスイッチ盤 (廊下白壁 y=25 の扉右横 x=-232、IMG_0349再現)
     const grp = new THREE.Group();
     const callX = -232;
@@ -7958,6 +7981,8 @@ async function init() {
       post.position.set(px, py, zFloor + h / 2);
       world.add(post);
     }
+    // ベランダ柵の落下防止当たり判定 (端の支柱と壁との微小な隙間もすり抜けないよう +12 余裕を確保)
+    solids.push({ cx: mx, cy: my, hw: len / 2 + 12, hh: 10, a: ang, z0: zFloor, z1: zFloor + h + 60, open: false });
   };
   const addUmbrella = (ux, uy, uz, radius = 210, poleH = 310) => {
     const umbPole = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, poleH, 10), extCorniceDarkMat);
@@ -7994,29 +8019,40 @@ async function init() {
   addExtPlaneX(180, 480, 198, 1310, 1740, roughBlackMatX);
   addExtClad(16, 180, 18, 206, 1310, 1989, extTrimWhiteMat);
 
-  // 3) 5F 屋根上面スラブ（左端トレーニングルーム南飛び出し y=1520 & 太くした白壁カベ角 x=200 に一致: 屋外テラス上・4F三角ベランダ上は開放）
+  // 3) 5F 屋根上面スラブ（左端トレーニングルーム四角化 y=550..1520 & 太くした白壁カベ角 x=200 に一致: 屋外テラス上・4F三角ベランダ上は開放）
   addPolyDeck(
-    [[-3572, 676], [-2886, 676], [-2886, -556], [2302.4, -556], [2302.4, 1400], [200, 1400], [200, 1220], [-2220, 1220], [-2220, 1520], [-3572, 1520]],
+    [[-3572, 550], [-2886, 550], [-2886, -556], [2302.4, -556], [2302.4, 1400], [200, 1400], [200, 1220], [-2220, 1220], [-2220, 1520], [-3572, 1520]],
     1986,
     14,
     extSoffitMat
   );
 
-  // 4) 5F ポリゴン床 (4F三角ベランダ上には床を作らない) + 西側〜南側オープンテラス
-  addPolyDeck([[-1130, 676], [1425, 676], [1425, 1400], [200, 1400], [-1130, 2552]], 1510, 10, deckMat5);
-  addPolyDeck([[-3573, 676], [-1130, 676], [-1130, 2552], [-3573, 2552]], 1511.5, 10, deckMat5);
-  // 5F 歩行判定AABB（西側・南側・斜めテラス全域をシームレスにカバー）
-  floorBoxes.push({ cx: (-3573 + -1130) / 2, cy: (676 + 2552) / 2, hw: (-1130 - -3573) / 2, hh: (2552 - 676) / 2, a: 0, top: 15.115 });
-  floorBoxes.push({ cx: (-1130 + 1425) / 2, cy: (676 + 1400) / 2, hw: (1425 - -1130) / 2, hh: (1400 - 676) / 2, a: 0, top: 15.10 });
-  floorBoxes.push({ cx: -1005, cy: 1865, hw: 125, hh: 465, a: 0, top: 15.10 });
-  floorBoxes.push({ cx: -750, cy: 1752, hw: 130, hh: 352, a: 0, top: 15.10 });
-  floorBoxes.push({ cx: -490, cy: 1640, hw: 130, hh: 240, a: 0, top: 15.10 });
-  floorBoxes.push({ cx: -230, cy: 1528, hw: 130, hh: 128, a: 0, top: 15.10 });
-  floorBoxes.push({ cx: 50, cy: 1450, hw: 150, hh: 55, a: 0, top: 15.10 });
-  // 5F 屋外テラス外周フェンス (西 y:1520..2552・南・斜め南東辺の一本構成)
-  addRailSeg(-3573, 1520, -3573, 2552, 1511.5);
-  addRailSeg(-3573, 2552, -1130, 2552, 1511.5);
-  addRailSeg(-1130, 2552, 200, 1400, 1511.5);
+  // 4) 5F ポリゴン床 (4F三角ベランダ上には床を作らない) + 西側〜南側オープンテラス (3F/4F外壁 y=2750・角(-875,2750)と面一)
+  addPolyDeck([[-875, 676], [1425, 676], [1425, 1400], [200, 1400], [-875, 2750]], 1510, 10, deckMat5);
+  addPolyDeck([[-3573, 676], [-875, 676], [-875, 2750], [-3573, 2750]], 1511.5, 10, deckMat5);
+  // 5F 歩行判定AABB（西側・南側・斜めテラス全域を細かい連続短冊で隙間ゼロにカバー）
+  floorBoxes.push({ cx: (-3573 + -875) / 2, cy: (676 + 2750) / 2, hw: (-875 - -3573) / 2, hh: (2750 - 676) / 2, a: 0, top: 15.115 });
+  floorBoxes.push({ cx: (-875 + 1425) / 2, cy: (676 + 1400) / 2, hw: (1425 - -875) / 2, hh: (1400 - 676) / 2, a: 0, top: 15.10 });
+  for (let i = 0; i < 24; i++) {
+    const t0 = i / 24;
+    const t1 = (i + 1) / 24;
+    const sx0 = -875 + (200 - -875) * t0;
+    const sx1 = -875 + (200 - -875) * t1;
+    const yMax = 2750 + (1400 - 2750) * t0 + 10; // 斜め手すり線まで余白込みで隙間なくカバー
+    const yMin = 1390;
+    floorBoxes.push({
+      cx: (sx0 + sx1) / 2,
+      cy: (yMin + yMax) / 2,
+      hw: (sx1 - sx0) / 2 + 8,
+      hh: (yMax - yMin) / 2,
+      a: 0,
+      top: 15.10,
+    });
+  }
+  // 5F 屋外テラス外周フェンス (西 y:1520..2750・南 y=2750・斜め南東辺 (-875,2750)->(200,1400) の一本構成)
+  addRailSeg(-3573, 1520, -3573, 2750, 1511.5);
+  addRailSeg(-3573, 2750, -875, 2750, 1511.5);
+  addRailSeg(-875, 2750, 200, 1400, 1511.5);
   // 5F 室内(中央ムラサキ部屋・男女更衣室・ラウンジバー・キッチン・トレーニングルーム) & 西側テラス詳細
   const floor5 = buildFloor5({
     world,
@@ -8181,13 +8217,12 @@ async function init() {
     solids.push({ cx: (-875 + 1464) / 2, cy: SOUTH_Y_BOT + 62, hw: (1464 - (-875)) / 2, hh: 12, a: 0, z0: 500, z1: 1000, open: false });
   }
 
-  // 左翼突出部 (y=2751.4) から緩やか傾斜した南壁 (y=2465→2558) への東向き白返し壁 (x=-874.5, z:-500..1500)
+  // 左翼突出部 (y=2751.4) から緩やか傾斜した南壁 (y=2465→2558) への東向き白返し壁 (x=-874.5, z:-500..1000: 3F上端まで)
   {
     const cheekSh = new THREE.Shape();
     cheekSh.moveTo(SOUTH_Y_BOT, -500);
     cheekSh.lineTo(2751.4, -500);
-    cheekSh.lineTo(2751.4, 1500);
-    cheekSh.lineTo(SOUTH_Y_TOP, 1500);
+    cheekSh.lineTo(2751.4, 1000);
     cheekSh.lineTo(SOUTH_Y_TOP, 1000);
     cheekSh.closePath();
     const cheekMesh = new THREE.Mesh(new THREE.ShapeGeometry(cheekSh), entranceWallMat);
@@ -8196,12 +8231,59 @@ async function init() {
     cheekMesh.position.set(-874.5, 0, 0);
     world.add(cheekMesh);
   }
-  // 3F上端の濃チャコール笠木ライン（正面エントランス側・南側 y=2555）
-  addExtClad(2344, 24, 22, (-875 + 1469) / 2, 2555, 1004, extCorniceDarkMat);
+  // 3F上端の濃チャコール笠木ライン（正面エントランス側・南側 y=2555 / 4F斜め壁外側面 x=-706 で止めて室内貫通を防止）
+  addExtClad(2175, 24, 22, (-706 + 1469) / 2, 2555, 1004, extCorniceDarkMat);
   addExtClad(24, 1170, 22, 1462, (1396 + 2566) / 2, 1004, extCorniceDarkMat);
 
-  // ===== 青丸: 4F 南東「三角形のベランダ」（南端を後退した壁ライン y=2552 に揃え、5F左側フェンス直下 (-1130,2552)->(200,1400) と一致） =====
-  addPolyDeck([[200, 1400], [1460, 1400], [1460, 2552], [-1130, 2552]], 1011.5, 10, deckMat4);
+  // ===== 青丸: 4F 南東「三角形のベランダ」（南端 y=2552、斜め壁外側面 x=-703 の手前で床・柵を綺麗に止める） =====
+  addPolyDeck([[200, 1400], [1460, 1400], [1460, 2552], [-706, 2552]], 1011.5, 10, deckMat4);
+  // 4F 室内南拡張床 (y:2550..2740, x:-3573..-875) + 角の三角床 ((-875,2550)-(-718,2550)-(-875,2750))
+  // 周囲の4F床([1645] 屋根: proc:walnut, 256GD周期)と完全に同じ木目・スケール・位相に合わせる
+  {
+    const wBase = getTex('proc:walnut');
+    const wTex = wBase && typeof wBase.clone === 'function' ? wBase.clone() : wBase;
+    if (wTex) {
+      wTex.wrapS = wTex.wrapT = THREE.RepeatWrapping;
+      wTex.repeat.set(1, 1);
+      wTex.needsUpdate = true;
+    }
+    const f4WalnutMat = new THREE.MeshStandardMaterial({
+      map: wTex,
+      roughness: 0.78,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    });
+    const add4FWalnutPoly = (pts, zTop, thick) => {
+      const sh = new THREE.Shape();
+      sh.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]);
+      sh.closePath();
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: thick, bevelEnabled: false });
+      const pos = geo.getAttribute('position');
+      const uv = geo.getAttribute('uv');
+      for (let i = 0; i < pos.count; i++) {
+        uv.setXY(i, (pos.getX(i) - (-3657)) / 256, -(pos.getY(i) - 724) / 256);
+      }
+      uv.needsUpdate = true;
+      const m = new THREE.Mesh(geo, f4WalnutMat);
+      m.position.z = zTop - thick;
+      world.add(m);
+    };
+    add4FWalnutPoly([[-3573, 2550], [-875, 2550], [-875, 2750], [-3573, 2750]], 1010, 10);
+    add4FWalnutPoly([[-875, 2550], [-718, 2550], [-875, 2750]], 1010, 10);
+    // 屋外から見上げた時の下面(軒裏 z:996..1000)のみ白仕上げ
+    addPolyDeck([[-875, 2550], [-718, 2550], [-875, 2750]], 1000, 4, entranceWallMat);
+  }
+  floorBoxes.push({ cx: (-3573 + -875) / 2, cy: (2550 + 2740) / 2, hw: (-875 - -3573) / 2, hh: (2740 - 2550) / 2, a: 0, top: 10.10 });
+  for (let i = 0; i < 6; i++) {
+    const t0 = i / 6;
+    const t1 = (i + 1) / 6;
+    const sx0 = -875 + (-718 - -875) * t0;
+    const sx1 = -875 + (-718 - -875) * t1;
+    const yMax = 2750 + (2550 - 2750) * t0 + 8;
+    const yMin = 2545;
+    floorBoxes.push({ cx: (sx0 + sx1) / 2, cy: (yMin + yMax) / 2, hw: (sx1 - sx0) / 2 + 6, hh: (yMax - yMin) / 2, a: 0, top: 10.10 });
+  }
   // 歩行判定用AABB (ベランダ全域＋ドア敷居付近をカバー)
   floorBoxes.push({ cx: 1120, cy: 2240, hw: 330, hh: 300, a: 0, top: 10.115 });
   floorBoxes.push({ cx: 550, cy: 2380, hw: 440, hh: 165, a: 0, top: 10.115 });
@@ -8209,12 +8291,12 @@ async function init() {
   floorBoxes.push({ cx: 567.5, cy: 1975, hw: 360, hh: 360, a: 0, top: 10.115 });
   floorBoxes.push({ cx: 220, cy: 1920, hw: 520, hh: 520, a: 0, top: 10.115 });
   floorBoxes.push({ cx: -380, cy: 2240, hw: 440, hh: 300, a: 0, top: 10.115 });
-  // 外周シルバー手すり (東側 y:1400..2552・南側 x:1460..-875)
+  // 外周シルバー手すり (東側 y:1400..2552・南側 x:1460..-690 で縦棒エンド支柱を立て、壁面 x=-703 の手前にわずかな隙間を確保)
   addRailSeg(1460, 1400, 1460, 2552, 1011.5);
-  addRailSeg(1460, 2552, -875, 2552, 1011.5);
+  addRailSeg(1460, 2552, -690, 2552, 1011.5);
 
-  // 4F 斜め白壁（5F左側フェンス直下: (-1130,2552) -> (200,1400)）+ タッチ/クリック開閉式2枚引き違いガラス扉
-  const d0x = -1130, d0y = 2552;
+  // 4F 斜め白壁（3F外壁と面一の角 (-875,2750) -> (200,1400)）+ タッチ/クリック開閉式2枚引き違いガラス扉
+  const d0x = -875, d0y = 2750;
   const d1x = 200, d1y = 1400;
   const ddx = d1x - d0x;
   const ddy = d1y - d0y;
@@ -8456,7 +8538,7 @@ async function init() {
   // 2F〜4F 水平白トリム帯 (x=-3700..-875)
   addExtClad(2832.5, 20, 22, -2291.25, 2763, 504, extTrimWhiteMat);
   addExtClad(2832.5, 18, 20, -2291.25, 2763, 1004, extTrimWhiteMat);
-  // 3F〜4F: 車庫・2Fダーク壁の中央(x=-2325)にシンメトリー配置した5本のダークフィン柱 + 反射ダークガラス窓4列
+  // 3F〜4F: 車庫・2Fダーク壁と完全面一(y=2750)の5本のダークフィン柱 + 反射ダークガラス窓4列
   const f34GlassMat = new THREE.MeshStandardMaterial({
     color: 0x162230,
     roughness: 0.14,
@@ -8472,9 +8554,8 @@ async function init() {
       addExtClad(136, 6, 386, wx, 2756, wz, f34GlassMat);
     }
   }
-  // 4F左翼上端の白パラペット (x=-875 まで) + 屋上シルバーフェンス (5F南テラス外縁 x=-1130 まで)
-  addExtClad(2785, 24, 32, -2267.5, 2758, 1502, extTrimWhiteMat);
-  addFence5F(-3650, 2748, -1130, 2748, 1513, 168);
+  // 4F南壁上端の白笠木トリム (3F/4F外壁 y=2750, x:-3649..-875 に沿って斜め壁トリム diagCap と角(-875,2750)で接続)
+  addExtClad(2790, 28, 14, (-3649 + -859) / 2, 2750, 1506, extTrimWhiteMat);
 
   // 玄関マット（自動ドア x=1325, y=1550..2150 のすぐ外側）
   const matBorderMesh = new THREE.Mesh(
@@ -10504,6 +10585,122 @@ async function init() {
   }
   if (closeHelp && helpPanel) {
     closeHelp.addEventListener('click', (e) => { e.stopPropagation(); helpPanel.style.display = 'none'; });
+  }
+
+  // プレビュー環境 (Cloud Run / localhost / ?debug=1) 専用: 現在位置・向き・視線先座標コピーボタン
+  // ※ GitHub Pages 等の通常公開ページでは自動非表示 (?debug=1 を付ければ表示可能)
+  {
+    const host = (typeof location !== 'undefined' && location.hostname) || '';
+    const qs = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
+    const showCoordBtn =
+      (qs && (qs.get('debug') === '1' || qs.get('coord') === '1')) ||
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host.endsWith('.run.app') ||
+      host.endsWith('.cloud.run');
+    const hudEl = document.getElementById('hud');
+    if (showCoordBtn && hudEl) {
+      const copyPosBtn = document.createElement('button');
+      copyPosBtn.id = 'copyPosBtn';
+      copyPosBtn.textContent = '📍座標コピー';
+      copyPosBtn.title = '現在位置と視線先の座標をコピー (PC: Pキー)';
+      copyPosBtn.style.cssText = 'pointer-events:auto;cursor:pointer;white-space:nowrap;';
+      hudEl.insertBefore(copyPosBtn, clipBtn || helpBtn || null);
+
+      const coordToast = document.createElement('div');
+      coordToast.style.cssText =
+        'position:fixed;z-index:25;left:50%;top:62px;transform:translateX(-50%);max-width:92vw;padding:8px 14px;' +
+        'border-radius:10px;background:rgba(16,28,38,.94);border:1px solid rgba(110,220,160,.65);color:#e9fff2;' +
+        'font:600 12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;pointer-events:none;display:none;text-align:center;' +
+        'box-shadow:0 4px 16px rgba(0,0,0,.45);word-break:break-all;';
+      document.body.appendChild(coordToast);
+
+      const dirs8 = ['北', '北東', '東', '南東', '南', '南西', '西', '北西'];
+      const buildCoordText = () => {
+        const refZ = P.driving && activeVehicle ? activeVehicle.z : P.feetZ;
+        const fl = refZ >= 1350 ? '5F' : refZ >= 850 ? '4F' : refZ >= 400 ? '3F' : refZ >= -150 ? '2F' : refZ >= -750 ? '1F' : 'B1';
+        const gx = Math.round(P.driving && activeVehicle ? activeVehicle.x : P.gx);
+        const gy = Math.round(P.driving && activeVehicle ? activeVehicle.y : P.gy);
+        const gz = Math.round(refZ);
+        const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+        // Three.js (x, y, z) -> GD (x, z, y): 北は GD -Y (= Three -Z), 東は GD +X (= Three +X)
+        const compassRad = Math.atan2(fwd.x, -fwd.z);
+        const compassDeg = ((Math.round((compassRad * 180) / Math.PI) % 360) + 360) % 360;
+        const dirLabel = dirs8[Math.round(compassDeg / 45) % 8];
+        const yawDeg = Math.round((P.yaw * 180) / Math.PI);
+        const pitchDeg = Math.round((P.pitch * 180) / Math.PI);
+
+        let targetPart = '';
+        try {
+          pointer.set(0, 0);
+          raycaster.setFromCamera(pointer, camera);
+          const hits = raycaster.intersectObject(world, true);
+          const hit = hits.find((h) => h.distance > 0.2 && h.object && h.object.visible);
+          if (hit) {
+            const hx = Math.round(hit.point.x * 100);
+            const hy = Math.round(hit.point.z * 100);
+            const hz = Math.round(hit.point.y * 100);
+            targetPart = ` | 視線先 GD(x:${hx}, y:${hy}, z:${hz}, 距離:${hit.distance.toFixed(1)}m)`;
+          }
+        } catch {
+          // ignore raycast errors
+        }
+        const modePart = P.driving && activeVehicle ? ` [${activeVehicle.name}運転中]` : '';
+        return `[位置] ${fl}${modePart} | 立位置 GD(x:${gx}, y:${gy}, z:${gz}) | 向き:${dirLabel}(${compassDeg}°, yaw:${yawDeg}°, pitch:${pitchDeg}°)${targetPart}`;
+      };
+
+      let toastTimer = null;
+      const copyCurrentCoords = async () => {
+        const text = buildCoordText();
+        let copied = false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            copied = true;
+          }
+        } catch {
+          copied = false;
+        }
+        if (!copied) {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            ta.setSelectionRange(0, text.length);
+            copied = document.execCommand('copy');
+            document.body.removeChild(ta);
+          } catch {
+            copied = false;
+          }
+        }
+        copyPosBtn.textContent = copied ? '✅コピー済' : '📍座標表示';
+        copyPosBtn.style.borderColor = copied ? '#5ae09a' : '#ff9d2a';
+        coordToast.textContent = copied ? `コピーしました: ${text}` : text;
+        coordToast.style.display = 'block';
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          copyPosBtn.textContent = '📍座標コピー';
+          copyPosBtn.style.borderColor = '';
+          coordToast.style.display = 'none';
+        }, 3200);
+      };
+
+      copyPosBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); });
+      copyPosBtn.addEventListener('touchstart', (e) => { e.stopPropagation(); }, { passive: true });
+      copyPosBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        copyCurrentCoords();
+      });
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'KeyP' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          copyCurrentCoords();
+        }
+      });
+    }
   }
 
   // マウス視点変更 + クリック操作 (iframe内で pointerLock が拒否されてもエラーを出さない)

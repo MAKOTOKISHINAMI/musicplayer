@@ -564,8 +564,40 @@ export function buildFloor5(ctx) {
   addBox(1476, 1952, 12, (820 + 2296) / 2, 420, Z0 - 4, whiteWallMat);
   addFloorBox(820, 2292, -550, 1388, Z0);
 
-  // メインラウンジ床 (ベージュ斜め織りボロンカーペット): 東側3室前面ライン x=820 / 南側テラス窓ライン y=1220 まで統一
-  addBox(3040, 1770, 2.2, (-2220 + 820) / 2, (-550 + 1220) / 2, Z0 + 1.1, loungeCarpetMat);
+  // メインラウンジ床 (ベージュ斜め織りボロンカーペット): エレベーター昇降路(x:-616..-132, y:-438..-56)をくり抜いて4F→5F移動時の床貫通を防止
+  const EV_SHAFT_X0 = -616;
+  const EV_SHAFT_X1 = -132;
+  const EV_SHAFT_Y0 = -438;
+  const EV_SHAFT_Y1 = -56;
+  {
+    const x0 = -2220, x1 = 820, y0 = -550, y1 = 1220;
+    const totalW = x1 - x0;
+    const totalH = y1 - y0;
+    const rects = [
+      [x0, x1, y0, EV_SHAFT_Y0],                   // 昇降路の北側
+      [x0, x1, EV_SHAFT_Y1, y1],                   // 昇降路の南側（メインラウンジ）
+      [x0, EV_SHAFT_X0, EV_SHAFT_Y0, EV_SHAFT_Y1], // 昇降路の西側
+      [EV_SHAFT_X1, x1, EV_SHAFT_Y0, EV_SHAFT_Y1], // 昇降路の東側
+    ];
+    for (const [rx0, rx1, ry0, ry1] of rects) {
+      const rw = rx1 - rx0;
+      const rh = ry1 - ry0;
+      if (rw <= 0.5 || rh <= 0.5) continue;
+      const cx = (rx0 + rx1) / 2;
+      const cy = (ry0 + ry1) / 2;
+      const geo = new THREE.BoxGeometry(rw, rh, 2.2);
+      const pos = geo.attributes.position;
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        uv.setXY(i, (cx + pos.getX(i) - x0) / totalW, (cy + pos.getY(i) - y0) / totalH);
+      }
+      uv.needsUpdate = true;
+      const m = new THREE.Mesh(geo, loungeCarpetMat);
+      m.position.set(cx, cy, Z0 + 1.1);
+      world.add(m);
+      addFloorBox(rx0, rx1, ry0, ry1, Z0);
+    }
+  }
   // 白壁カベ裏(女更衣室前通路〜収納スペース x:480..820, y:1220..1388)の床
   addBox(340, 168, 2.2, 650, 1304, Z0 + 1.1, loungeCarpetMat);
   // 階段・トイレ前ワイド通路 (y:-175..560, x:-2886..-2220) + トイレ東側キッチン前 (y:-550..-175, x:-2325..-2220)
@@ -573,8 +605,7 @@ export function buildFloor5(ctx) {
   addBox(105, 375, 2.2, (-2325 + -2220) / 2, (-550 + -175) / 2, Z0 + 1.1, loungeCarpetMat);
   // 南テラス窓沿いダイニング帯のブラウンウッドタイル (x:-2220..200, y:840..1220: 手前まで太くした白壁カベ x=200 まで)
   addBox(2420, 380, 2.6, (-2220 + 200) / 2, 1030, Z0 + 1.9, terraceTileMat);
-  // 歩行判定AABB補完 (ラウンジ全域・北西ワイド通路・収納前通路)
-  addFloorBox(-2220, 820, -550, 1220, Z0);
+  // 歩行判定AABB補完 (北西ワイド通路・収納前通路 ※メインラウンジは上で昇降路を除いて登録済)
   addFloorBox(480, 820, 1220, 1388, Z0);
   addFloorBox(-2886, -2220, -175, 560, Z0);
   addFloorBox(-2325, -2220, -550, -175, Z0);
@@ -835,69 +866,70 @@ export function buildFloor5(ctx) {
   addBox(6, 120, 210, 2280, -180, Z0 + 190, chromeMat);
 
   // =========================================================================
-  // 3) ラウンジ象徴: 曲線大理石バーカウンター + 縦格子 + スツール6脚 (14_b1c8c2a6 再現)
+  // 3) ラウンジ象徴: 曲線大理石バーカウンター + 縦格子 + スツール6脚 (約2倍サイズ・椅子内向き修正)
   // =========================================================================
-  const barCx = -1760, barCy = 100, barTopZ = Z0 + 162;
+  const barCx = -1510, barCy = 55, barTopZ = Z0 + 184;
+  const barOuterR = 445, barInnerR = 305;
   const barShape = new THREE.Shape();
   // 北側(-Y=キッチン側)を開放し、南〜東〜西を囲むU字曲線カウンター
-  barShape.absarc(0, 0, 255, -Math.PI * 0.22, Math.PI * 1.22, false);
-  barShape.absarc(0, 0, 175, Math.PI * 1.22, -Math.PI * 0.22, true);
+  barShape.absarc(0, 0, barOuterR, -Math.PI * 0.22, Math.PI * 1.22, false);
+  barShape.absarc(0, 0, barInnerR, Math.PI * 1.22, -Math.PI * 0.22, true);
   barShape.closePath();
   const barTop = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(barShape, { depth: 14, bevelEnabled: true, bevelThickness: 2, bevelSize: 2, bevelSegments: 2 }),
+    new THREE.ExtrudeGeometry(barShape, { depth: 18, bevelEnabled: true, bevelThickness: 3, bevelSize: 3, bevelSegments: 2 }),
     marbleBarMat
   );
-  barTop.position.set(barCx, barCy, barTopZ - 14);
+  barTop.position.set(barCx, barCy, barTopZ - 18);
   world.add(barTop);
   // 縦ネイビー格子リブ
-  const barSlatCount = 46;
+  const barSlatCount = 64;
   for (let i = 0; i < barSlatCount; i++) {
     const a = -Math.PI * 0.20 + (i / (barSlatCount - 1)) * (Math.PI * 1.40);
-    const r = 215;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 150, 8), navySlatMat);
+    const r = (barOuterR + barInnerR) / 2;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 168, 8), navySlatMat);
     pole.rotation.x = Math.PI / 2;
-    pole.position.set(barCx + Math.cos(a) * r, barCy + Math.sin(a) * r, Z0 + 75);
+    pole.position.set(barCx + Math.cos(a) * r, barCy + Math.sin(a) * r, Z0 + 84);
     world.add(pole);
   }
   // 内側円形テーブル
-  const innerTbl = new THREE.Mesh(new THREE.CylinderGeometry(108, 108, 12, 28), marbleBarMat);
+  const innerTbl = new THREE.Mesh(new THREE.CylinderGeometry(190, 190, 16, 32), marbleBarMat);
   innerTbl.rotation.x = Math.PI / 2;
-  innerTbl.position.set(barCx, barCy - 18, barTopZ - 18);
+  innerTbl.position.set(barCx, barCy - 25, barTopZ - 20);
   world.add(innerTbl);
-  const innerPed = new THREE.Mesh(new THREE.CylinderGeometry(26, 34, 140, 14), navySlatMat);
+  const innerPed = new THREE.Mesh(new THREE.CylinderGeometry(44, 58, 158, 16), navySlatMat);
   innerPed.rotation.x = Math.PI / 2;
-  innerPed.position.set(barCx, barCy - 18, Z0 + 70);
+  innerPed.position.set(barCx, barCy - 25, Z0 + 79);
   world.add(innerPed);
-  // バーカウンター当たり判定
-  solids.push({ cx: barCx, cy: barCy + 15, hw: 235, hh: 230, a: 0, z0: Z0, z1: barTopZ + 10, open: false });
+  // バーカウンター当たり判定 (キッチンとの北側通路を確保)
+  solids.push({ cx: barCx, cy: barCy + 95, hw: 440, hh: 350, a: 0, z0: Z0, z1: barTopZ + 10, open: false });
 
-  // バースツール 6脚 (南側・東側の曲線外周に配置)
+  // バースツール 6脚 (南側・東側・西側の曲線外周に配置、カウンター向きに正立)
   const makeBarStool = (sx, sy, rotZ) => {
     const grp = new THREE.Group();
     grp.position.set(sx, sy, Z0);
     grp.rotation.z = rotZ;
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(32, 36, 6, 20), chromeMat);
-    base.rotation.x = Math.PI / 2; base.position.z = 3;
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 110, 10), chromeMat);
-    stem.rotation.x = Math.PI / 2; stem.position.z = 58;
-    const foot = new THREE.Mesh(new THREE.TorusGeometry(19, 2.5, 8, 16), chromeMat);
-    foot.position.z = 42;
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(56, 52, 10), blackLeatherMat);
-    seat.position.z = 114;
-    const back = new THREE.Mesh(new THREE.BoxGeometry(54, 10, 48), blackLeatherMat);
-    back.position.set(0, -23, 140);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(52, 58, 8, 20), chromeMat);
+    base.rotation.x = Math.PI / 2; base.position.z = 4;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 128, 10), chromeMat);
+    stem.rotation.x = Math.PI / 2; stem.position.z = 68;
+    const foot = new THREE.Mesh(new THREE.TorusGeometry(32, 4, 8, 16), chromeMat);
+    foot.position.z = 50;
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(96, 88, 14), blackLeatherMat);
+    seat.position.z = 132;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(92, 14, 70), blackLeatherMat);
+    back.position.set(0, -39, 172);
     grp.add(base, stem, foot, seat, back);
     world.add(grp);
   };
   for (const ang of [-Math.PI * 0.04, Math.PI * 0.14, Math.PI * 0.34, Math.PI * 0.56, Math.PI * 0.76, Math.PI * 0.96]) {
-    makeBarStool(barCx + Math.cos(ang) * 305, barCy + Math.sin(ang) * 305, ang - Math.PI / 2);
+    makeBarStool(barCx + Math.cos(ang) * 510, barCy + Math.sin(ang) * 510, ang + Math.PI / 2);
   }
   // カウンター上のミニ観葉植物 (14_b1c8c2a6)
-  for (const [px, py, pz] of [[barCx - 160, barCy + 145, barTopZ], [barCx - 10, barCy - 18, barTopZ - 6]]) {
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(11, 9, 18, 12), darkWoodMat);
-    pot.rotation.x = Math.PI / 2; pot.position.set(px, py, pz + 9);
-    const leaf = new THREE.Mesh(new THREE.SphereGeometry(18, 10, 10), new THREE.MeshStandardMaterial({ color: 0x3b7a2a, roughness: 0.75 }));
-    leaf.position.set(px, py, pz + 28);
+  for (const [px, py, pz] of [[barCx - 280, barCy + 250, barTopZ], [barCx - 16, barCy - 25, barTopZ - 6]]) {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(18, 15, 28, 12), darkWoodMat);
+    pot.rotation.x = Math.PI / 2; pot.position.set(px, py, pz + 14);
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(28, 10, 10), new THREE.MeshStandardMaterial({ color: 0x3b7a2a, roughness: 0.75 }));
+    leaf.position.set(px, py, pz + 44);
     world.add(pot, leaf);
   }
 
@@ -933,17 +965,17 @@ export function buildFloor5(ctx) {
 
   // キッチン背面光沢白壁 (y=-536, x:-2330..-612: トイレ東壁〜エレベーター横収納まで隙間なく接続)
   addBox(1718, 12, H, -1471, -536, (Z0 + Z_TOP) / 2, glossyWhiteMat);
-  // 下部収納カウンター + シンク
-  addBox(980, 108, 138, -1460, -476, Z0 + 69, darkWoodMat);
-  addBox(984, 112, 10, -1460, -476, Z0 + 142, new THREE.MeshStandardMaterial({ color: 0xe6e8ea, roughness: 0.22, metalness: 0.6 }));
+  // 下部収納カウンター + シンク (奥行き1.5倍: 108→162, 天板112→168, レンジフード92→138)
+  addBox(980, 162, 138, -1460, -449, Z0 + 69, darkWoodMat);
+  addBox(984, 168, 10, -1460, -448, Z0 + 142, new THREE.MeshStandardMaterial({ color: 0xe6e8ea, roughness: 0.22, metalness: 0.6 }));
   // ダブル蛇口
   for (const fx of [-1360, -1310]) {
     const faucet = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 46, 8), chromeMat);
-    faucet.rotation.x = Math.PI / 2; faucet.position.set(fx, -490, Z0 + 168);
+    faucet.rotation.x = Math.PI / 2; faucet.position.set(fx, -480, Z0 + 168);
     world.add(faucet);
   }
   // ステンレス レンジフード
-  addBox(135, 92, 230, -1780, -482, Z_TOP - 115, chromeMat);
+  addBox(135, 138, 230, -1780, -459, Z_TOP - 115, chromeMat);
   // ボトル吊り棚 (14_b1c8c2a6 右端)
   addBox(290, 44, 105, -1330, -504, Z0 + 275, darkWoodMat);
   const btlColors = [0xd32f2f, 0x2e7d32, 0xfbc02d, 0x1976d2, 0xff8f00, 0x6a1b9a, 0xc0ca33];
@@ -953,7 +985,7 @@ export function buildFloor5(ctx) {
     b.position.set(-1445 + i * 38, -502, Z0 + 298);
     world.add(b);
   }
-  addSolid(-1960, -960, -540, -418, Z0, Z0 + 270);
+  addSolid(-1960, -960, -540, -362, Z0, Z0 + 270);
 
   // =========================================================================
   // 4.5) エレベーター横 洗濯機・冷蔵庫収納クローゼット (10_f32e14ed 再現: 片方ずつ開く2枚引き違い木目スライドドア)
@@ -963,7 +995,8 @@ export function buildFloor5(ctx) {
     const clX0 = -785;          // 木目スライド扉の前面ライン (-X向き)
     const clX1 = -616;          // 背面壁 (エレベーター昇降路西壁 x=-612 に密着)
     const clYN = -536;          // 北側壁 (キッチン背面壁と接続)
-    const clYS = -61;           // 南側「白かべ」(エレベーター前面 y=-61 と面一)
+    const clYS = 16;            // 南側「白かべ」中心 (厚み18 → 前面 y=+25 でエレベーター枠 y=+29・呼出盤 y=+27.2 と面一)
+    const clFrontY = clYS + 9;  // +25 (廊下・ラウンジ側の壁表面)
     const doorY0 = -415;        // 左端 (-Y)
     const doorY1 = -85;         // 右端 (+Y)
     const doorW = doorY1 - doorY0; // 330
@@ -972,23 +1005,23 @@ export function buildFloor5(ctx) {
     const doorTopZ = Z0 + doorH;
 
     const evWallEndX = 540;     // エレベーター奥へさらに伸ばした白壁終端 (screenshot_1_e195a685 赤線: 左折通路 x:540..820 を確保)
-    // 1) 南側「白かべ」: 収納手前角 (x=-792) 〜 エレベーター赤枠左端 (x=-498) まで天井まで一面フラット白壁
-    addBox(294, 18, H, (-792 + -498) / 2, clYS, (Z0 + Z_TOP) / 2, whiteWallMat);
-    addSolid(-792, -498, clYS - 12, clYS + 12, Z0, Z_TOP);
-    // エレベーター赤枠上部の白壁 & エレベーター奥(東側)へ長く伸ばした白壁 (x:-264..+540)
-    addBox(248, 18, Z_TOP - (Z0 + 374), -375, clYS, (Z0 + 374 + Z_TOP) / 2, whiteWallMat);
-    addBox(evWallEndX - (-264), 18, H, (-264 + evWallEndX) / 2, clYS, (Z0 + Z_TOP) / 2, whiteWallMat);
-    addSolid(-264, evWallEndX, clYS - 12, clYS + 12, Z0, Z_TOP);
+    // 1) 南側「白かべ」: 収納手前角 (x=-792) 〜 エレベーター枠左端 (x=-489) まで天井まで一面フラット白壁
+    addBox(-489 - (-792), 18, H, (-792 + -489) / 2, clYS, (Z0 + Z_TOP) / 2, whiteWallMat);
+    addSolid(-792, -489, clYS - 10, clFrontY, Z0, Z_TOP);
+    // エレベーター枠上部の白垂れ壁 (z:1848..Z_TOP、奥行き y:-54..+25 で隙間を完全封鎖) & 東側白壁 (x:-261..+540)
+    addBox(228, 79, Z_TOP - (Z0 + 338), -375, -14.5, (Z0 + 338 + Z_TOP) / 2, whiteWallMat);
+    addBox(evWallEndX - (-261), 18, H, (-261 + evWallEndX) / 2, clYS, (Z0 + Z_TOP) / 2, whiteWallMat);
+    addSolid(-261, evWallEndX, clYS - 10, clFrontY, Z0, Z_TOP);
 
     // 2) 洗濯機・冷蔵庫収納の背面・側面・上部垂れ壁・内部天井 (白壁で完全密閉)
-    addBox(14, clYS - clYN, H, clX1, (clYN + clYS) / 2, (Z0 + Z_TOP) / 2, whiteWallMat);
-    addSolid(clX1 - 8, clX1 + 8, clYN, clYS, Z0, Z_TOP);
+    addBox(14, clFrontY - clYN, H, clX1, (clYN + clFrontY) / 2, (Z0 + Z_TOP) / 2, whiteWallMat);
+    addSolid(clX1 - 8, clX1 + 8, clYN, clFrontY, Z0, Z_TOP);
     addBox(18, doorY0 - clYN, H, clX0, (clYN + doorY0) / 2, (Z0 + Z_TOP) / 2, whiteWallMat);
     addSolid(clX0 - 10, clX0 + 10, clYN, doorY0, Z0, Z_TOP);
-    addBox(18, clYS - doorY1, H, clX0, (doorY1 + clYS) / 2, (Z0 + Z_TOP) / 2, whiteWallMat);
-    addSolid(clX0 - 10, clX0 + 10, doorY1, clYS, Z0, Z_TOP);
+    addBox(18, clFrontY - doorY1, H, clX0, (doorY1 + clFrontY) / 2, (Z0 + Z_TOP) / 2, whiteWallMat);
+    addSolid(clX0 - 10, clX0 + 10, doorY1, clFrontY, Z0, Z_TOP);
     addBox(18, doorW, Z_TOP - doorTopZ, clX0, doorMidY, (doorTopZ + Z_TOP) / 2, whiteWallMat);
-    addBox(clX1 - clX0, clYS - clYN, 8, (clX0 + clX1) / 2, (clYN + clYS) / 2, doorTopZ + 4, whiteWallMat);
+    addBox(clX1 - clX0, clFrontY - clYN, 8, (clX0 + clX1) / 2, (clYN + clFrontY) / 2, doorTopZ + 4, whiteWallMat);
 
     // 3) 2枚引き違いスライド式木目ドア (両方同時には開かず、左または右を片方ずつスライド開閉!)
     // 外枠 (濃い茶色枠 + 上下スライドレール)
@@ -1083,22 +1116,22 @@ export function buildFloor5(ctx) {
     addBox(3, 14, 26, frX - frD / 2 - 2, frY + 34, Z0 + frH - 64, wmDarkMat);
     addSolid(frX - frD / 2, frX + frD / 2, frY - frW / 2, frY + frW / 2, Z0, Z0 + frH);
 
-    // 7) エレベーター右隣側(+X側)の収納スペース (x:-135..+540, y:-536..-61)
-    //    伸ばした白壁(y=-61)の奥(x=+540)を左(-Y)へ曲がる通路から、2Fショールームと同じ木目扉で開閉できる収納!
+    // 7) エレベーター右隣側(+X側)の収納スペース (x:-135..+540, y:-536..+25)
+    //    伸ばした白壁(前面 y=+25)の奥(x=+540)を左(-Y)へ曲がる通路から、2Fショールームと同じ木目扉で開閉できる収納!
     const stW = evWallEndX - (-135);
     const stMidX = (-135 + evWallEndX) / 2;
-    addBox(16, clYS - clYN, H, -135, (clYN + clYS) / 2, (Z0 + Z_TOP) / 2, whiteWallMat);
-    addSolid(-143, -127, clYN, clYS, Z0, Z_TOP);
+    addBox(16, clFrontY - clYN, H, -135, (clYN + clFrontY) / 2, (Z0 + Z_TOP) / 2, whiteWallMat);
+    addSolid(-143, -127, clYN, clFrontY, Z0, Z_TOP);
     addBox(stW, 14, H, stMidX, clYN, (Z0 + Z_TOP) / 2, whiteWallMat);
     // 東面壁 (x=+540): 通路に面する木目片開きドア (y:-370..-210, 幅160, 高345 / 室内側へ開く)
     addBox(18, 166, H, evWallEndX, (-536 + -370) / 2, (Z0 + Z_TOP) / 2, whiteWallMat);
     addSolid(evWallEndX - 10, evWallEndX + 10, -536, -370, Z0, Z_TOP);
-    addBox(18, 149, H, evWallEndX, (-210 + -61) / 2, (Z0 + Z_TOP) / 2, whiteWallMat);
-    addSolid(evWallEndX - 10, evWallEndX + 10, -210, -61, Z0, Z_TOP);
+    addBox(18, clFrontY - (-210), H, evWallEndX, (-210 + clFrontY) / 2, (Z0 + Z_TOP) / 2, whiteWallMat);
+    addSolid(evWallEndX - 10, evWallEndX + 10, -210, clFrontY, Z0, Z_TOP);
     addBox(18, 160, Z_TOP - 1855, evWallEndX, -290, (1855 + Z_TOP) / 2, whiteWallMat);
     addShowroomWoodDoor(evWallEndX, -370, 160, 345, Z0, 'y', 1);
     // 収納スペース内部の天井・照明・棚・収納ボックス
-    addBox(stW, clYS - clYN, 10, stMidX, (clYN + clYS) / 2, Z_TOP - 5, cloudWhiteMat);
+    addBox(stW, clFrontY - clYN, 10, stMidX, (clYN + clFrontY) / 2, Z_TOP - 5, cloudWhiteMat);
     addDownlight(40, -290, Z_TOP - 11, 12);
     addDownlight(340, -290, Z_TOP - 11, 12);
     for (const sz of [Z0 + 85, Z0 + 165, Z0 + 245]) {
@@ -1120,66 +1153,91 @@ export function buildFloor5(ctx) {
     addSolid(30, 395, -528, -456, Z0, Z0 + 275);
   }
 
-  // エレベーター赤いポータル枠 (5F y=-61, x:-475..-275 の開口を絶対に塞がない!)
-  addBox(24, 18, 360, -487, -54, Z0 + 180, redTrimMat);
-  addBox(24, 18, 360, -263, -54, Z0 + 180, redTrimMat);
-  addBox(248, 18, 28, -375, -54, Z0 + 362, redTrimMat);
-  // アンティーク丸時計 & 火災報知器 & スイッチ盤 (10_f32e14ed: 木目スライド扉とEV赤枠の間の白壁)
+  // エレベーター赤いポータル枠 (5F y=+25 の白壁前面に面一配置、x:-475..-275 の開口は絶対に塞がない)
+  addBox(16, 12, 348, -497, 26, Z0 + 174, redTrimMat);
+  addBox(16, 12, 348, -253, 26, Z0 + 174, redTrimMat);
+  addBox(260, 12, 24, -375, 26, Z0 + 352, redTrimMat);
+  // アンティーク丸時計 & 火災報知器 & スイッチ盤 (10_f32e14ed: 木目スライド扉とEV赤枠の間の白壁前面 y=+25)
   const clockMesh = new THREE.Mesh(new THREE.CircleGeometry(44, 28), new THREE.MeshBasicMaterial({ map: makeClockTex(), side: THREE.DoubleSide }));
   clockMesh.rotation.set(-Math.PI / 2, 0, Math.PI);
-  clockMesh.position.set(-635, -51, Z0 + 336);
+  clockMesh.position.set(-635, 26.5, Z0 + 336);
   world.add(clockMesh);
-  addBox(20, 6, 46, -545, -51, Z0 + 215, redTrimMat);
-  addBox(56, 3, 22, -625, -51, Z0 + 182, cloudWhiteMat);
-  // エレベーター右側の伸びた白壁に掛かる青いフレームアート (10_f32e14ed)
-  addBox(82, 6, 114, -75, -51, Z0 + 245, blackMetalMat);
+  addBox(20, 6, 46, -545, 28, Z0 + 215, redTrimMat);
+  addBox(56, 3, 22, -625, 26.5, Z0 + 182, cloudWhiteMat);
+  // エレベーター右側の伸びた白壁前面 (y=+25) に掛かる青いフレームアート (10_f32e14ed)
+  addBox(82, 6, 114, -75, 28, Z0 + 245, blackMetalMat);
   const artMesh = new THREE.Mesh(new THREE.PlaneGeometry(74, 106), new THREE.MeshBasicMaterial({ map: makeBlueArtTex(), side: THREE.DoubleSide }));
   artMesh.rotation.set(-Math.PI / 2, 0, Math.PI);
-  artMesh.position.set(-75, -47.5, Z0 + 245);
+  artMesh.position.set(-75, 31.5, Z0 + 245);
   world.add(artMesh);
 
   // =========================================================================
-  // 5) ダイニングテーブル (14_b1c8c2a6 / 10_f32e14ed 再現: 窓際に並んだブラックラタンテーブル + 緑葉ペンダント灯)
+  // 5) ダイニングテーブル (2倍サイズ・椅子内向き修正 / 青丸は2卓連結の長方形＋6脚)
   // =========================================================================
   const flowerPotMat = new THREE.MeshStandardMaterial({ color: 0xf6f4ee, roughness: 0.4 });
   const sunflowerMat = new THREE.MeshStandardMaterial({ color: 0xf5c518, roughness: 0.65 });
-  const addDiningSet = (cx, cy, zBase, chairCount = 4, withFlower = false) => {
-    addBox(146, 176, 10, cx, cy, zBase + 114, rattanMat);
-    for (const lx of [-62, 62]) {
-      for (const ly of [-74, 74]) addBox(10, 10, 114, cx + lx, cy + ly, zBase + 57, rattanMat);
+  const addDiningSet = (cx, cy, zBase, chairCount = 4, withFlower = false, opts = {}) => {
+    const tblW = opts.w || 260;
+    const tblD = opts.d || 260;
+    const tblH = 142;
+    addBox(tblW, tblD, 14, cx, cy, zBase + tblH, rattanMat);
+    const legX = tblW / 2 - 22;
+    const legY = tblD / 2 - 22;
+    for (const lx of [-legX, legX]) {
+      for (const ly of [-legY, legY]) addBox(16, 16, tblH, cx + lx, cy + ly, zBase + tblH / 2, rattanMat);
     }
     if (withFlower) {
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(8, 6, 14, 10), flowerPotMat);
-      pot.rotation.x = Math.PI / 2; pot.position.set(cx, cy, zBase + 126);
-      const flw = new THREE.Mesh(new THREE.SphereGeometry(12, 8, 8), sunflowerMat);
-      flw.position.set(cx, cy, zBase + 138);
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(13, 10, 22, 10), flowerPotMat);
+      pot.rotation.x = Math.PI / 2; pot.position.set(cx, cy, zBase + tblH + 18);
+      const flw = new THREE.Mesh(new THREE.SphereGeometry(19, 8, 8), sunflowerMat);
+      flw.position.set(cx, cy, zBase + tblH + 36);
       world.add(pot, flw);
     }
-    const offsets = chairCount === 4
-      ? [[-105, -40, Math.PI / 2], [-105, 40, Math.PI / 2], [105, -40, -Math.PI / 2], [105, 40, -Math.PI / 2]]
-      : [[-105, 0, Math.PI / 2], [105, 0, -Math.PI / 2]];
+    // 椅子ローカル座標: 背もたれは -Y (y=-41)、正面(座る向き)は +Y
+    // 西側(東向き+X): rz=-PI/2, 東側(西向き-X): rz=+PI/2, 北側(南向き+Y): rz=0, 南側(北向き-Y): rz=PI
+    let offsets;
+    if (chairCount === 6) {
+      const oxLong = tblW * 0.24;
+      const oySide = tblD / 2 + 35;
+      const oxEnd = tblW / 2 + 35;
+      offsets = [
+        [-oxLong, -oySide, 0], [oxLong, -oySide, 0],
+        [-oxLong, oySide, Math.PI], [oxLong, oySide, Math.PI],
+        [-oxEnd, 0, -Math.PI / 2], [oxEnd, 0, Math.PI / 2],
+      ];
+    } else if (chairCount === 4) {
+      const oxSide = tblW / 2 + 35;
+      const oyPair = tblD * 0.25;
+      offsets = [
+        [-oxSide, -oyPair, -Math.PI / 2], [-oxSide, oyPair, -Math.PI / 2],
+        [oxSide, -oyPair, Math.PI / 2], [oxSide, oyPair, Math.PI / 2],
+      ];
+    } else {
+      const oxSide = tblW / 2 + 35;
+      offsets = [[-oxSide, 0, -Math.PI / 2], [oxSide, 0, Math.PI / 2]];
+    }
     for (const [ox, oy, rz] of offsets) {
       const cg = new THREE.Group();
       cg.position.set(cx + ox, cy + oy, zBase);
       cg.rotation.z = rz;
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(64, 60, 10), rattanMat); seat.position.z = 72;
-      const back = new THREE.Mesh(new THREE.BoxGeometry(64, 10, 74), rattanMat); back.position.set(0, -27, 109);
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(102, 94, 14), rattanMat); seat.position.z = 92;
+      const back = new THREE.Mesh(new THREE.BoxGeometry(102, 14, 96), rattanMat); back.position.set(0, -40, 140);
       cg.add(seat, back);
-      for (const lx of [-25, 25]) {
-        for (const ly of [-23, 23]) {
-          const leg = new THREE.Mesh(new THREE.BoxGeometry(6, 6, 72), rattanMat);
-          leg.position.set(lx, ly, 36);
+      for (const lx of [-39, 39]) {
+        for (const ly of [-35, 35]) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 92), rattanMat);
+          leg.position.set(lx, ly, 46);
           cg.add(leg);
         }
       }
       world.add(cg);
     }
-    addSolid(cx - 82, cx + 82, cy - 92, cy + 92, zBase, zBase + 125);
+    addSolid(cx - tblW / 2 - 15, cx + tblW / 2 + 15, cy - tblD / 2 - 15, cy + tblD / 2 + 15, zBase, zBase + tblH + 15);
   };
-  // トレーニング室窓前 & 真っ直ぐな南テラス窓沿いに並ぶダイニングテーブル (14_b1c8c2a6 / 10_f32e14ed)
-  addDiningSet(-1940, 860, Z0, 4, true);
-  addDiningSet(-960, 960, Z0, 4, true);
-  addDiningSet(-120, 960, Z0, 4, true);
+  // トレーニング室窓前 (青丸: 2卓連結の長方形520x260・長辺各2脚+短辺各1脚=計6脚) & 南テラス窓沿いの正方形2卓
+  addDiningSet(-1750, 945, Z0, 6, true, { w: 520, d: 260 });
+  addDiningSet(-900, 950, Z0, 4, true, { w: 260, d: 260 });
+  addDiningSet(-160, 950, Z0, 4, true, { w: 260, d: 260 });
 
   // ダクトレール + 葉っぱ風グリーンシェードペンダント5灯 (南テラス窓沿いに一直線: 太くした白壁カベ x=200 の手前まで)
   addBox(1320, 12, 8, -540, 1010, Z_TOP - 22, blackMetalMat);
@@ -1194,38 +1252,45 @@ export function buildFloor5(ctx) {
   }
 
   // =========================================================================
-  // 6) トレーニングルーム (左端 x=-3568 まで拡張 & 南側テラスへ飛び出し y=1520 + 飛び出し面に出入り可能な引き違い窓)
+  // 6) トレーニングルーム (四角形フルレイアウト x:-3568..-2220, y:560..1520 & 内装黒壁)
   // =========================================================================
   const trX0 = -2886, trX1 = -2220, trY0 = 560, trY1 = 1520, trLoungeY = 1220;
-  const trWestX = -3568, trStairY = 676;
-  // 東側エリア床・天井 (y:560..1520) + 西側拡張エリア床・天井 (y:676..1520)
-  addBox(trX1 - trX0, trY1 - trY0, 6, (trX0 + trX1) / 2, (trY0 + trY1) / 2, Z0 + 4.5, trainingFloorMat);
-  addFloorBox(trX0, trX1, trY0, trY1, Z0 + 1.5);
-  addBox(trX1 - trX0, trY1 - trY0, 10, (trX0 + trX1) / 2, (trY0 + trY1) / 2, Z_TOP - 5, cloudWhiteMat);
-  addBox(trX0 - trWestX, trY1 - trStairY, 6, (trWestX + trX0) / 2, (trStairY + trY1) / 2, Z0 + 4.5, trainingFloorMat);
-  addFloorBox(trWestX + 8, trX0, trStairY, trY1, Z0 + 1.5);
-  addBox(trX0 - trWestX, trY1 - trStairY, 10, (trWestX + trX0) / 2, (trStairY + trY1) / 2, Z_TOP - 5, cloudWhiteMat);
+  const trWestX = -3568;
+  const trainingWallMat = new THREE.MeshStandardMaterial({
+    color: 0x1b1e24,
+    roughness: 0.78,
+    metalness: 0.06,
+    side: THREE.DoubleSide,
+  });
+  // 全面四角の床・天井 (x:-3568..-2220, y:560..1520)
+  addBox(trX1 - trWestX, trY1 - trY0, 6, (trWestX + trX1) / 2, (trY0 + trY1) / 2, Z0 + 4.5, trainingFloorMat);
+  addFloorBox(trWestX + 8, trX1, trY0, trY1, Z0 + 1.5);
+  addBox(trX1 - trWestX, trY1 - trY0, 10, (trWestX + trX1) / 2, (trY0 + trY1) / 2, Z_TOP - 5, cloudWhiteMat);
   addDownlight(-2550, 960, Z_TOP - 11, 14);
   addDownlight(-2550, 1340, Z_TOP - 11, 14);
-  addDownlight(-3220, 1060, Z_TOP - 11, 14);
-  // 階段室との接続小壁 (x=-2886, y:560..676) & 階段室南壁沿い北壁 (y=676, x:-3568..-2886)
-  addBox(18, trStairY - trY0, H, trX0 + 4, (trY0 + trStairY) / 2, (Z0 + Z_TOP) / 2, whiteWallMat);
-  addSolid(trX0 - 12, trX0 + 14, trY0, trStairY);
-  addBox(trX0 - trWestX, 16, H, (trWestX + trX0) / 2, trStairY + 4, (Z0 + Z_TOP) / 2, whiteWallMat);
-  addSolid(trWestX, trX0, trStairY - 12, trStairY + 12);
-  // 左端西壁 (x=-3568, y:676..1520: 外側ダークスレート + 白笠木、内側シルバー/白壁)
-  addBox(14, trY1 - trStairY, H, trWestX + 8, (trStairY + trY1) / 2, (Z0 + Z_TOP) / 2, silverWallMat);
-  addBox(14, trY1 - trStairY + 12, 480, trWestX - 2, (trStairY + trY1) / 2, 1740, roughBlackMat);
-  addBox(20, trY1 - trStairY + 16, 18, trWestX + 2, (trStairY + trY1) / 2, 1989, extTrimWhiteMat);
-  addSolid(trWestX - 12, trWestX + 14, trStairY, trY1);
-  // 北壁 (y=560, 階段東壁から手前コーナーまで): 右側(x:-2460..-2300)に木目茶色ドア＋マッチョ黒シルエット表札 (screenshot_1_d6f68425)
+  addDownlight(-3220, 780, Z_TOP - 11, 14);
+  addDownlight(-3220, 1140, Z_TOP - 11, 14);
+  // 左端西壁 (x=-3568, y:560..1520: 外側ダークスレート + 白笠木、内側黒壁)
+  addBox(14, trY1 - trY0, H, trWestX + 8, (trY0 + trY1) / 2, (Z0 + Z_TOP) / 2, trainingWallMat);
+  addBox(14, trY1 - trY0 + 12, 480, trWestX - 2, (trY0 + trY1) / 2, 1740, roughBlackMat);
+  addBox(20, trY1 - trY0 + 16, 18, trWestX + 2, (trY0 + trY1) / 2, 1989, extTrimWhiteMat);
+  addSolid(trWestX - 12, trWestX + 14, trY0, trY1);
+  // 北壁 (y=560, x:-3568..-2220: 内側全面黒壁、廊下・階段側は白壁/外装、右側 x:-2460..-2300 に木目ドア＋マッチョ表札)
   {
     const dX0 = -2460, dX1 = -2300, dW = dX1 - dX0, dH = 345;
-    addBox(dX0 - trX0, 22, H, (trX0 + dX0) / 2, trY0, (Z0 + Z_TOP) / 2, whiteWallMat);
-    addSolid(trX0, dX0, trY0 - 12, trY0 + 12);
-    addBox(trX1 - dX1, 22, H, (dX1 + trX1) / 2, trY0, (Z0 + Z_TOP) / 2, whiteWallMat);
+    const stairOuterWestX = -3522;
+    // 内側 (+Y, トレーニングルーム側: 全面マット黒)
+    addBox(dX0 - trWestX, 11, H, (trWestX + dX0) / 2, trY0 + 5.5, (Z0 + Z_TOP) / 2, trainingWallMat);
+    addBox(trX1 - dX1, 11, H, (dX1 + trX1) / 2, trY0 + 5.5, (Z0 + Z_TOP) / 2, trainingWallMat);
+    addBox(dW, 11, Z_TOP - (Z0 + dH), (dX0 + dX1) / 2, trY0 + 5.5, (Z0 + dH + Z_TOP) / 2, trainingWallMat);
+    // 北側 (-Y, 廊下/階段室側は白壁、階段西壁より西の屋外露出部 x:-3568..-3522 はダークスレート外装+白笠木)
+    addBox(stairOuterWestX - trWestX + 4, 14, 480, (trWestX + stairOuterWestX) / 2, trY0 - 6, 1740, roughBlackMat);
+    addBox(stairOuterWestX - trWestX + 14, 18, 18, (trWestX + stairOuterWestX) / 2, trY0 - 4, 1989, extTrimWhiteMat);
+    addBox(dX0 - stairOuterWestX, 11, H, (stairOuterWestX + dX0) / 2, trY0 - 5.5, (Z0 + Z_TOP) / 2, whiteWallMat);
+    addBox(trX1 - dX1, 11, H, (dX1 + trX1) / 2, trY0 - 5.5, (Z0 + Z_TOP) / 2, whiteWallMat);
+    addBox(dW, 11, Z_TOP - (Z0 + dH), (dX0 + dX1) / 2, trY0 - 5.5, (Z0 + dH + Z_TOP) / 2, whiteWallMat);
+    addSolid(trWestX, dX0, trY0 - 12, trY0 + 12);
     addSolid(dX1, trX1, trY0 - 12, trY0 + 12);
-    addBox(dW, 22, Z_TOP - (Z0 + dH), (dX0 + dX1) / 2, trY0, (Z0 + dH + Z_TOP) / 2, whiteWallMat);
     // 木目茶色のドア外枠 (左右縦枠・上枠)
     const jW = 8, fD = 24;
     addBox(jW, fD, dH + jW, dX0 - jW / 2, trY0, Z0 + (dH + jW) / 2, darkWoodMat);
@@ -1262,25 +1327,25 @@ export function buildFloor5(ctx) {
     animDoors.push(trEntryCtrl);
   }
 
-  // 飛び出し部 東面返し壁 (x=-2220, y:1220..1520: 外側ダークスレート + 白笠木、内側白壁)
+  // 飛び出し部 東面返し壁 (x=-2220, y:1220..1520: 外側ダークスレート + 白笠木、内側黒壁)
   addBox(14, trY1 - trLoungeY + 12, 480, trX1 + 4, (trLoungeY + trY1) / 2, 1740, roughBlackMat);
-  addBox(10, trY1 - trLoungeY, H, trX1 - 8, (trLoungeY + trY1) / 2, (Z0 + Z_TOP) / 2, whiteWallMat);
+  addBox(10, trY1 - trLoungeY, H, trX1 - 8, (trLoungeY + trY1) / 2, (Z0 + Z_TOP) / 2, trainingWallMat);
   addBox(20, trY1 - trLoungeY + 16, 18, trX1 + 2, (trLoungeY + trY1) / 2, 1989, extTrimWhiteMat);
   addSolid(trX1 - 12, trX1 + 12, trLoungeY, trY1);
 
-  // 南壁 (テラス飛び出し面 y=1520, x:-3568..-2220): 中央 x:-2960..-2360 に枠内2枚引き違いスライド式ベランダ窓を設置!
+  // 南壁 (テラス飛び出し面 y=1520, x:-3568..-2220): 外側ダークスレート・内側黒壁 + 中央引き違いベランダ窓
   {
     const tdX0 = -2960, tdX1 = -2360, tdW = tdX1 - tdX0, tdCx = (tdX0 + tdX1) / 2;
     const tdH = 375, tdTopZ = Z0 + tdH;
     // 左右ソリッド壁 (x:-3568..-2960 と x:-2360..-2220) + 上部垂れ壁 & 全長白笠木
     addBox(tdX0 - trWestX + 6, 18, 480, (trWestX + tdX0) / 2, trY1, 1740, roughBlackMat);
-    addBox(tdX0 - trWestX, 8, H, (trWestX + tdX0) / 2, trY1 - 10, (Z0 + Z_TOP) / 2, whiteWallMat);
+    addBox(tdX0 - trWestX, 8, H, (trWestX + tdX0) / 2, trY1 - 10, (Z0 + Z_TOP) / 2, trainingWallMat);
     addSolid(trWestX, tdX0, trY1 - 14, trY1 + 12);
     addBox(trX1 - tdX1 + 6, 18, 480, (tdX1 + trX1) / 2, trY1, 1740, roughBlackMat);
-    addBox(trX1 - tdX1, 8, H, (tdX1 + trX1) / 2, trY1 - 10, (Z0 + Z_TOP) / 2, whiteWallMat);
+    addBox(trX1 - tdX1, 8, H, (tdX1 + trX1) / 2, trY1 - 10, (Z0 + Z_TOP) / 2, trainingWallMat);
     addSolid(tdX1, trX1, trY1 - 14, trY1 + 12);
     addBox(tdW, 18, 1980 - tdTopZ, tdCx, trY1, (tdTopZ + 1980) / 2, roughBlackMat);
-    addBox(tdW, 8, Z_TOP - tdTopZ, tdCx, trY1 - 10, (tdTopZ + Z_TOP) / 2, whiteWallMat);
+    addBox(tdW, 8, Z_TOP - tdTopZ, tdCx, trY1 - 10, (tdTopZ + Z_TOP) / 2, trainingWallMat);
     addBox(trX1 - trWestX + 16, 20, 18, (trWestX + trX1) / 2, trY1 - 2, 1989, extTrimWhiteMat);
     // 白サッシ外枠・上下2本スライドレール (枠内で左右パネルがすれ違ってスライド開閉し、壁に突き抜けない!)
     addBox(tdW + 12, 26, 12, tdCx, trY1, tdTopZ - 6, extTrimWhiteMat);
@@ -1340,12 +1405,15 @@ export function buildFloor5(ctx) {
     animDoors.push(trLeftCtrl);
   }
 
-  // ラウンジ面 (x=-2220, y:560..1220): 14_b1c8c2a6 左端の木枠大判内窓 (y:600..940) + 木製壁付け棚 (旧ドア開口は白壁で完全に塞ぐ)
-  addBox(24, 40, H, trX1, 580, (Z0 + Z_TOP) / 2, whiteWallMat);
+  // ラウンジ面 (x=-2220, y:560..1220): ラウンジ側(+X)は白壁、トレーニングルーム側(-X)は黒壁 + 大判内窓 (y:600..940)
+  addBox(12, 40, H, trX1 + 6, 580, (Z0 + Z_TOP) / 2, whiteWallMat);
+  addBox(12, 40, H, trX1 - 6, 580, (Z0 + Z_TOP) / 2, trainingWallMat);
   addSolid(trX1 - 12, trX1 + 12, 560, 600);
   // 大判内窓 (y:600..940, z:1665..1875) + 濃い茶色木枠 + 窓下スリム木棚 & 黒ブラケット
-  addBox(24, 340, 155, trX1, 770, Z0 + 77.5, whiteWallMat);
-  addBox(24, 340, Z_TOP - 1875, trX1, 770, (1875 + Z_TOP) / 2, whiteWallMat);
+  addBox(12, 340, 155, trX1 + 6, 770, Z0 + 77.5, whiteWallMat);
+  addBox(12, 340, 155, trX1 - 6, 770, Z0 + 77.5, trainingWallMat);
+  addBox(12, 340, Z_TOP - 1875, trX1 + 6, 770, (1875 + Z_TOP) / 2, whiteWallMat);
+  addBox(12, 340, Z_TOP - 1875, trX1 - 6, 770, (1875 + Z_TOP) / 2, trainingWallMat);
   addBox(4, 340, 210, trX1, 770, Z0 + 260, glassMat);
   addBox(28, 352, 10, trX1, 770, 1875, darkWoodMat);
   addBox(28, 352, 10, trX1, 770, 1665, darkWoodMat);
@@ -1357,8 +1425,9 @@ export function buildFloor5(ctx) {
     addBox(32, 6, 44, trX1 + 26, by, Z0 + 88, blackMetalMat);
   }
   addSolid(trX1 - 12, trX1 + 12, 600, 940);
-  // 旧ドア側 (y:940..1220) は全面白壁で閉鎖
-  addBox(24, 280, H, trX1, 1080, (Z0 + Z_TOP) / 2, whiteWallMat);
+  // 旧ドア側 (y:940..1220) はラウンジ側白壁・室内側黒壁で閉鎖
+  addBox(12, 280, H, trX1 + 6, 1080, (Z0 + Z_TOP) / 2, whiteWallMat);
+  addBox(12, 280, H, trX1 - 6, 1080, (Z0 + Z_TOP) / 2, trainingWallMat);
   addSolid(trX1 - 12, trX1 + 12, 940, 1220);
 
   // トレーニングルーム内マット・ダンベルラック・姿見ミラー (拡張した西壁・南飛び出し部までゆったり配置)
@@ -1483,31 +1552,31 @@ export function buildFloor5(ctx) {
     addSlidingTerraceDoor(-500, 200);
   }
 
-  // テラス床タイル重ね貼り (飛び出したトレーニングルーム y=1520 及び南窓ライン y=1220 の外側テラス全域)
-  addBox(2430, 1026, 4, (-3560 + -1130) / 2, (1520 + 2546) / 2, Z0 + 3.5, terraceTileMat);
-  addBox(1090, 300, 4, (-2220 + -1130) / 2, (1220 + 1520) / 2, Z0 + 3.5, terraceTileMat);
+  // テラス床タイル重ね貼り (飛び出したトレーニングルーム y=1520 及び南窓ライン y=1220 の外側テラス全域: 3F/4F外壁 y=2750・角(-875,2750)と面一)
+  addBox(2685, 1226, 4, (-3560 + -875) / 2, (1520 + 2746) / 2, Z0 + 3.5, terraceTileMat);
+  addBox(1345, 300, 4, (-2220 + -875) / 2, (1220 + 1520) / 2, Z0 + 3.5, terraceTileMat);
   addPolyFloor(
-    [[-1130, 1220], [198, 1220], [198, 1396], [-1130, 2546]],
+    [[-875, 1220], [198, 1220], [198, 1396], [-875, 2746]],
     Z0 + 5.5,
     4,
     terraceTileMat
   );
 
-  // 屋外パラペット低壁 (白) & 落下防止当たり判定 (西辺 y:1520..2552・南辺・斜め南東辺)
-  addBox(24, 1032, 48, -3560, (1520 + 2552) / 2, Z0 + 25, extTrimWhiteMat);
-  addBox(2443, 24, 48, (-3573 + -1130) / 2, 2540, Z0 + 25, extTrimWhiteMat);
-  addSolid(-3580, -3540, 1520, 2552, Z0, Z0 + 220);
-  addSolid(-3573, -1130, 2525, 2565, Z0, Z0 + 220);
-  // 斜め南東テラス手すり辺 (-1130,2552) -> (200,1400) の白低縁 & 回転当たり判定
+  // 屋外パラペット壁 (白) & 落下防止当たり判定 (西辺 y:1520..2750・南辺 y=2750・斜め南東辺 (-875,2750)->(200,1400))
+  addBox(24, 1230, 48, -3560, (1520 + 2750) / 2, Z0 + 25, extTrimWhiteMat);
+  addBox(2701, 24, 48, (-3573 + -872) / 2, 2740, Z0 + 25, extTrimWhiteMat);
+  addSolid(-3580, -3540, 1520, 2750, Z0, Z0 + 220);
+  addSolid(-3573, -875, 2725, 2765, Z0, Z0 + 220);
+  // 斜め南東テラス手すり辺 (-875,2750) -> (200,1400) の白パラペット & 回転当たり判定
   {
-    const dx = 200 - (-1130);
-    const dy = 1400 - 2552;
+    const dx = 200 - (-875);
+    const dy = 1400 - 2750;
     const dLen = Math.hypot(dx, dy);
     const dAng = Math.atan2(dy, dx);
-    const dMx = (-1130 + 200) / 2;
-    const dMy = (2552 + 1400) / 2;
-    const curb = new THREE.Mesh(new THREE.BoxGeometry(dLen, 22, 42), extTrimWhiteMat);
-    curb.position.set(dMx, dMy, Z0 + 22);
+    const dMx = (-875 + 200) / 2;
+    const dMy = (2750 + 1400) / 2;
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(dLen + 14, 24, 48), extTrimWhiteMat);
+    curb.position.set(dMx, dMy, Z0 + 25);
     curb.rotation.z = dAng;
     world.add(curb);
     solids.push({ cx: dMx, cy: dMy, hw: dLen / 2, hh: 16, a: dAng, z0: Z0, z1: Z0 + 220, open: false });
@@ -1526,13 +1595,13 @@ export function buildFloor5(ctx) {
   umbCanopy.rotation.x = Math.PI / 2; umbCanopy.position.set(-2100, 2280, Z0 + 340);
   world.add(umbPole, umbBase, umbCanopy);
 
-  // 木格子ラティスフェンス + プランター (南テラスパラペット沿いにすっきり配置)
+  // 木格子ラティスフェンス + プランター (南テラスパラペット y=2740 沿いにすっきり配置)
   const trellisMat = new THREE.MeshStandardMaterial({ color: 0x3a3531, roughness: 0.82 });
-  addBox(340, 12, 230, -1620, 2505, Z0 + 115, trellisMat);
-  addBox(320, 56, 42, -1620, 2468, Z0 + 24, blackMetalMat);
+  addBox(340, 12, 230, -1620, 2703, Z0 + 115, trellisMat);
+  addBox(320, 56, 42, -1620, 2666, Z0 + 24, blackMetalMat);
   for (let i = 0; i < 6; i++) {
     const bush = new THREE.Mesh(new THREE.SphereGeometry(28 + (i % 2) * 8, 8, 8), new THREE.MeshStandardMaterial({ color: 0x3e6b3a, roughness: 0.9 }));
-    bush.position.set(-1745 + i * 50, 2468, Z0 + 62);
+    bush.position.set(-1745 + i * 50, 2666, Z0 + 62);
     world.add(bush);
   }
 
