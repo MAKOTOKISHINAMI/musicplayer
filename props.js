@@ -49,8 +49,8 @@ export function buildDrawerFrames(drawers) {
 export function buildProps() {
   const o = [];
   // --- 2階ミュージアム／年表ルーム (年表壁・丸型木目手洗いカウンター・ガラステーブル・椅子6脚・展示台・ポスター・照明) は main.js の build2FMuseumDetails で高精細Three.js生成 ---
-  // --- 螺旋階段後方のラウンジ：黒革＋クロームフレームのソファ(実物写真再現・1.5倍サイズ)とサイネージ ---
-  const sx = -238, sy = 25, S2 = 1.5;
+  // --- 螺旋階段後方のラウンジ：黒革＋クロームフレームのソファ(実物写真再現・1.5倍サイズ、壁端x=50内に面一配置)とサイネージ ---
+  const sx = -235, sy = 25, S2 = 1.5;
   o.push(box(SOLID_PROP, sx + 4 * S2, sy + 2 * S2, FLOOR + 12 * S2, 182 * S2, 81 * S2, 38 * S2, { tint: BLACK }));          // 座面クッション
   o.push(box(SOLID_PROP, sx + 4 * S2, sy + 2 * S2, FLOOR + 50 * S2, 182 * S2, 22 * S2, 48 * S2, { tint: BLACK }));          // 背もたれ
   o.push(box(SOLID_PROP, sx + 4 * S2, sy + 24 * S2, FLOOR + 50 * S2, 20 * S2, 59 * S2, 32 * S2, { tint: BLACK }));          // 左ひじ掛け
@@ -64,7 +64,7 @@ export function buildProps() {
   for (const [lx, ly] of [[sx + 1 * S2, sy + 1 * S2], [sx + 186 * S2, sy + 1 * S2], [sx + 1 * S2, sy + 82 * S2], [sx + 186 * S2, sy + 82 * S2]]) {
     o.push(box(DECOR_PROP, lx, ly, FLOOR, 3 * S2, 3 * S2, 66 * S2, { tint: CHROME }));                                      // 四隅クローム脚
   }
-  // ソファ上のサイネージ：1.5倍ソファ中央 (x=-95.5) 上の z=225..360 に配置
+  // ソファ上のサイネージ：1.5倍ソファ中央 (x=-92.5) 上の z=225..360 に配置
   o.push(box(DECOR_PROP, sx + (190 * S2 - 75) / 2, 25, 225, 75, 4, 135, { faces: { bottom: 'proc:tv' }, mat: 'Basic' }));
   // (ソファ東隣の観葉植物ドラセナと消火器は main.js の build2FCorridorDetails で高精細Three.js生成)
   // --- 引き出し室への通路: 仕切り壁の北面(y=650)左右の大型サイネージは main.js の create2FBridgeSignages で動的ランダム再生生成 ---
