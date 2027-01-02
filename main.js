@@ -7243,18 +7243,15 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
       };
 
       const legH = srTH - srTopT - 4;
-      const addTrapezoidGroup = (gx, gy, baseRot, colorOrder) => {
+      const addTrapezoidGroup = (gx, gy, baseRot, colorOrder, extraTables = 0) => {
         const grp = new THREE.Group();
         grp.position.set(gx, gy, FL_TOP);
         grp.rotation.z = baseRot;
-        const angles = [-Math.PI / 3, 0, Math.PI / 3];
-        angles.forEach((ang, ti) => {
-          const tg = new THREE.Group();
-          tg.rotation.z = ang;
-          const topM = new THREE.Mesh(trapGeo, [srAshTopMat, srAshEdgeMat]);
-          topM.position.z = srTH - srTopT;
-          tg.add(topM);
-          // 白スチール丸脚 4本 + 黒キャスター
+        // extraTables === 5 の場合は外周6台 (既存3 + 追加3) + 内側中央2台 = 計8台で完全な正六角形にする
+        const angles = extraTables >= 5
+          ? [-Math.PI / 3, 0, Math.PI / 3, (2 * Math.PI) / 3, Math.PI, -(2 * Math.PI) / 3]
+          : [-Math.PI / 3, 0, Math.PI / 3];
+        const addTrapLegs = (parentGrp) => {
           for (const [lx, ly] of [[rIn + 18, -50], [rIn + 18, 50], [rOut - 18, -112], [rOut - 18, 112]]) {
             const leg = new THREE.Mesh(new THREE.CylinderGeometry(5.0, 4.6, legH, 10), srLegWMat);
             leg.rotation.x = Math.PI / 2;
@@ -7262,33 +7259,87 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
             const ft = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 5.8, 4, 10), srWheelMat);
             ft.rotation.x = Math.PI / 2;
             ft.position.set(lx, ly, 2);
-            tg.add(leg, ft);
+            parentGrp.add(leg, ft);
           }
-          // 各台形テーブルの外長辺側にカラフルキャスターチェア2脚 (テーブル中心向き = ローカル -X 向き)
+        };
+        angles.forEach((ang, ti) => {
+          const tg = new THREE.Group();
+          tg.rotation.z = ang;
+          const topM = new THREE.Mesh(trapGeo, [srAshTopMat, srAshEdgeMat]);
+          topM.position.z = srTH - srTopT;
+          tg.add(topM);
+          addTrapLegs(tg);
+          // 各台形テーブルの長い辺にカラフルキャスターチェア1脚 (中央配置・テーブル中心向き)
           const chCol = colorOrder[ti % colorOrder.length];
-          for (const cy of [-62, 62]) {
-            const ch = makeSrChair(chCol);
-            ch.position.set(rOut + 42, cy, 0);
-            ch.rotation.z = Math.PI + (cy > 0 ? -0.08 : 0.08);
-            tg.add(ch);
-          }
+          const ch = makeSrChair(chCol);
+          ch.position.set(rOut + 42, 0, 0);
+          ch.rotation.z = Math.PI;
+          tg.add(ch);
           grp.add(tg);
         });
+        // 内側中央1台目 (4台目): 逆向き台形テーブルを中央内側に密着配置し、下面 (ローカル x=0) を一直線の平らな面にする
+        if (extraTables >= 1) {
+          const fillTg = new THREE.Group();
+          fillTg.position.set(rOut, 0, 0);
+          fillTg.rotation.z = Math.PI;
+          const fillTop = new THREE.Mesh(trapGeo, [srAshTopMat, srAshEdgeMat]);
+          fillTop.position.z = srTH - srTopT;
+          fillTg.add(fillTop);
+          addTrapLegs(fillTg);
+          // 下面が露出する 4台構成 (extraTables === 1) のみ、露出した長い辺に椅子1脚を配置
+          if (extraTables === 1) {
+            const fillCh = makeSrChair(colorOrder[1 % colorOrder.length]);
+            fillCh.position.set(rOut + 42, 0, 0);
+            fillCh.rotation.z = Math.PI;
+            fillTg.add(fillCh);
+          }
+          grp.add(fillTg);
+        }
+        // 内側中央2台目 (5台目 / 8台目): 4台目の長辺 (ローカル x=0) に背中合わせで密着配置 (ローカル x:-rIn..0)
+        if (extraTables >= 2) {
+          const extTg = new THREE.Group();
+          extTg.position.set(-rOut, 0, 0);
+          const extTop = new THREE.Mesh(trapGeo, [srAshTopMat, srAshEdgeMat]);
+          extTop.position.z = srTH - srTopT;
+          extTg.add(extTop);
+          addTrapLegs(extTg);
+          grp.add(extTg);
+        }
+
         g.add(grp);
-        // 各台形ユニット単位の軽量当たり判定 (中央中心に各台形の中心を配置)
+        // 各台形ユニット単位の軽量当たり判定
         for (const ang of angles) {
           const a = baseRot + ang;
           const midR = (rIn + rOut) / 2;
           const cx = gx + Math.cos(a) * midR;
           const cy = gy + Math.sin(a) * midR;
-          addSolidBox(cx - 105, cx + 105, cy - 105, cy + 105, Z0, FL_TOP + srTH + 10);
+          addSolidBox(cx - 90, cx + 90, cy - 90, cy + 90, Z0, FL_TOP + srTH + 10);
+        }
+        if (extraTables >= 1) {
+          const fcx = gx + Math.cos(baseRot) * (rIn * 0.5);
+          const fcy = gy + Math.sin(baseRot) * (rIn * 0.5);
+          const fHalfX = Math.abs(Math.cos(baseRot)) * 58 + Math.abs(Math.sin(baseRot)) * 130;
+          const fHalfY = Math.abs(Math.sin(baseRot)) * 58 + Math.abs(Math.cos(baseRot)) * 130;
+          addSolidBox(fcx - fHalfX, fcx + fHalfX, fcy - fHalfY, fcy + fHalfY, Z0, FL_TOP + srTH + 10);
+        }
+        if (extraTables >= 2) {
+          const ecx = gx + Math.cos(baseRot) * (-rIn * 0.5);
+          const ecy = gy + Math.sin(baseRot) * (-rIn * 0.5);
+          const eHalfX = Math.abs(Math.cos(baseRot)) * 58 + Math.abs(Math.sin(baseRot)) * 115;
+          const eHalfY = Math.abs(Math.sin(baseRot)) * 58 + Math.abs(Math.cos(baseRot)) * 115;
+          addSolidBox(ecx - eHalfX, ecx + eHalfX, ecy - eHalfY, ecy + eHalfY, Z0, FL_TOP + srTH + 10);
         }
       };
 
-      // 添付図の青3グループ配置 (1: 東寄り / 2: 中央 / 3: 西寄り)
-      addTrapezoidGroup(-580, 1480, Math.PI / 2, ['sky', 'magenta', 'lime']);
-      addTrapezoidGroup(-1780, 1920, Math.PI / 2 - 0.32, ['magenta', 'lime', 'sky']);
-      addTrapezoidGroup(-2860, 1950, Math.PI / 2 + 0.16, ['lime', 'sky', 'magenta']);
+      // 4F 4グループ配置 (全テーブル長い辺に椅子1脚):
+      // 1(東): 1台追加(計4台・下面平ら) & 北側スチール棚前面(y=840)から椅子後ろに約1m(180 GD → 椅子背1020 / 天板1095)空けて配置
+      // 2(中央東・ベランダ側): 2台追加(計5台) & ベランダ窓ガラス面から約1m(177〜180 GD)空けて近づける
+      // 3(西): 5台追加(外周3+中央2=計8台の完全正六角形・外周6辺に椅子各1脚)
+      // 4(南中央 x:-1967, y:2220): 西側と同じ8台構成の机グループを追加配置
+      addTrapezoidGroup(-520, 1095, Math.PI / 2, ['sky', 'magenta', 'lime'], 1);
+      addTrapezoidGroup(-780, 1870, Math.PI / 2 - 0.32, ['magenta', 'lime', 'sky'], 2);
+      addTrapezoidGroup(-2860, 1950, Math.PI / 2 + 0.16, ['lime', 'sky', 'magenta'], 5);
+      addTrapezoidGroup(-1967, 2220, Math.PI / 2 + 0.16, ['sky', 'magenta', 'lime'], 5);
 
       // 添付図の黄色2箇所: 高さ150cm(285 GD)の白い両開きスチール収納棚 合計14台 (中棚4段・タップ/クリックで両開き)
       // 左側(西壁側): 左に1台分隙間(186 GD)を空けて計9台 (3台+6台追加: x=-3296..-1640)
