@@ -391,6 +391,72 @@ const ATMOSPHERE_PRESETS = [
 
 let curAtmoIdx = 0;
 const carHeadlightBeams = [];
+const nightLighting = {
+  pointLights: [],   // { light, baseIntensity, nightMult, duskMult }
+  glowSprites: [],   // { sprite, baseOpacity, nightMult, duskMult, twinklePhase }
+  rgbSign: null,     // 外壁大王ロゴ看板の裏側LED
+  rgbCove: null,     // 1F西壁下10cm段差の間接RGB照明
+};
+const RGB_LED_PALETTE = [
+  new THREE.Color(0x2868ff), // ロイヤルブルー
+  new THREE.Color(0x00e0ff), // シアン
+  new THREE.Color(0x16e89a), // エメラルド
+  new THREE.Color(0xffb428), // ウォームゴールド
+  new THREE.Color(0xff4278), // コーラルピンク
+  new THREE.Color(0x9a42ff), // バイオレット
+];
+const _tmpRgbCol = new THREE.Color();
+function sampleRgbLedColor(tSec, phaseOffset = 0, out = _tmpRgbCol) {
+  const n = RGB_LED_PALETTE.length;
+  const pos = (((tSec * 0.24 + phaseOffset) % n) + n) % n;
+  const i0 = Math.floor(pos);
+  const i1 = (i0 + 1) % n;
+  const f = pos - i0;
+  const s = f * f * (3 - 2 * f);
+  return out.copy(RGB_LED_PALETTE[i0]).lerp(RGB_LED_PALETTE[i1], s);
+}
+let _sharedGlowTex = null;
+function getSharedGlowSpriteTex() {
+  if (_sharedGlowTex) return _sharedGlowTex;
+  const cv = document.createElement('canvas');
+  cv.width = 128;
+  cv.height = 128;
+  const g = cv.getContext('2d');
+  const rg = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  rg.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+  rg.addColorStop(0.18, 'rgba(255,248,225,0.78)');
+  rg.addColorStop(0.45, 'rgba(255,232,185,0.28)');
+  rg.addColorStop(0.75, 'rgba(255,215,150,0.07)');
+  rg.addColorStop(1.0, 'rgba(255,205,130,0.0)');
+  g.fillStyle = rg;
+  g.fillRect(0, 0, 128, 128);
+  _sharedGlowTex = new THREE.CanvasTexture(cv);
+  _sharedGlowTex.colorSpace = THREE.SRGBColorSpace;
+  return _sharedGlowTex;
+}
+function addGlowHaloSprite(parent, x, y, z, scaleGD, colorHex = 0xffe9be, baseOpacity = 0.32, nightMult = 2.6, duskMult = 1.45) {
+  const mat = new THREE.SpriteMaterial({
+    map: getSharedGlowSpriteTex(),
+    color: colorHex,
+    transparent: true,
+    opacity: baseOpacity,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const sp = new THREE.Sprite(mat);
+  sp.position.set(x, y, z);
+  sp.scale.set(scaleGD, scaleGD, 1);
+  sp.renderOrder = 4;
+  parent.add(sp);
+  nightLighting.glowSprites.push({
+    sprite: sp,
+    baseOpacity,
+    nightMult,
+    duskMult,
+    twinklePhase: Math.random() * Math.PI * 2,
+  });
+  return sp;
+}
 
 /* ------------------------------------------------------------------ ライト (ソフトシャドウ対応) */
 const hemiLight = new THREE.HemisphereLight(0x90bff8, 0x7c553b, 1.18);
@@ -631,6 +697,16 @@ function applyAtmospherePreset(idx) {
   for (const bm of carHeadlightBeams) {
     bm.visible = p.headlightBeamOpacity > 0.01;
     if (bm.material) bm.material.opacity = p.headlightBeamOpacity;
+  }
+  const isNight = p.id === 'night';
+  const isDusk = p.id === 'gta6';
+  for (const rec of nightLighting.pointLights) {
+    const mult = isNight ? rec.nightMult : isDusk ? rec.duskMult : 1.0;
+    rec.light.intensity = rec.baseIntensity * mult;
+  }
+  for (const rec of nightLighting.glowSprites) {
+    const mult = isNight ? rec.nightMult : isDusk ? rec.duskMult : 1.0;
+    rec.sprite.material.opacity = Math.min(1.0, rec.baseOpacity * mult);
   }
   const nextRT = buildEnvTextureForPreset(p);
   if (curEnvRT) curEnvRT.dispose();
@@ -2479,10 +2555,12 @@ function build2FGalleryDetails(world, solids) {
     }
   }
 
-  // シャンデリアの温かい広がりライト
-  const chLight = new THREE.PointLight(0xfff5e0, 10, 18, 1.5);
+  // シャンデリアの温かい広がりライト & 多層発光ブルームグロー (夜に特に煌めく)
+  const chLight = new THREE.PointLight(0xfff1d2, 10, 22, 1.45);
   chLight.position.set(0, 0, -90);
   chGroup.add(chLight);
+  addGlowHaloSprite(chGroup, 0, 0, -78, 250, 0xffe6b3, 0.36, 2.4, 1.45);
+  addGlowHaloSprite(chGroup, 0, 0, -34, 170, 0xfff8e6, 0.42, 2.1, 1.35);
   world.add(chGroup);
 
   // 3. ショールーム天井のダウンライト (左列・中央・右列)
@@ -5788,6 +5866,12 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
       chGrp.add(arm, bulb, halo);
     }
   }
+  // 吹き抜けフラワーシャンデリアの温かい発光グロー & 実光源 (夜にロビー吹き抜け全体を照らす)
+  const flChLight = new THREE.PointLight(0xffebc2, 9.5, 22, 1.4);
+  flChLight.position.set(0, 0, -172);
+  chGrp.add(flChLight);
+  addGlowHaloSprite(chGrp, 0, 0, -168, 290, 0xffe4ad, 0.34, 2.5, 1.45);
+  addGlowHaloSprite(chGrp, 0, 0, -165, 165, 0xfff8e6, 0.44, 2.1, 1.35);
   g.add(chGrp);
 
   // --- 9. 3F 西側廊下 & 縦長ガラス張り会議室 (1Fガラス室と同等スケール x=-2400..-850, y=-450..320 / IMG_0356・0358準拠) ---
@@ -14148,30 +14232,104 @@ async function init() {
     aspectRatio: '450/632',
   });
 
-  // 南側外壁タイル面 (外壁 y=760) に大王ロゴを正立・背景透過で配置 (上下反転・黒背景の解消)
+  // 南側外壁タイル面 (外壁 y=760) に大王ロゴを正立・背景透過で配置 + 夜間は裏側仕込みのカラー変化RGB LEDバックライト発光
   const daioLogoTex = getTex('assets/image/IMG_6897.png');
   if (daioLogoTex) {
     const logoTex = daioLogoTex.clone();
     logoTex.wrapS = logoTex.wrapT = THREE.ClampToEdgeWrapping;
     logoTex.flipY = true;
     logoTex.needsUpdate = true;
-    const daioLogoMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(275, 265),
-      new THREE.MeshStandardMaterial({
-        map: logoTex,
-        transparent: true,
-        alphaTest: 0.08,
-        roughness: 0.45,
-        metalness: 0.08,
-        side: THREE.DoubleSide,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -2,
-      })
-    );
+    const signCx = 1912.5, signCy = 768.2, signCz = 252.5;
+    const logoMat = new THREE.MeshStandardMaterial({
+      map: logoTex,
+      emissive: new THREE.Color(0xffffff),
+      emissiveMap: logoTex,
+      emissiveIntensity: 0.0,
+      transparent: true,
+      alphaTest: 0.08,
+      roughness: 0.40,
+      metalness: 0.14,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
+    });
+    const daioLogoMesh = new THREE.Mesh(new THREE.PlaneGeometry(275, 265), logoMat);
     daioLogoMesh.rotation.x = Math.PI / 2;
-    daioLogoMesh.position.set(1912.5, 762.5, 252.5);
+    daioLogoMesh.position.set(signCx, signCy, signCz);
+    daioLogoMesh.renderOrder = 3;
     world.add(daioLogoMesh);
+
+    // 看板裏の浮かせ金具(スタンドオフピン) — 裏側LEDの隙間をリアルに表現
+    const pinMat = new THREE.MeshStandardMaterial({ color: 0x3b4048, metalness: 0.72, roughness: 0.35 });
+    for (const [dx, dz] of [[-78, 72], [78, 72], [-78, -72], [78, -72]]) {
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 7.6, 8), pinMat);
+      pin.position.set(signCx + dx, 764.2, signCz + dz);
+      world.add(pin);
+    }
+
+    // 看板裏側のRGB LEDバックライト(外壁へのワイドな間接反射ハロー + 裏面LED発光体 + 実光源)
+    const signHaloTex = makeCanvasTex(256, 256, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      const rg = g.createRadialGradient(w * 0.5, h * 0.5, 22, w * 0.5, h * 0.5, w * 0.5);
+      rg.addColorStop(0.0, 'rgba(255,255,255,0.95)');
+      rg.addColorStop(0.38, 'rgba(255,255,255,0.68)');
+      rg.addColorStop(0.68, 'rgba(255,255,255,0.22)');
+      rg.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+      g.fillStyle = rg;
+      g.fillRect(0, 0, w, h);
+    }, false);
+    const haloOuterMat = new THREE.MeshBasicMaterial({
+      map: signHaloTex,
+      color: 0x2868ff,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+    const haloOuter = new THREE.Mesh(new THREE.PlaneGeometry(520, 490), haloOuterMat);
+    haloOuter.rotation.x = Math.PI / 2;
+    haloOuter.position.set(signCx, 761.5, signCz);
+    haloOuter.renderOrder = 2;
+    world.add(haloOuter);
+
+    const haloInnerMat = new THREE.MeshBasicMaterial({
+      map: signHaloTex,
+      color: 0x2868ff,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+    const haloInner = new THREE.Mesh(new THREE.PlaneGeometry(335, 320), haloInnerMat);
+    haloInner.rotation.x = Math.PI / 2;
+    haloInner.position.set(signCx, 764.6, signCz);
+    haloInner.renderOrder = 2;
+    world.add(haloInner);
+
+    // 看板裏面に仕込んだLEDテープ発光ライン
+    const ledBackMat = new THREE.MeshBasicMaterial({ color: 0x2868ff, transparent: true, opacity: 0.0, depthWrite: false });
+    const ledBackRing = new THREE.Mesh(new THREE.TorusGeometry(96, 3.6, 8, 36), ledBackMat);
+    ledBackRing.rotation.x = Math.PI / 2;
+    ledBackRing.position.set(signCx, 766.2, signCz);
+    world.add(ledBackRing);
+
+    const signPointLight = new THREE.PointLight(0x2868ff, 0, 15, 1.45);
+    signPointLight.position.set(signCx, 825, signCz);
+    world.add(signPointLight);
+
+    nightLighting.rgbSign = {
+      logoMat,
+      haloOuter,
+      haloOuterMat,
+      haloInner,
+      haloInnerMat,
+      ledBackRing,
+      ledBackMat,
+      pointLight: signPointLight,
+    };
   }
 
   // エントランス・外装外観仕上げ (IMG_1487 / HEIF___a275b81f 再現)
@@ -14650,6 +14808,109 @@ async function init() {
     westInMesh.rotation.set(Math.PI / 2, 0, Math.PI / 2);
     westInMesh.position.set(-710.5, 0, 0);
     world.add(westInMesh);
+  }
+
+  // 1F吹き抜け西壁(x=-712, y=780..2463) 下部の段差(高さ約10cm×出っ張り約10cm) + 隠しRGB間接照明(夜間カラー変化発光)
+  {
+    const coveY0 = 780;
+    const coveY1 = 2463;
+    const coveLen = coveY1 - coveY0;
+    const coveCy = (coveY0 + coveY1) / 2;
+    const baseZ = GROUND_1F; // -490
+    const stepH = 16;        // 約10cm段差
+    const stepD = 16;        // 約10cm出っ張り (x:-711..-695)
+    const stepMat = new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.42, metalness: 0.14 });
+    const trimEdgeMat = new THREE.MeshStandardMaterial({ color: 0x565b63, roughness: 0.30, metalness: 0.55 });
+
+    // 段差ベース底板 & 手前立ち上がりリップ (壁側 x=-711..-704 にLEDを隠す溝を形成)
+    const coveBase = new THREE.Mesh(new THREE.BoxGeometry(stepD, coveLen, 6), stepMat);
+    coveBase.position.set(-711 + stepD / 2, coveCy, baseZ + 3);
+    const coveLip = new THREE.Mesh(new THREE.BoxGeometry(9, coveLen, stepH), stepMat);
+    coveLip.position.set(-699.5, coveCy, baseZ + stepH / 2);
+    const coveEdge = new THREE.Mesh(new THREE.BoxGeometry(1.8, coveLen, 1.8), trimEdgeMat);
+    coveEdge.position.set(-695.2, coveCy, baseZ + stepH - 0.9);
+    // 両端塞ぎキャップ
+    const capN = new THREE.Mesh(new THREE.BoxGeometry(stepD, 4, stepH), stepMat);
+    capN.position.set(-711 + stepD / 2, coveY0 + 2, baseZ + stepH / 2);
+    const capS = new THREE.Mesh(new THREE.BoxGeometry(stepD, 4, stepH), stepMat);
+    capS.position.set(-711 + stepD / 2, coveY1 - 2, baseZ + stepH / 2);
+    world.add(coveBase, coveLip, coveEdge, capN, capS);
+
+    // 溝の奥に隠したLEDテープ発光部
+    const coveStripMat = new THREE.MeshBasicMaterial({ color: 0x00e0ff, transparent: true, opacity: 0.0 });
+    const coveStrip = new THREE.Mesh(new THREE.BoxGeometry(3.5, coveLen - 12, 3.0), coveStripMat);
+    coveStrip.position.set(-708.2, coveCy, baseZ + 9.5);
+    world.add(coveStrip);
+
+    // 壁面を上方へ滑らかに照らし上げる間接光ウォッシュ (下端が明るく上へ減衰)
+    const wallWashTex = makeCanvasTex(64, 256, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      const gr = g.createLinearGradient(0, h, 0, 0);
+      gr.addColorStop(0.0, 'rgba(255,255,255,0.95)');
+      gr.addColorStop(0.16, 'rgba(255,255,255,0.68)');
+      gr.addColorStop(0.42, 'rgba(255,255,255,0.26)');
+      gr.addColorStop(0.75, 'rgba(255,255,255,0.06)');
+      gr.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, w, h);
+    }, false);
+    const wallWashMat = new THREE.MeshBasicMaterial({
+      map: wallWashTex,
+      color: 0x00e0ff,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+    const wallWashH = 260;
+    const wallWash = new THREE.Mesh(new THREE.PlaneGeometry(coveLen - 16, wallWashH), wallWashMat);
+    wallWash.rotation.order = 'ZYX';
+    wallWash.rotation.set(Math.PI / 2, 0, Math.PI / 2);
+    wallWash.position.set(-709.6, coveCy, baseZ + stepH - 2 + wallWashH / 2);
+    wallWash.renderOrder = 2;
+    world.add(wallWash);
+
+    // 段差前の大理石床へ滲む間接光反射
+    const floorSpillTex = makeCanvasTex(128, 64, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      const gr = g.createLinearGradient(0, 0, w, 0);
+      gr.addColorStop(0.0, 'rgba(255,255,255,0.72)');
+      gr.addColorStop(0.35, 'rgba(255,255,255,0.25)');
+      gr.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, w, h);
+    }, false);
+    const floorSpillMat = new THREE.MeshBasicMaterial({
+      map: floorSpillTex,
+      color: 0x00e0ff,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+    const floorSpill = new THREE.Mesh(new THREE.PlaneGeometry(96, coveLen - 16), floorSpillMat);
+    floorSpill.position.set(-695 + 48, coveCy, baseZ + 1.4);
+    floorSpill.renderOrder = 2;
+    world.add(floorSpill);
+
+    // 壁＆大理石床を実際に照らすカラー連動PointLight × 2灯
+    const coveLight1 = new THREE.PointLight(0x00e0ff, 0, 12, 1.5);
+    coveLight1.position.set(-668, 1260, baseZ + 38);
+    const coveLight2 = new THREE.PointLight(0x00e0ff, 0, 12, 1.5);
+    coveLight2.position.set(-668, 2000, baseZ + 38);
+    world.add(coveLight1, coveLight2);
+
+    nightLighting.rgbCove = {
+      strip: coveStrip,
+      stripMat: coveStripMat,
+      wallWash,
+      wallWashMat,
+      floorSpill,
+      floorSpillMat,
+      lights: [coveLight1, coveLight2],
+    };
   }
 
   // 正面南の傾斜ファサード一式（白外壁・内側全面木目・3段サッシ枠・3段ガラス窓を辺ごと一体で傾斜）
@@ -18458,6 +18719,66 @@ async function init() {
       camera.position.z * 0.65 + Math.cos(now * 0.00021) * 1.4
     );
 
+    // 夜間・夕暮れ連動: 看板裏RGB LED・1F西壁下10cm段差RGB間接照明・シャンデリア＆照明のきらめき更新
+    const tSec = now * 0.001;
+    const isNightNow = activeAtmo.id === 'night';
+    const isDuskNow = activeAtmo.id === 'gta6';
+    const ledStrength = isNightNow ? 1.0 : isDuskNow ? 0.28 : 0.0;
+    if (nightLighting.rgbSign) {
+      const rs = nightLighting.rgbSign;
+      const on = ledStrength > 0.01;
+      rs.haloOuter.visible = on;
+      rs.haloInner.visible = on;
+      rs.ledBackRing.visible = on;
+      if (on) {
+        const c = sampleRgbLedColor(tSec, 0);
+        const pulse = 0.90 + 0.10 * Math.sin(tSec * 2.1);
+        rs.haloOuterMat.color.copy(c);
+        rs.haloOuterMat.opacity = 0.82 * ledStrength * pulse;
+        rs.haloInnerMat.color.copy(c);
+        rs.haloInnerMat.opacity = 0.95 * ledStrength * pulse;
+        rs.ledBackMat.color.copy(c);
+        rs.ledBackMat.opacity = 0.98 * ledStrength;
+        rs.logoMat.emissive.copy(c).lerp(new THREE.Color(0xffffff), 0.72);
+        rs.logoMat.emissiveIntensity = (isNightNow ? 0.65 : 0.18) * pulse;
+        rs.pointLight.color.copy(c);
+        rs.pointLight.intensity = (isNightNow ? 16.0 : 4.2) * pulse;
+      } else {
+        rs.logoMat.emissiveIntensity = 0.0;
+        rs.pointLight.intensity = 0;
+      }
+    }
+    if (nightLighting.rgbCove) {
+      const rc = nightLighting.rgbCove;
+      const on = ledStrength > 0.01;
+      rc.strip.visible = on;
+      rc.wallWash.visible = on;
+      rc.floorSpill.visible = on;
+      if (on) {
+        const c = sampleRgbLedColor(tSec, 1.85);
+        const pulse = 0.92 + 0.08 * Math.sin(tSec * 1.7 + 1.1);
+        rc.stripMat.color.copy(c);
+        rc.stripMat.opacity = 0.95 * ledStrength;
+        rc.wallWashMat.color.copy(c);
+        rc.wallWashMat.opacity = (isNightNow ? 0.88 : 0.28) * pulse;
+        rc.floorSpillMat.color.copy(c);
+        rc.floorSpillMat.opacity = (isNightNow ? 0.52 : 0.16) * pulse;
+        for (const pl of rc.lights) {
+          pl.color.copy(c);
+          pl.intensity = (isNightNow ? 11.5 : 3.0) * pulse;
+        }
+      } else {
+        for (const pl of rc.lights) pl.intensity = 0;
+      }
+    }
+    if (isNightNow || isDuskNow) {
+      for (const rec of nightLighting.glowSprites) {
+        const mult = isNightNow ? rec.nightMult : rec.duskMult;
+        const sh = 0.94 + 0.06 * Math.sin(tSec * 2.4 + rec.twinklePhase);
+        rec.sprite.material.opacity = Math.min(1.0, rec.baseOpacity * mult * sh);
+      }
+    }
+
     updateBgmSpatial();
     signageCSS3D.render(camera);
     if (!glContextLost) renderer.render(scene, camera);
@@ -18595,6 +18916,59 @@ async function init() {
       aoPlane.renderOrder = 2;
       v.mesh.add(aoPlane);
     }
+
+    // 全フロアのPointLight(看板・間接照明以外)を夜間連動ブーストへ登録 + 全ダウンライト/ラインLED/照明器具へ発光グローを自動付与
+    const rgbManagedLights = new Set([
+      ...(nightLighting.rgbSign ? [nightLighting.rgbSign.pointLight] : []),
+      ...(nightLighting.rgbCove ? nightLighting.rgbCove.lights : []),
+    ]);
+    const vehicleMeshSet = new Set();
+    for (const v of vehicles) {
+      if (v.mesh) v.mesh.traverse((o) => vehicleMeshSet.add(o));
+    }
+    const fixtureTargets = [];
+    world.updateMatrixWorld(true);
+    world.traverse((obj) => {
+      if (obj.isPointLight && !rgbManagedLights.has(obj)) {
+        nightLighting.pointLights.push({
+          light: obj,
+          baseIntensity: obj.intensity,
+          nightMult: 1.95,
+          duskMult: 1.30,
+        });
+        return;
+      }
+      if (!obj.isMesh || !obj.material || vehicleMeshSet.has(obj)) return;
+      const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+      if (!mat || !mat.isMeshBasicMaterial || mat.map || mat.transparent) return;
+      const c = mat.color;
+      if (!c) return;
+      // 暖色〜白色の照明発光マテリアル (0xfff5dc / 0xfff8e6 / 0xfff9e8 等) を検出
+      if (c.r > 0.92 && c.g > 0.85 && c.b > 0.68 && fixtureTargets.length < 110) {
+        if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+        const bb = obj.geometry.boundingBox;
+        if (!bb) return;
+        const sz = new THREE.Vector3();
+        bb.getSize(sz);
+        const maxDim = Math.max(sz.x, sz.y, sz.z);
+        if (maxDim >= 5 && maxDim <= 240) {
+          const ctr = new THREE.Vector3();
+          bb.getCenter(ctr);
+          obj.localToWorld(ctr);
+          // world(GD座標)へ戻す
+          const gx = ctr.x * 100;
+          const gy = ctr.z * 100;
+          const gz = ctr.y * 100;
+          const haloSz = Math.max(46, Math.min(135, maxDim * 2.4));
+          fixtureTargets.push({ gx, gy, gz: gz - 2, haloSz, hex: c.getHex() });
+        }
+      }
+    });
+    for (const ft of fixtureTargets) {
+      addGlowHaloSprite(world, ft.gx, ft.gy, ft.gz, ft.haloSz, ft.hex, 0.20, 3.0, 1.5);
+    }
+    // 現在の時間帯プリセットを全照明へ初回同期
+    applyAtmospherePreset(curAtmoIdx);
 
     // HUDに時間帯切替アイコンボタンを追加 (マークのみ: 🌇 / ☀️ / 🌃 — pointer-events:auto 明示)
     if (hudEl) {
