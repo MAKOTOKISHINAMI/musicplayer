@@ -6545,42 +6545,446 @@ function build3FSouthConferenceRoom(world, solids) {
   clkScr.position.set(clkWinX - 42, Y1 - 18.4, winZ - winH / 2 + 9);
   g.add(clkScr);
 
-  // --- 5. 西壁の2連大型壁掛けモニター + 中央ガラス棚 + カメラ + 左奥白キャビネット ---
-  const tvScreenTex = makeTex(512, 288, (ctx, w, h) => {
-    // 左TVに会議室カメラ映像風イメージ (IMG_2436 再現)
-    ctx.fillStyle = '#b1bf3c'; ctx.fillRect(0, 0, w, h * 0.28);
-    ctx.fillStyle = '#e5e5e0'; ctx.fillRect(0, h * 0.28, w, h * 0.36);
-    ctx.fillStyle = '#5c402c'; ctx.fillRect(0, h * 0.64, w, h * 0.36);
-    // 天井AC & 蛍光灯
-    ctx.fillStyle = '#f2f3ef'; ctx.fillRect(w * 0.38, h * 0.08, w * 0.24, h * 0.12);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(w * 0.08, h * 0.14, w * 0.22, h * 0.03);
-    ctx.fillRect(w * 0.70, h * 0.14, w * 0.22, h * 0.03);
-    // 奥TV (映像内)
-    ctx.fillStyle = '#111418'; ctx.fillRect(w * 0.32, h * 0.34, w * 0.36, h * 0.18);
-    ctx.fillStyle = '#253958'; ctx.fillRect(w * 0.33, h * 0.35, w * 0.17, h * 0.16);
-    // 緑吸音パネル
-    ctx.fillStyle = '#0ea87d'; ctx.fillRect(0, h * 0.38, w * 0.12, h * 0.16);
-    ctx.fillRect(w * 0.88, h * 0.38, w * 0.12, h * 0.16);
-    // 手前白テーブル
-    ctx.fillStyle = '#f0f1ed';
-    ctx.beginPath(); ctx.moveTo(0, h); ctx.lineTo(w * 0.24, h * 0.66); ctx.lineTo(w * 0.76, h * 0.66); ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#757b80'; ctx.fillRect(w * 0.24, h * 0.69, w * 0.52, h * 0.08);
-    // 画面右下UIアイコン
-    ctx.fillStyle = 'rgba(255,255,255,0.65)';
-    for (let i = 0; i < 3; i++) ctx.fillRect(w - 22, 22 + i * 22, 10, 10);
-  });
+  // --- 5. 西壁の2連大型サイネージ (左TV: 製作事例 works/interview96 等全事例ランダム / 右TV: 商品 products/detail/view/1359 等ランダム) ---
   const tvFrameMat = new THREE.MeshStandardMaterial({ color: 0x131518, roughness: 0.32, metalness: 0.30 });
-  const tvLeftMat = new THREE.MeshStandardMaterial({ map: tvScreenTex, roughness: 0.18, metalness: 0.22, side: THREE.DoubleSide });
-  const tvOffMat = new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.14, metalness: 0.38, side: THREE.DoubleSide });
   const tvZ = FL + 312, tvW = 435, tvH = 249;
-  // 左TV (南 y=1872) & 右TV (北 y=1428) — 1.5倍サイズ (290x166 → 435x249)
-  for (const [tvY, mat] of [[1872, tvLeftMat], [1428, tvOffMat]]) {
+  const signagePickables = [];
+
+  const createSignageCanvas = () => {
+    const cv = document.createElement('canvas');
+    cv.width = 1024;
+    cv.height = 576;
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex,
+      emissive: 0xffffff,
+      emissiveMap: tex,
+      emissiveIntensity: 0.58,
+      roughness: 0.22,
+      metalness: 0.08,
+      side: THREE.DoubleSide,
+    });
+    return { cv, ctx: cv.getContext('2d'), tex, mat };
+  };
+
+  const leftSig = createSignageCanvas();
+  const rightSig = createSignageCanvas();
+
+  // 左TV (南 y=1872: 製作事例) & 右TV (北 y=1428: 商品紹介) — 1.5倍サイズ (435x249)
+  for (const [tvY, sig, kind] of [[1872, leftSig, 'works'], [1428, rightSig, 'products']]) {
     addBox(6, tvW, tvH, X0 + 10, tvY, tvZ, tvFrameMat);
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(tvW - 12, tvH - 12), mat);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(tvW - 12, tvH - 12), sig.mat);
     scr.rotation.set(Math.PI / 2, -Math.PI / 2, 0);
     scr.position.set(X0 + 13.6, tvY, tvZ);
+    scr.userData.confSignageKind = kind;
     g.add(scr);
+    signagePickables.push(scr);
   }
+
+  // テキスト折り返し描画ヘルパー
+  const drawWrappedText = (ctx, text, x, y, maxW, lineH, maxLines) => {
+    const chars = Array.from(String(text || ''));
+    let line = '', curY = y, count = 0;
+    for (let i = 0; i < chars.length; i++) {
+      const test = line + chars[i];
+      if (ctx.measureText(test).width > maxW && line) {
+        count++;
+        if (count >= maxLines) {
+          ctx.fillText(line.slice(0, Math.max(1, line.length - 1)) + '…', x, curY);
+          return curY + lineH;
+        }
+        ctx.fillText(line, x, curY);
+        line = chars[i];
+        curY += lineH;
+      } else {
+        line = test;
+      }
+    }
+    if (line) {
+      ctx.fillText(line, x, curY);
+      curY += lineH;
+    }
+    return curY;
+  };
+
+  // 画像ロード (Cloud Run 時は /api/daio/img 経由で CORS 制約なしに描画)
+  const imgObjCache = new Map();
+  const loadProxyImage = (relPath) =>
+    new Promise((resolve) => {
+      if (!relPath) return resolve(null);
+      if (imgObjCache.has(relPath)) return resolve(imgObjCache.get(relPath));
+      const im = new Image();
+      im.onload = () => { imgObjCache.set(relPath, im); resolve(im); };
+      im.onerror = () => { imgObjCache.set(relPath, null); resolve(null); };
+      im.src = `/api/daio/img?path=${encodeURIComponent(relPath)}`;
+    });
+
+  const renderWorksCard = (item, photoImg) => {
+    const { ctx, tex } = leftSig;
+    const W = 1024, H = 576;
+    // ダークネイビー〜スレートの上品な背景グラデーション
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#0f2238');
+    bg.addColorStop(1, '#183754');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // 上部ヘッダーバー
+    ctx.fillStyle = '#091524';
+    ctx.fillRect(0, 0, W, 74);
+    ctx.fillStyle = '#2da8d8';
+    ctx.fillRect(0, 70, W, 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('大王製作所  製作事例', 32, 37);
+
+    // INTERVIEW / EXAMPLE バッジ
+    const isInterview = (item.badge || '').toUpperCase().includes('INTERVIEW');
+    ctx.fillStyle = isInterview ? '#e67e22' : '#2e9e6f';
+    ctx.beginPath(); ctx.roundRect(336, 18, 152, 38, 19); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 20px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(item.badge || 'WORKS', 412, 38);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#9ec5e0';
+    ctx.font = '600 20px monospace';
+    const slug = (item.url || '').split('/').pop() || '';
+    ctx.fillText(`daiomfg.co.jp/works/${slug}`, W - 28, 38);
+    ctx.textAlign = 'left';
+
+    // 左側写真カード (x=36..492, y=104..506)
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(36, 104, 456, 402, 16); ctx.clip();
+    ctx.fillStyle = '#f2f4f7';
+    ctx.fillRect(36, 104, 456, 402);
+    if (photoImg && photoImg.naturalWidth > 0) {
+      const s = Math.max(456 / photoImg.naturalWidth, 402 / photoImg.naturalHeight);
+      const dw = photoImg.naturalWidth * s, dh = photoImg.naturalHeight * s;
+      ctx.drawImage(photoImg, 36 + (456 - dw) / 2, 104 + (402 - dh) / 2, dw, dh);
+    } else {
+      const g2 = ctx.createLinearGradient(36, 104, 492, 506);
+      g2.addColorStop(0, '#1e4b73'); g2.addColorStop(1, '#2f78a8');
+      ctx.fillStyle = g2; ctx.fillRect(36, 104, 456, 402);
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.font = 'bold 34px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('DAIO OEM WORKS', 264, 286);
+      ctx.font = '600 22px system-ui, sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.72)';
+      ctx.fillText(slug, 264, 336);
+      ctx.textAlign = 'left';
+    }
+    ctx.restore();
+
+    // 右側テキスト情報
+    ctx.fillStyle = '#7cd4f5';
+    ctx.font = 'bold 26px system-ui, -apple-system, sans-serif';
+    ctx.textBaseline = 'top';
+    let ty = drawWrappedText(ctx, item.client || 'お客様製作事例', 524, 122, 466, 36, 2);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(524, ty + 6, 460, 2);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 34px system-ui, -apple-system, sans-serif';
+    drawWrappedText(ctx, item.title || '', 524, ty + 24, 466, 48, 5);
+
+    // 下部フッター
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.fillRect(0, H - 48, W, 48);
+    ctx.fillStyle = '#b9d4e8';
+    ctx.font = '600 20px system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('クリックで拡大・公式事例ページを開く / 全191事例をランダム表示中', 34, H - 24);
+    tex.needsUpdate = true;
+  };
+
+  const renderProductCard = (item, photoImg) => {
+    const { ctx, tex } = rightSig;
+    const W = 1024, H = 576;
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#f7f9fb');
+    bg.addColorStop(1, '#e7eef5');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // 上部ヘッダーバー (大王ブルー)
+    ctx.fillStyle = '#144c8a';
+    ctx.fillRect(0, 0, W, 74);
+    ctx.fillStyle = '#38a3e0';
+    ctx.fillRect(0, 70, W, 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('大王製作所  商品ピックアップ', 32, 37);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#cce7ff';
+    ctx.font = '600 20px monospace';
+    ctx.fillText(`products/detail/view/${item.id}`, W - 28, 38);
+    ctx.textAlign = 'left';
+
+    // 左側商品写真カード (白背景で商品がくっきり映える)
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(36, 104, 420, 402, 16); ctx.clip();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(36, 104, 420, 402);
+    if (photoImg && photoImg.naturalWidth > 0) {
+      const pad = 18;
+      const s = Math.min((420 - pad * 2) / photoImg.naturalWidth, (402 - pad * 2) / photoImg.naturalHeight);
+      const dw = photoImg.naturalWidth * s, dh = photoImg.naturalHeight * s;
+      ctx.drawImage(photoImg, 36 + (420 - dw) / 2, 104 + (402 - dh) / 2, dw, dh);
+    } else {
+      ctx.fillStyle = '#eef4fa';
+      ctx.fillRect(36, 104, 420, 402);
+      ctx.fillStyle = '#144c8a';
+      ctx.font = 'bold 34px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('DAIO PRODUCT', 246, 284);
+      ctx.font = '600 24px monospace';
+      ctx.fillStyle = '#3b6fa6';
+      ctx.fillText(`No. ${item.id}`, 246, 332);
+      ctx.textAlign = 'left';
+    }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(20,76,138,0.18)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(36, 104, 420, 402, 16); ctx.stroke();
+
+    // 右側テキスト情報
+    ctx.fillStyle = '#1b5fa8';
+    ctx.beginPath(); ctx.roundRect(492, 112, Math.min(480, Math.max(180, (item.category || '').length * 22 + 44)), 38, 19); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 20px system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(item.category || 'オリジナルグッズ製作', 514, 131);
+
+    ctx.fillStyle = '#122030';
+    ctx.font = 'bold 36px system-ui, -apple-system, sans-serif';
+    ctx.textBaseline = 'top';
+    const nextY = drawWrappedText(ctx, item.title || '', 492, 172, 496, 48, 3);
+
+    ctx.fillStyle = '#3c4c5c';
+    ctx.font = '500 24px system-ui, -apple-system, sans-serif';
+    drawWrappedText(ctx, item.desc || '', 492, nextY + 14, 496, 36, 5);
+
+    // 下部フッター
+    ctx.fillStyle = '#dde6ef';
+    ctx.fillRect(0, H - 48, W, 48);
+    ctx.fillStyle = '#1f446b';
+    ctx.font = '600 20px system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('クリックで拡大・公式商品ページを開く / 商品IDをランダム切替表示中', 34, H - 24);
+    tex.needsUpdate = true;
+  };
+
+  // 状態管理 & モーダル (クリック時に現在表示中の事例/商品を拡大・ランダム次表示・公式リンク遷移)
+  const signageState = {
+    worksList: [],
+    staticProducts: [],
+    currentWork: {
+      url: 'https://www.daiomfg.co.jp/works/interview96.html',
+      img: '/material/images/works/interview96_img_main.jpg',
+      badge: 'INTERVIEW',
+      client: '株式会社エネチタ様',
+      title: '実用性とエネチーターの愛らしさを両立した、暮らしに溶け込む「カラーループキーホルダー」',
+    },
+    currentProduct: {
+      id: 1359,
+      url: 'https://www.daiomfg.co.jp/products/detail/view/1359',
+      title: 'パズル定規・パズルキーホルダー',
+      category: 'オリジナルグッズ製作',
+      desc: 'スライドタイプのパズルが組み込まれたキーホルダーと定規。使う・遊ぶ・飾るを一体化した体験型グッズです。',
+      img: '/upload/save_image/6606b.jpg',
+    },
+    hasServerApi: true,
+  };
+
+  const showWorkItem = async (item) => {
+    if (!item) return;
+    signageState.currentWork = item;
+    renderWorksCard(item, null);
+    if (signageState.hasServerApi && item.img) {
+      const im = await loadProxyImage(item.img);
+      if (signageState.currentWork === item && im) renderWorksCard(item, im);
+    }
+  };
+  const showProductItem = async (item) => {
+    if (!item) return;
+    signageState.currentProduct = item;
+    renderProductCard(item, null);
+    if (signageState.hasServerApi && item.img) {
+      const im = await loadProxyImage(item.img);
+      if (signageState.currentProduct === item && im) renderProductCard(item, im);
+    }
+  };
+
+  const pickRandomWork = async () => {
+    const list = signageState.worksList;
+    if (!list.length) return;
+    let next = list[Math.floor(Math.random() * list.length)];
+    if (list.length > 1 && next.url === signageState.currentWork?.url) {
+      next = list[(list.indexOf(next) + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length];
+    }
+    await showWorkItem(next);
+  };
+
+  const pickRandomProduct = async () => {
+    if (signageState.hasServerApi) {
+      try {
+        const r = await fetch('/api/daio/product/random', { cache: 'no-store' });
+        if (r.ok && (r.headers.get('content-type') || '').includes('application/json')) {
+          const d = await r.json();
+          if (d && d.product && d.product.title) {
+            await showProductItem(d.product);
+            return;
+          }
+        }
+      } catch {}
+    }
+    const list = signageState.staticProducts;
+    if (!list.length) return;
+    let next = list[Math.floor(Math.random() * list.length)];
+    if (list.length > 1 && next.id === signageState.currentProduct?.id) {
+      next = list[(list.indexOf(next) + 1) % list.length];
+    }
+    await showProductItem(next);
+  };
+
+  // 初期表示 (左: interview96 / 右: view/1359) → その後9秒ごとにランダム自動切替
+  showWorkItem(signageState.currentWork);
+  showProductItem(signageState.currentProduct);
+  (async () => {
+    // 1) サーバーAPIから全製作事例を取得 (静的環境では daio_signage_data.json に自動フォールバック)
+    let loadedWorks = false;
+    try {
+      const r = await fetch('/api/daio/works', { cache: 'no-store' });
+      if (r.ok && (r.headers.get('content-type') || '').includes('application/json')) {
+        const d = await r.json();
+        if (Array.isArray(d.works) && d.works.length) {
+          signageState.worksList = d.works;
+          loadedWorks = true;
+        }
+      } else {
+        signageState.hasServerApi = false;
+      }
+    } catch {
+      signageState.hasServerApi = false;
+    }
+    try {
+      const rs = await fetch('./public/assets/daio_signage_data.json', { cache: 'default' });
+      if (rs.ok) {
+        const ds = await rs.json();
+        if (!loadedWorks && Array.isArray(ds.works) && ds.works.length) signageState.worksList = ds.works;
+        if (Array.isArray(ds.products) && ds.products.length) signageState.staticProducts = ds.products;
+      }
+    } catch {}
+    const w96 = signageState.worksList.find((w) => (w.url || '').includes('interview96')) || signageState.worksList[0];
+    if (w96) showWorkItem(w96);
+    const p1359 = signageState.staticProducts.find((p) => p.id === 1359) || signageState.staticProducts[0];
+    if (p1359) showProductItem(p1359);
+
+    setInterval(() => { pickRandomWork(); }, 9000);
+    setTimeout(() => { setInterval(() => { pickRandomProduct(); }, 9000); }, 4500);
+  })();
+
+  // タップ/クリック時の詳細モーダル (写真拡大 + ランダム切替ボタン + 公式ページリンク)
+  let confModal = null;
+  let activeKind = 'works';
+  const ensureConfModal = () => {
+    if (confModal) return confModal;
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:56;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(10,14,20,0.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:auto;';
+    const card = document.createElement('div');
+    card.style.cssText = 'position:relative;width:min(92vw,520px);max-height:92vh;background:#fff;border-radius:20px;padding:18px 20px 22px;box-shadow:0 24px 64px rgba(0,0,0,0.45);display:flex;flex-direction:column;align-items:center;gap:10px;box-sizing:border-box;';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button'; closeBtn.textContent = '×'; closeBtn.setAttribute('aria-label', '閉じる');
+    closeBtn.style.cssText = 'position:absolute;top:10px;right:12px;width:36px;height:36px;border:none;border-radius:50%;background:rgba(20,28,38,0.1);color:#1f2933;font-size:24px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;pointer-events:auto;';
+    const badgeEl = document.createElement('div');
+    badgeEl.style.cssText = 'font:700 12px/1 system-ui,sans-serif;padding:5px 12px;border-radius:999px;background:#144c8a;color:#fff;margin-top:2px;';
+    const imgWrap = document.createElement('div');
+    imgWrap.style.cssText = 'width:100%;aspect-ratio:16/10;max-height:46vh;border-radius:14px;overflow:hidden;background:#f2f4f7;display:flex;align-items:center;justify-content:center;';
+    const imgEl = document.createElement('img');
+    imgEl.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block;';
+    imgWrap.appendChild(imgEl);
+    const subEl = document.createElement('div');
+    subEl.style.cssText = 'font:600 13px/1.3 system-ui,sans-serif;color:#1b5fa8;text-align:center;';
+    const titleEl = document.createElement('div');
+    titleEl.style.cssText = 'font:700 16px/1.4 system-ui,-apple-system,sans-serif;color:#1b1f24;text-align:center;';
+    const btnRow = document.createElement('div');
+    btnRow.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:4px;';
+    const randBtn = document.createElement('button');
+    randBtn.type = 'button';
+    randBtn.textContent = '別をランダム表示';
+    randBtn.style.cssText = 'border:1px solid #cbd5e1;border-radius:999px;padding:10px 18px;background:#f1f5f9;color:#1e293b;font:600 13px/1 system-ui,sans-serif;cursor:pointer;pointer-events:auto;';
+    const linkEl = document.createElement('a');
+    linkEl.target = '_blank'; linkEl.rel = 'noopener noreferrer';
+    linkEl.textContent = '公式ページを開く ↗';
+    linkEl.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;padding:10px 20px;border-radius:999px;background:#1b5fa8;color:#fff;text-decoration:none;font:600 13px/1 system-ui,sans-serif;box-shadow:0 6px 16px rgba(27,95,168,0.28);pointer-events:auto;';
+    btnRow.append(randBtn, linkEl);
+
+    const stop = (ev) => ev.stopPropagation();
+    const syncContent = () => {
+      if (activeKind === 'works') {
+        const it = signageState.currentWork;
+        badgeEl.textContent = `製作事例 ・ ${it.badge || 'WORKS'}`;
+        badgeEl.style.background = '#d97706';
+        imgEl.src = it.img ? (signageState.hasServerApi ? `/api/daio/img?path=${encodeURIComponent(it.img)}` : `https://www.daiomfg.co.jp${it.img}`) : '';
+        imgEl.alt = it.title || '';
+        subEl.textContent = it.client || '';
+        titleEl.textContent = it.title || '';
+        linkEl.href = it.url || 'https://www.daiomfg.co.jp/works/';
+        randBtn.textContent = '別の製作事例をランダム表示';
+      } else {
+        const it = signageState.currentProduct;
+        badgeEl.textContent = `${it.category || '商品'} ・ view/${it.id}`;
+        badgeEl.style.background = '#144c8a';
+        imgEl.src = it.img ? (signageState.hasServerApi ? `/api/daio/img?path=${encodeURIComponent(it.img)}` : `https://www.daiomfg.co.jp${it.img}`) : '';
+        imgEl.alt = it.title || '';
+        subEl.textContent = it.desc || '';
+        titleEl.textContent = it.title || '';
+        linkEl.href = it.url || 'https://www.daiomfg.co.jp/products/detail/view/1359';
+        randBtn.textContent = '別の商品をランダム表示';
+      }
+    };
+
+    randBtn.addEventListener('pointerdown', stop);
+    randBtn.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      if (activeKind === 'works') await pickRandomWork();
+      else await pickRandomProduct();
+      syncContent();
+    });
+    card.addEventListener('pointerdown', stop);
+    card.addEventListener('click', stop);
+    linkEl.addEventListener('pointerdown', stop);
+    linkEl.addEventListener('click', stop);
+    const hide = () => { overlay.style.display = 'none'; };
+    closeBtn.addEventListener('pointerdown', stop);
+    closeBtn.addEventListener('click', (ev) => { ev.stopPropagation(); hide(); });
+    overlay.addEventListener('pointerdown', (ev) => { if (ev.target === overlay) ev.stopPropagation(); });
+    overlay.addEventListener('click', (ev) => { if (ev.target === overlay) { ev.stopPropagation(); hide(); } });
+
+    card.append(closeBtn, badgeEl, imgWrap, titleEl, subEl, btnRow);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+    confModal = {
+      overlay,
+      show: (kind) => { activeKind = kind; syncContent(); overlay.style.display = 'flex'; },
+      hide,
+    };
+    return confModal;
+  };
+  const onConfSignHit = (obj) => {
+    try { document.exitPointerLock?.(); } catch {}
+    ensureConfModal().show(obj?.userData?.confSignageKind || 'works');
+  };
+  const closeConfModal = () => { if (confModal) confModal.hide(); };
+  const isConfModalOpen = () => !!(confModal && confModal.overlay.style.display === 'flex');
   // 中央シルバーマウント柱 + 2段クリアガラス棚 + カメラ/STB (大型TV下端に干渉しない高さへ調整)
   const shelfGlassMat = new THREE.MeshStandardMaterial({ color: 0xcbe2de, transparent: true, opacity: 0.44, roughness: 0.10, metalness: 0.35, side: THREE.DoubleSide });
   addBox(12, 28, 124, X0 + 12, 1650, FL + 124, silverMat);
@@ -6757,6 +7161,12 @@ function build3FSouthConferenceRoom(world, solids) {
   }
 
   world.add(g);
+  return {
+    pickables: signagePickables,
+    onHit: onConfSignHit,
+    closeModal: closeConfModal,
+    isModalOpen: isConfModalOpen,
+  };
 }
 
 /* ------------------------------------------------------------------ 1F〜5F 西側折り返し階段 (IMG_6959 / 48_dd367872 再現) */
@@ -11212,7 +11622,7 @@ async function init() {
   const toiletDoorDefs = buildToiletsAllFloors(world, floorBoxes, solids);
   doorDefs.push(...toiletDoorDefs);
   build3FElevatorHallDetails(world, getTex, solids, doorDefs);
-  build3FSouthConferenceRoom(world, solids);
+  const southConf3F = build3FSouthConferenceRoom(world, solids);
   build4FElevatorHallDetails(world, getTex, solids, doorDefs);
   const doors = createDoors(world, doorDefs, solids);
   build2FCorridorDetails(world, solids);
@@ -14301,6 +14711,13 @@ async function init() {
       bridgeSignages.onHit(bridgeSignHits[0].object);
       return false;
     }
+    if (southConf3F && southConf3F.pickables && southConf3F.pickables.length) {
+      const confHits = raycaster.intersectObjects(southConf3F.pickables, false);
+      if (confHits.length && confHits[0].distance < 22) {
+        southConf3F.onHit(confHits[0].object);
+        return true;
+      }
+    }
     const cubeHits = raycaster.intersectObjects(showroomPhotoCubes.pickables, false);
     if (cubeHits.length && cubeHits[0].distance < 12) {
       showroomPhotoCubes.onHit(cubeHits[0].object);
@@ -14340,11 +14757,12 @@ async function init() {
 
   window.addEventListener('keydown', (e) => {
     keys.add(e.code);
-    if (e.code === 'Escape' && (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen() || partsCatalogModal.isModalOpen())) {
+    if (e.code === 'Escape' && (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen() || partsCatalogModal.isModalOpen() || southConf3F?.isModalOpen())) {
       showroomPhotoCubes.closeModal();
       clasp555LModal.closeModal();
       tripAlbumModal.closeModal();
       partsCatalogModal.closeModal();
+      southConf3F?.closeModal();
       return;
     }
     if (tripAlbumModal.isModalOpen()) {
@@ -14609,7 +15027,7 @@ async function init() {
     // すでに消えているタッチIDが残留しないよう先に同期 (iPad Safari対策)
     reconcileTouches(e.touches);
     if (e.target && e.target.closest?.('button, a, input, #hud, #help, #joystick')) return;
-    if (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen() || partsCatalogModal.isModalOpen()) return;
+    if (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen() || partsCatalogModal.isModalOpen() || southConf3F?.isModalOpen()) return;
     for (const t of e.changedTouches) {
       if (t.clientX < window.innerWidth * 0.42 && joy.id === null) {
         joy.id = t.identifier;
