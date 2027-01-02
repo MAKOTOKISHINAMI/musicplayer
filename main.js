@@ -11,7 +11,7 @@ import {
 } from './gd.js?v=45';
 import { createDrawers, createDoors, createElevator, drawerRuns } from './interact.js?v=49';
 import { buildProps, SOLID_PROP } from './props.js?v=45';
-import { buildFloor5 } from './floor5.js?v=23';
+import { buildFloor5 } from './floor5.js?v=24';
 
 const GROUND_1F = -490;
 const FLOOR_2F = 60;
@@ -8759,12 +8759,16 @@ function buildWestSwitchbackStairwell(world, getTex, floorBoxes, solids) {
   addSolid(XW - 40, XW, YN - 40, YS5_OUT, 1500, Z5_TOP);
   addBox(XE - XW + 80, 16, H5, (XE + XW) / 2, YS5 + 8, Z5_MID, plasterMat);
   addSolid(XW - 40, XE + 40, YS5, YS5_OUT, 1500, Z5_TOP);
-  // 東壁 (5F ドア y:57..220, z:1510..1818 を開口)
-  addBox(50, 57 - YN, H5, XE + 25, (YN + 57) / 2, Z5_MID, plasterMat);
-  addSolid(XE, XE + 50, YN, 57, 1500, Z5_TOP);
-  addBox(50, YS5_OUT - 220, H5, XE + 25, (220 + YS5_OUT) / 2, Z5_MID, plasterMat);
-  addSolid(XE, XE + 50, 220, YS5_OUT, 1500, Z5_TOP);
-  addBox(50, 163, Z5_TOP - 1818, XE + 25, 138.5, (1818 + Z5_TOP) / 2, plasterMat);
+  // 東壁 (5F ドアを左/+Y側 y:330..493, z:1510..1818 へ移設し、右側スペースを拡大サイネージ用に確保)
+  const d5Y0 = 330, d5Y1 = 493;
+  addBox(50, d5Y0 - YN, H5, XE + 25, (YN + d5Y0) / 2, Z5_MID, plasterMat);
+  addSolid(XE, XE + 50, YN, d5Y0, 1500, Z5_TOP);
+  addBox(50, YS5_OUT - d5Y1, H5, XE + 25, (d5Y1 + YS5_OUT) / 2, Z5_MID, plasterMat);
+  addSolid(XE, XE + 50, d5Y1, YS5_OUT, 1500, Z5_TOP);
+  addBox(50, d5Y1 - d5Y0, Z5_TOP - 1818, XE + 25, (d5Y0 + d5Y1) / 2, (1818 + Z5_TOP) / 2, plasterMat);
+  // 5F 移設ドア敷居床 (階段踊り場 x=-2926 〜 5F通路 x=-2876 を段差なく接続)
+  addBox(52, d5Y1 - d5Y0, SLAB_T, XE + 25, (d5Y0 + d5Y1) / 2, FLOORS[4] - SLAB_T / 2, vinylMats.blue);
+  addFloorBox(XE - 4, XE + 54, d5Y0 - 2, d5Y1 + 2, FLOORS[4]);
   // 天井スラブ
   addBox(XE - XW + 40, YS5_OUT - (YN - 20), 18, (XE + XW) / 2, (YN - 20 + YS5_OUT) / 2, Z5_TOP + 9, plasterMat);
 
@@ -11862,6 +11866,10 @@ async function init() {
       continue;
     }
     if (n === 'ドア' || n === '扉2') {
+      // 5F 西側階段東ドアを左(+Y側 y:57..220 -> y:330..493)へ移設
+      if (n === 'ドア' && inst.z >= 1490 && inst.x < -2850 && Math.abs(inst.y - 135) < 20) {
+        inst.y += 273;
+      }
       // 西側階段室(x < -2800, z >= 0)の2F〜4F重複ドアデータを1枚に整理
       if (n === 'ドア' && inst.z >= 0) {
         const abD = instanceAABB(inst);
@@ -14395,12 +14403,12 @@ async function init() {
   stopSignGrp.rotation.z = Math.PI / 2;
   stopSignGrp.position.set(2242, 2890, ROAD_Z + 392);
   world.add(stopSignGrp);
-  // 東角レンガ脇の小さな長方形プランター (IMG_4539)
+  // 東側ALC外壁沿いの長方形プランター・花壇 (写真赤丸位置: x=2302.4外壁脇〜側溝際 y=405, 540)
   const planterMat = new THREE.MeshStandardMaterial({ color: 0x26282a, roughness: 0.78 });
   const leafMat = new THREE.MeshStandardMaterial({ color: 0x3b6036, roughness: 0.85 });
-  for (const py of [2585, 2450]) {
-    addExtClad(30, 86, 26, 2284, py, ROAD_Z + 22, planterMat);
-    addExtClad(24, 74, 18, 2284, py, ROAD_Z + 40, leafMat);
+  for (const py of [540, 405]) {
+    addExtClad(30, 86, 26, 2318, py, ROAD_Z + 22, planterMat);
+    addExtClad(24, 74, 18, 2318, py, ROAD_Z + 40, leafMat);
   }
 
   // ===== 西側 裏口サービス通路 (IMG_4535 / IMG_4537 準拠 — 既存裏口ドア idx:1630 y=360..523 へ直結) =====
@@ -16588,7 +16596,7 @@ async function init() {
     const elevState = elevator.update(dt, P);
     doors.update(dt, P, elevator);
     balconyDoor.update(dt);
-    floor5.update(dt);
+    floor5.update(dt, camera);
     // 乗り場LED表示 & 呼び出しボタン発光更新
     const curCab = elevator.cab;
     const ledFloorNum = curCab.moving ? curCab.target + 1 : curCab.floorIdx + 1;

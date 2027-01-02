@@ -1374,18 +1374,20 @@ export function buildFloor5(ctx) {
   // =========================================================================
   // 4) キッチン・バックバー壁 (y=-540, x:-2150..-880) + 階段扉横TV + コーヒー棚 + EV赤枠
   // =========================================================================
-  // 階段東ドア枠の濃い木目トリム (14_b1c8c2a6 中心左の白扉)
-  addBox(6, 10, 314, -2873, 52, Z0 + 157, darkWoodMat);
-  addBox(6, 10, 314, -2873, 225, Z0 + 157, darkWoodMat);
-  addBox(6, 182, 10, -2873, 138.5, Z0 + 312, darkWoodMat);
+  // 階段東ドア枠の濃い木目トリム (左/+Y側 y:330..493 へ移設)
+  addBox(6, 10, 314, -2873, 325, Z0 + 157, darkWoodMat);
+  addBox(6, 10, 314, -2873, 498, Z0 + 157, darkWoodMat);
+  addBox(6, 182, 10, -2873, 411.5, Z0 + 312, darkWoodMat);
 
-  // 階段扉すぐ右の白壁 (x=-2876, y:-175..57) に壁掛け65インチTV (初代制作ゲーム gd.games サイネージ) + Nintendo Switchガラス棚 (14_b1c8c2a6 再現)
-  addBox(12, 168, 102, -2870, -58, Z0 + 252, blackMetalMat);
-  addBox(8, 156, 90, -2866, -58, Z0 + 252, new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.14, metalness: 0.35 }));
+  // 階段扉右側の広い白壁 (x=-2876, y:-175..325) に 1.5倍サイズ壁掛け大型TV (初代制作ゲーム gd.games サイネージ) + Nintendo Switchガラス棚
+  const tv5Y = 18, tv5Z = Z0 + 305;
+  addBox(12, 252, 153, -2870, tv5Y, tv5Z, blackMetalMat);
+  addBox(8, 236, 136, -2866, tv5Y, tv5Z, new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.14, metalness: 0.35 }));
   const GAME5F_URL = 'https://gd.games/games/909963aa-f4ad-418b-89a7-f2ba975eaac7';
+  const GAME5F_EMBED_URL = 'https://gd.games/games/909963aa-f4ad-418b-89a7-f2ba975eaac7/x-player';
   const gameTvCv = document.createElement('canvas');
-  gameTvCv.width = 640;
-  gameTvCv.height = 360;
+  gameTvCv.width = 1280;
+  gameTvCv.height = 720;
   const gameTvCtx = gameTvCv.getContext('2d');
   const gameTvTex = new THREE.CanvasTexture(gameTvCv);
   gameTvTex.colorSpace = THREE.SRGBColorSpace;
@@ -1393,225 +1395,227 @@ export function buildFloor5(ctx) {
     map: gameTvTex,
     emissive: 0xffffff,
     emissiveMap: gameTvTex,
-    emissiveIntensity: 0.72,
-    roughness: 0.18,
-    metalness: 0.08,
+    emissiveIntensity: 0.78,
+    roughness: 0.16,
+    metalness: 0.06,
     side: THREE.DoubleSide,
   });
-  const gameTvScreen = new THREE.Mesh(new THREE.PlaneGeometry(154, 88), gameTvCanvasMat);
+  const tv5ScreenW = 231, tv5ScreenH = 132;
+  const gameTvScreen = new THREE.Mesh(new THREE.PlaneGeometry(tv5ScreenW, tv5ScreenH), gameTvCanvasMat);
   gameTvScreen.rotation.set(Math.PI / 2, -Math.PI / 2, 0);
-  gameTvScreen.position.set(-2859.6, -58, Z0 + 252);
+  gameTvScreen.position.set(-2859.6, tv5Y, tv5Z);
   gameTvScreen.userData.f5GameSignage = true;
   world.add(gameTvScreen);
   pickables.push(gameTvScreen);
 
-  // 3D TV 画面のレトロゲーム風ライブアニメーション描画 (クリック/タップで実際の gd.games ゲームをプレイ可能)
-  let gameTvPhase = 0;
-  let gameTvAccum = 0;
-  let gameTvLiveStream = null;
-  let gameTvLiveVideo = null;
-  let gameTvLiveMat = null;
-  const drawGameTvAttract = (t) => {
+  // 実ゲーム「アルティメットキングダム (ULTIMATE KingdoM)」のタイトル・スタート待機画面を3Dサイネージへ描画
+  const drawGameTvTitleStandby = (img = null) => {
     const q = gameTvCtx, cw = gameTvCv.width, ch = gameTvCv.height;
-    const bg = q.createLinearGradient(0, 0, 0, ch);
-    bg.addColorStop(0, '#0a1026');
-    bg.addColorStop(0.58, '#142048');
-    bg.addColorStop(1, '#1b1138');
-    q.fillStyle = bg;
+    q.fillStyle = '#05060a';
     q.fillRect(0, 0, cw, ch);
-
-    // 星空 & スクロール地形 (初代制作ゲーム風デモ)
-    q.fillStyle = 'rgba(255,255,255,0.65)';
-    for (let i = 0; i < 36; i++) {
-      const sx = (((i * 97 - t * (18 + (i % 4) * 9)) % cw) + cw) % cw;
-      const sy = 26 + ((i * 43) % 185);
-      q.fillRect(sx, sy, (i % 3 === 0) ? 3 : 2, (i % 3 === 0) ? 3 : 2);
+    if (img && img.naturalWidth > 0) {
+      q.drawImage(img, 0, 0, cw, ch);
+    } else {
+      const bg = q.createLinearGradient(0, 0, 0, ch);
+      bg.addColorStop(0, '#2c1824');
+      bg.addColorStop(0.55, '#6b3e1f');
+      bg.addColorStop(1, '#120d16');
+      q.fillStyle = bg;
+      q.fillRect(cw * 0.34, 0, cw * 0.32, ch);
+      q.fillStyle = '#f8fafc';
+      q.textAlign = 'center';
+      q.font = 'bold 46px serif';
+      q.fillText('ULTIMATE KingdoM', cw / 2, ch * 0.36);
+      q.font = 'bold 26px "Hiragino Sans","Yu Gothic",sans-serif';
+      q.fillText('アルティメットキングダム', cw / 2, ch * 0.43);
+      q.fillStyle = '#fde68a';
+      q.font = 'bold 30px serif';
+      q.fillText('▶ Start', cw / 2, ch * 0.78);
     }
-    // ネオングリッド地面
-    q.fillStyle = '#182b52';
-    q.fillRect(0, ch - 76, cw, 76);
-    q.strokeStyle = 'rgba(56,189,248,0.45)';
-    q.lineWidth = 2;
-    q.beginPath();
-    q.moveTo(0, ch - 76);
-    q.lineTo(cw, ch - 76);
-    q.stroke();
-    const scrollX = (t * 72) % 48;
-    for (let gx = -scrollX; gx < cw + 48; gx += 48) {
-      q.beginPath();
-      q.moveTo(gx, ch - 76);
-      q.lineTo(gx - 28, ch);
-      q.stroke();
-    }
-    // ブロック障害物 & コイン & プレイヤーキャラ
-    const obsX = (((cw - (t * 110) % (cw + 120)) + cw + 120) % (cw + 120)) - 60;
-    q.fillStyle = '#f43f5e';
-    q.fillRect(obsX, ch - 114, 28, 38);
-    q.fillStyle = '#fda4af';
-    q.fillRect(obsX + 4, ch - 110, 8, 8);
-    const coinX = (((cw - ((t * 110 + 260) % (cw + 120))) + cw + 120) % (cw + 120)) - 60;
-    const coinY = ch - 134 + Math.sin(t * 5) * 7;
-    q.fillStyle = '#facc15';
-    q.beginPath();
-    q.arc(coinX, coinY, 10, 0, Math.PI * 2);
-    q.fill();
-    const jumpArc = Math.max(0, Math.sin(t * 2.6)) * 56;
-    const px = 128, py = ch - 112 - jumpArc;
-    q.fillStyle = '#38bdf8';
-    q.fillRect(px, py, 30, 36);
-    q.fillStyle = '#ffffff';
-    q.fillRect(px + 18, py + 7, 7, 7);
-    q.fillStyle = '#0f172a';
-    q.fillRect(px + 22, py + 9, 3, 4);
-
-    // 上部バッジ & タイトル
-    q.fillStyle = 'rgba(14,165,233,0.92)';
-    q.fillRect(22, 18, 168, 30);
-    q.fillStyle = '#ffffff';
-    q.font = 'bold 16px "Hiragino Sans","Yu Gothic",sans-serif';
-    q.textAlign = 'center';
-    q.fillText('GDevelop / gd.games', 106, 39);
-
-    q.fillStyle = '#facc15';
-    q.font = 'bold 34px "Hiragino Sans","Yu Gothic",sans-serif';
-    q.fillText('初代制作ゲーム', cw / 2, 102);
-    q.fillStyle = '#e2e8f0';
-    q.font = 'bold 18px "Hiragino Sans","Yu Gothic",sans-serif';
-    q.fillText('DAIO ORIGINAL ARCHIVE GAME', cw / 2, 134);
-
-    // 点滅するプレイボタン案内
-    const pulse = 0.72 + 0.28 * Math.sin(t * 4.2);
-    q.fillStyle = `rgba(34,197,94,${pulse.toFixed(2)})`;
-    q.fillRect(cw / 2 - 148, 164, 296, 46);
-    q.fillStyle = '#052e16';
-    q.font = 'bold 21px "Hiragino Sans","Yu Gothic",sans-serif';
-    q.fillText('▶ タップ / クリックでプレイ', cw / 2, 195);
-
-    // 下部URLバー
-    q.fillStyle = 'rgba(15,23,42,0.84)';
-    q.fillRect(0, ch - 34, cw, 34);
-    q.fillStyle = '#93c5fd';
-    q.font = '14px monospace';
-    q.fillText(GAME5F_URL, cw / 2, ch - 12);
     gameTvTex.needsUpdate = true;
   };
-  drawGameTvAttract(0);
-
-  let gameModal = null;
-  const stopGameTvLive = () => {
-    if (gameTvLiveStream) {
-      try { gameTvLiveStream.getTracks().forEach((tr) => tr.stop()); } catch {}
-      gameTvLiveStream = null;
-    }
-    if (gameTvLiveVideo) {
-      try { gameTvLiveVideo.pause(); gameTvLiveVideo.srcObject = null; } catch {}
-      gameTvLiveVideo = null;
-    }
-    if (gameTvLiveMat) {
-      try { gameTvLiveMat.map?.dispose?.(); gameTvLiveMat.dispose(); } catch {}
-      gameTvLiveMat = null;
-    }
-    gameTvScreen.material = gameTvCanvasMat;
-  };
-  const startGameTvLive = async () => {
-    if (!navigator.mediaDevices?.getDisplayMedia) {
-      if (gameModal) gameModal.setStatus('このブラウザでは3Dライブ投影に非対応です。上のゲーム画面または「別タブで開く」からプレイしてください。');
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: 'always' }, audio: false });
-      stopGameTvLive();
-      gameTvLiveStream = stream;
-      const v = document.createElement('video');
-      v.srcObject = stream;
-      v.muted = true;
-      v.playsInline = true;
-      await v.play();
-      gameTvLiveVideo = v;
-      const vTex = new THREE.VideoTexture(v);
-      vTex.colorSpace = THREE.SRGBColorSpace;
-      gameTvLiveMat = new THREE.MeshBasicMaterial({ map: vTex, side: THREE.DoubleSide });
-      gameTvScreen.material = gameTvLiveMat;
-      stream.getVideoTracks()[0]?.addEventListener('ended', stopGameTvLive);
-      if (gameModal) {
-        gameModal.setStatus('5Fテレビへライブ投影中です！');
-        gameModal.hide();
+  drawGameTvTitleStandby(null);
+  if (typeof Image !== 'undefined') {
+    const titleImg = new Image();
+    titleImg.crossOrigin = 'anonymous';
+    let triedPublicTitle = false;
+    titleImg.onload = () => drawGameTvTitleStandby(titleImg);
+    titleImg.onerror = () => {
+      if (!triedPublicTitle) {
+        triedPublicTitle = true;
+        titleImg.src = 'public/assets/signage_5f/ultimate_kingdom_title.jpg';
       }
-    } catch {
-      if (gameModal) gameModal.setStatus('ライブ投影がキャンセルされました。');
-    }
-  };
-  const ensureGameModal = () => {
-    if (gameModal || typeof document === 'undefined') return gameModal;
-    const overlay = document.createElement('div');
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:26;display:none;align-items:center;justify-content:center;background:rgba(6,10,20,0.88);backdrop-filter:blur(6px);padding:14px;';
-    const box = document.createElement('div');
-    box.style.cssText = 'width:min(1080px,96vw);height:min(740px,92vh);display:flex;flex-direction:column;background:#0b1220;border:1px solid rgba(56,189,248,0.45);border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.65);color:#f1f5f9;font-family:system-ui,-apple-system,sans-serif;';
-    const hdr = document.createElement('div');
-    hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#111c33;border-bottom:1px solid rgba(148,163,184,0.22);flex-wrap:wrap;';
-    const title = document.createElement('div');
-    title.style.cssText = 'font-weight:700;font-size:15px;color:#facc15;';
-    title.textContent = '🎮 初代制作ゲーム (gd.games)';
-    const btns = document.createElement('div');
-    btns.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
-    const mkBtn = (label, bg) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = label;
-      b.style.cssText = `cursor:pointer;border:none;border-radius:8px;padding:7px 12px;font-weight:700;font-size:13px;color:#fff;background:${bg};`;
-      return b;
     };
-    const openTabBtn = mkBtn('別タブで開く ↗', '#0284c7');
-    openTabBtn.onclick = () => window.open(GAME5F_URL, '_blank', 'noopener');
-    const liveBtn = mkBtn('📺 3Dテレビにライブ投影', '#16a34a');
-    liveBtn.onclick = () => startGameTvLive();
-    const closeBtn = mkBtn('閉じる (Esc)', '#475569');
-    btns.append(openTabBtn, liveBtn, closeBtn);
-    hdr.append(title, btns);
+    titleImg.src = 'assets/signage_5f/ultimate_kingdom_title.jpg';
+  }
 
-    const statusBar = document.createElement('div');
-    statusBar.style.cssText = 'padding:6px 14px;font-size:12px;color:#cbd5e1;background:#0f172a;border-bottom:1px solid rgba(148,163,184,0.16);';
-    statusBar.textContent = 'ゲーム画面が表示されない場合やフル画面で遊ぶ場合は「別タブで開く ↗」を押してください。';
+  // 4頂点スクリーン座標 -> CSS matrix3d 射影変換 (サイネージ上へ直接 iframe をインサート表示)
+  const computeMatrix3d = (w, h, p0, p1, p2, p3) => {
+    const src = [[0, 0], [w, 0], [0, h], [w, h]];
+    const dst = [p0, p1, p2, p3];
+    const A = [], b = [];
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = src[i], [u, v] = dst[i];
+      A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
+      A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
+    }
+    const n = 8;
+    for (let i = 0; i < n; i++) {
+      let maxR = i;
+      for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[maxR][i])) maxR = r;
+      [A[i], A[maxR]] = [A[maxR], A[i]];
+      [b[i], b[maxR]] = [b[maxR], b[i]];
+      const piv = A[i][i];
+      if (Math.abs(piv) < 1e-12) return null;
+      for (let r = i + 1; r < n; r++) {
+        const f = A[r][i] / piv;
+        for (let c = i; c < n; c++) A[r][c] -= f * A[i][c];
+        b[r] -= f * b[i];
+      }
+    }
+    const sol = new Array(n).fill(0);
+    for (let i = n - 1; i >= 0; i--) {
+      let s = b[i];
+      for (let c = i + 1; c < n; c++) s -= A[i][c] * sol[c];
+      sol[i] = s / A[i][i];
+    }
+    const [a, b1, c, d, e, f, g1, h1] = sol;
+    return `matrix3d(${a},${d},0,${g1},${b1},${e},0,${h1},0,0,1,0,${c},${f},0,1)`;
+  };
 
-    const frameWrap = document.createElement('div');
-    frameWrap.style.cssText = 'flex:1;position:relative;background:#020617;';
+  // 5F ゲームサイネージのインサート起動コントローラ (タップで 3D サイネージ画面上にそのままゲームを埋め込み起動)
+  const gameTvCornersGD = [
+    new THREE.Vector3(-2859.6, tv5Y + tv5ScreenW / 2, tv5Z + tv5ScreenH / 2), // Top-Left
+    new THREE.Vector3(-2859.6, tv5Y - tv5ScreenW / 2, tv5Z + tv5ScreenH / 2), // Top-Right
+    new THREE.Vector3(-2859.6, tv5Y + tv5ScreenW / 2, tv5Z - tv5ScreenH / 2), // Bottom-Left
+    new THREE.Vector3(-2859.6, tv5Y - tv5ScreenW / 2, tv5Z - tv5ScreenH / 2), // Bottom-Right
+  ];
+  const gameTvTmpW = new THREE.Vector3();
+  const gameTvTmpC = new THREE.Vector3();
+  const GAME_VW = 960, GAME_VH = 540;
+  let gameInsert = null;
+  const ensureGameInsert = () => {
+    if (gameInsert || typeof document === 'undefined') return gameInsert;
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;inset:0;z-index:22;pointer-events:none;display:none;overflow:hidden;';
+
+    const frameBox = document.createElement('div');
+    frameBox.style.cssText = `position:absolute;left:0;top:0;width:${GAME_VW}px;height:${GAME_VH}px;transform-origin:0 0;background:#05060a;pointer-events:auto;box-shadow:0 0 24px rgba(0,0,0,0.6);border:2px solid rgba(250,204,21,0.55);overflow:hidden;`;
     const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'width:100%;height:100%;border:none;display:block;background:#020617;';
+    iframe.style.cssText = 'width:100%;height:100%;border:none;display:block;background:#05060a;';
     iframe.setAttribute('allow', 'fullscreen; gamepad; autoplay; clipboard-read; clipboard-write');
     iframe.setAttribute('allowfullscreen', 'true');
-    frameWrap.appendChild(iframe);
+    frameBox.appendChild(iframe);
 
-    box.append(hdr, statusBar, frameWrap);
-    overlay.appendChild(box);
-    document.body.appendChild(overlay);
+    const bar = document.createElement('div');
+    bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(11,18,32,0.92);border:1px solid rgba(250,204,21,0.45);box-shadow:0 10px 30px rgba(0,0,0,0.55);pointer-events:auto;color:#f8fafc;font:700 13px system-ui,-apple-system,sans-serif;flex-wrap:wrap;justify-content:center;max-width:94vw;';
+    const lbl = document.createElement('span');
+    lbl.textContent = '🎮 アルティメットキングダム（サイネージ上で起動中）';
+    lbl.style.color = '#fde68a';
+    const mkBtn = (text, bg) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      b.style.cssText = `cursor:pointer;border:none;border-radius:999px;padding:6px 12px;font:700 12px system-ui,sans-serif;color:#fff;background:${bg};`;
+      return b;
+    };
+    const expandBtn = mkBtn('拡大表示', '#2563eb');
+    const openTabBtn = mkBtn('別タブで開く ↗', '#0284c7');
+    const closeBtn = mkBtn('終了 (Esc)', '#475569');
+    bar.append(lbl, expandBtn, openTabBtn, closeBtn);
+    host.append(frameBox, bar);
+    document.body.appendChild(host);
 
-    const hide = () => {
-      overlay.style.display = 'none';
-      iframe.src = 'about:blank';
+    const state = {
+      active: false,
+      expanded: false,
+      host,
+      frameBox,
+      iframe,
+      applyExpandedStyle() {
+        if (state.expanded) {
+          host.style.background = 'rgba(6,10,20,0.82)';
+          host.style.pointerEvents = 'auto';
+          frameBox.style.left = '50%';
+          frameBox.style.top = '48%';
+          frameBox.style.width = 'min(960px,94vw)';
+          frameBox.style.height = 'min(580px,78vh)';
+          frameBox.style.transform = 'translate(-50%,-50%)';
+          frameBox.style.borderRadius = '12px';
+          frameBox.style.visibility = 'visible';
+          expandBtn.textContent = 'サイネージ表示へ戻す';
+        } else {
+          host.style.background = 'transparent';
+          host.style.pointerEvents = 'none';
+          frameBox.style.left = '0';
+          frameBox.style.top = '0';
+          frameBox.style.width = `${GAME_VW}px`;
+          frameBox.style.height = `${GAME_VH}px`;
+          frameBox.style.borderRadius = '0';
+          expandBtn.textContent = '拡大表示';
+        }
+      },
+      start() {
+        try { document.exitPointerLock?.(); } catch {}
+        if (!state.active) {
+          iframe.src = GAME5F_EMBED_URL;
+          state.active = true;
+        }
+        state.expanded = false;
+        state.applyExpandedStyle();
+        host.style.display = 'block';
+      },
+      stop() {
+        state.active = false;
+        state.expanded = false;
+        host.style.display = 'none';
+        iframe.src = 'about:blank';
+      },
+      updateProjection(camera) {
+        if (!state.active || state.expanded || !camera) return;
+        world.updateMatrixWorld();
+        const vw = window.innerWidth || 1, vh = window.innerHeight || 1;
+        // カメラが 5F TV の正面(+X側)かつ 14m 以内にいるか判定
+        const camDist = Math.hypot(camera.position.x - (-28.596), camera.position.z - (tv5Y / 100), camera.position.y - (tv5Z / 100));
+        if (camera.position.x <= -28.55 || camDist > 14) {
+          frameBox.style.visibility = 'hidden';
+          return;
+        }
+        const pts = [];
+        for (let i = 0; i < 4; i++) {
+          gameTvTmpW.copy(gameTvCornersGD[i]).applyMatrix4(world.matrixWorld);
+          gameTvTmpC.copy(gameTvTmpW).applyMatrix4(camera.matrixWorldInverse);
+          if (gameTvTmpC.z >= -0.05) {
+            frameBox.style.visibility = 'hidden';
+            return;
+          }
+          gameTvTmpW.project(camera);
+          pts.push([(gameTvTmpW.x * 0.5 + 0.5) * vw, (-gameTvTmpW.y * 0.5 + 0.5) * vh]);
+        }
+        const m3d = computeMatrix3d(GAME_VW, GAME_VH, pts[0], pts[1], pts[2], pts[3]);
+        if (!m3d) {
+          frameBox.style.visibility = 'hidden';
+          return;
+        }
+        frameBox.style.visibility = 'visible';
+        frameBox.style.transform = m3d;
+      },
     };
-    const show = () => {
-      try { document.exitPointerLock?.(); } catch {}
-      iframe.src = GAME5F_URL;
-      overlay.style.display = 'flex';
-    };
-    closeBtn.onclick = hide;
-    overlay.addEventListener('click', (e) => { if (e.target === overlay) hide(); });
-    gameModal = {
-      overlay,
-      show,
-      hide,
-      setStatus(msg) { statusBar.textContent = msg; },
-    };
-    return gameModal;
+    expandBtn.onclick = () => { state.expanded = !state.expanded; state.applyExpandedStyle(); };
+    openTabBtn.onclick = () => window.open(GAME5F_URL, '_blank', 'noopener');
+    closeBtn.onclick = () => state.stop();
+    host.addEventListener('click', (e) => { if (state.expanded && e.target === host) state.stop(); });
+    gameInsert = state;
+    return gameInsert;
   };
-  const openGameModal = () => { ensureGameModal()?.show(); };
-  const closeGameModal = () => { if (gameModal) gameModal.hide(); };
-  const isGameModalOpen = () => !!(gameModal && gameModal.overlay.style.display === 'flex');
-  // ガラス棚 & Switch本体(赤青ジョイコン)
-  addBox(24, 62, 3, -2862, -58, Z0 + 182, glassMat);
-  addBox(8, 22, 14, -2862, -58, Z0 + 190, blackMetalMat);
-  addBox(8, 5, 14, -2862, -71, Z0 + 190, new THREE.MeshStandardMaterial({ color: 0xe53935, roughness: 0.4 }));
-  addBox(8, 5, 14, -2862, -45, Z0 + 190, new THREE.MeshStandardMaterial({ color: 0x1e88e5, roughness: 0.4 }));
+  const openGameModal = () => { ensureGameInsert()?.start(); };
+  const closeGameModal = () => { if (gameInsert) gameInsert.stop(); };
+  const isGameModalOpen = () => !!(gameInsert && gameInsert.active);
+  // ガラス棚 & Switch本体(赤青ジョイコン) — 拡大TV直下へ中央合わせ
+  addBox(24, 62, 3, -2862, tv5Y, Z0 + 206, glassMat);
+  addBox(8, 22, 14, -2862, tv5Y, Z0 + 214, blackMetalMat);
+  addBox(8, 5, 14, -2862, tv5Y - 13, Z0 + 214, new THREE.MeshStandardMaterial({ color: 0xe53935, roughness: 0.4 }));
+  addBox(8, 5, 14, -2862, tv5Y + 13, Z0 + 214, new THREE.MeshStandardMaterial({ color: 0x1e88e5, roughness: 0.4 }));
 
   // トイレ東壁面 (x=-2325, y:-550..-175 の +X 側: x=-2288, y=-365) に木製カップボード & 赤いコーヒーメーカー (screenshot_1_88aea44d 青矢印)
   addBox(68, 160, 132, -2290, -365, Z0 + 66, darkWoodMat);
@@ -1827,12 +1831,240 @@ export function buildFloor5(ctx) {
   clockMesh.position.set(-635, 26.5, Z0 + 336);
   world.add(clockMesh);
   addBox(56, 3, 22, -625, 26.5, Z0 + 182, cloudWhiteMat);
-  // エレベーター右側の伸びた白壁前面 (y=+25) に掛かる青いフレームアート (10_f32e14ed)
+  // エレベーター右側の伸びた白壁前面 (y=+25) のランダム YouTube サイネージ (4動画をランダム表示・タップ再生)
+  const EV5_YT_VIDEOS = [
+    { id: 'hvuYNCmo7Xs', url: 'https://youtu.be/hvuYNCmo7Xs?feature=shared' },
+    { id: 'HCPsEJuMFIY', url: 'https://youtu.be/HCPsEJuMFIY?feature=shared' },
+    { id: 'eUmgp-WlUGE', url: 'https://youtu.be/eUmgp-WlUGE?feature=shared' },
+    { id: 'VCCytDdAdHM', url: 'https://youtu.be/VCCytDdAdHM?feature=shared' },
+  ];
   addBox(82, 6, 114, -75, 28, Z0 + 245, blackMetalMat);
-  const artMesh = new THREE.Mesh(new THREE.PlaneGeometry(74, 106), new THREE.MeshBasicMaterial({ map: makeBlueArtTex(), side: THREE.DoubleSide }));
-  artMesh.rotation.set(-Math.PI / 2, 0, Math.PI);
-  artMesh.position.set(-75, 31.5, Z0 + 245);
-  world.add(artMesh);
+  const evYtCv = document.createElement('canvas');
+  evYtCv.width = 480;
+  evYtCv.height = 680;
+  const evYtCtx = evYtCv.getContext('2d');
+  const evYtTex = new THREE.CanvasTexture(evYtCv);
+  evYtTex.colorSpace = THREE.SRGBColorSpace;
+  const evYtCanvasMat = new THREE.MeshStandardMaterial({
+    map: evYtTex,
+    emissive: 0xffffff,
+    emissiveMap: evYtTex,
+    emissiveIntensity: 0.72,
+    roughness: 0.18,
+    metalness: 0.08,
+    side: THREE.DoubleSide,
+  });
+  const evYtScreen = new THREE.Mesh(new THREE.PlaneGeometry(74, 106), evYtCanvasMat);
+  evYtScreen.rotation.set(Math.PI / 2, 0, 0);
+  evYtScreen.position.set(-75, 31.6, Z0 + 245);
+  evYtScreen.userData.f5EvYoutubeSignage = true;
+  world.add(evYtScreen);
+  pickables.push(evYtScreen);
+
+  const evYtThumbs = new Map();
+  let evYtCurIdx = Math.floor(Math.random() * EV5_YT_VIDEOS.length);
+  let evYtTimer = 0;
+  const drawEvYtCard = (idx) => {
+    const vid = EV5_YT_VIDEOS[idx];
+    const q = evYtCtx, cw = evYtCv.width, ch = evYtCv.height;
+    const bg = q.createLinearGradient(0, 0, 0, ch);
+    bg.addColorStop(0, '#0f1320');
+    bg.addColorStop(0.5, '#191d2e');
+    bg.addColorStop(1, '#0b0e17');
+    q.fillStyle = bg;
+    q.fillRect(0, 0, cw, ch);
+
+    // 上部ヘッダー
+    q.fillStyle = '#e11d48';
+    q.fillRect(0, 0, cw, 62);
+    q.fillStyle = '#ffffff';
+    q.font = 'bold 26px "Hiragino Sans","Yu Gothic",sans-serif';
+    q.textAlign = 'center';
+    q.fillText('▶ YouTube サイネージ', cw / 2, 41);
+
+    // 中央サムネイル枠 (16:9 動画サムネイルを中央に鮮明表示)
+    const tx = 18, ty = 136, tw = cw - 36, th = Math.round(tw * 9 / 16);
+    q.fillStyle = '#05070c';
+    q.fillRect(tx - 4, ty - 4, tw + 8, th + 8);
+    const img = evYtThumbs.get(vid.id);
+    if (img && img.naturalWidth > 0) {
+      const sc = Math.max(tw / img.naturalWidth, th / img.naturalHeight);
+      const dw = img.naturalWidth * sc, dh = img.naturalHeight * sc;
+      q.save();
+      q.beginPath();
+      q.rect(tx, ty, tw, th);
+      q.clip();
+      q.drawImage(img, tx + (tw - dw) / 2, ty + (th - dh) / 2, dw, dh);
+      q.restore();
+    } else {
+      q.fillStyle = '#1e293b';
+      q.fillRect(tx, ty, tw, th);
+    }
+    // 再生ボタンバッジ
+    const bw = 92, bh = 62, bx = (cw - bw) / 2, by = ty + (th - bh) / 2;
+    q.fillStyle = 'rgba(255,0,0,0.92)';
+    q.beginPath();
+    q.roundRect ? q.roundRect(bx, by, bw, bh, 14) : q.rect(bx, by, bw, bh);
+    q.fill();
+    q.fillStyle = '#ffffff';
+    q.beginPath();
+    q.moveTo(cw / 2 - 12, by + 15);
+    q.lineTo(cw / 2 - 12, by + bh - 15);
+    q.lineTo(cw / 2 + 20, by + bh / 2);
+    q.closePath();
+    q.fill();
+
+    // ランダム切替インジケータ & 操作案内
+    q.fillStyle = '#94a3b8';
+    q.font = 'bold 20px "Hiragino Sans","Yu Gothic",sans-serif';
+    q.fillText(`ランダム再生中  (${idx + 1} / ${EV5_YT_VIDEOS.length})`, cw / 2, ty + th + 62);
+    // ドット表示
+    for (let i = 0; i < EV5_YT_VIDEOS.length; i++) {
+      q.fillStyle = i === idx ? '#f43f5e' : '#475569';
+      q.beginPath();
+      q.arc(cw / 2 + (i - 1.5) * 26, ty + th + 98, i === idx ? 7 : 5, 0, Math.PI * 2);
+      q.fill();
+    }
+    q.fillStyle = 'rgba(34,197,94,0.92)';
+    q.fillRect(48, ch - 118, cw - 96, 56);
+    q.fillStyle = '#052e16';
+    q.font = 'bold 22px "Hiragino Sans","Yu Gothic",sans-serif';
+    q.fillText('▶ タップで再生', cw / 2, ch - 82);
+
+    q.fillStyle = '#64748b';
+    q.font = '15px monospace';
+    q.fillText(`youtu.be/${vid.id}`, cw / 2, ch - 26);
+    evYtTex.needsUpdate = true;
+  };
+  const pickNextEvYtRandom = () => {
+    if (EV5_YT_VIDEOS.length <= 1) return evYtCurIdx;
+    let next = evYtCurIdx;
+    while (next === evYtCurIdx) next = Math.floor(Math.random() * EV5_YT_VIDEOS.length);
+    evYtCurIdx = next;
+    drawEvYtCard(evYtCurIdx);
+    return evYtCurIdx;
+  };
+  if (typeof Image !== 'undefined') {
+    for (const v of EV5_YT_VIDEOS) {
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = () => {
+        evYtThumbs.set(v.id, im);
+        if (EV5_YT_VIDEOS[evYtCurIdx].id === v.id) drawEvYtCard(evYtCurIdx);
+      };
+      im.src = `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`;
+    }
+  }
+  drawEvYtCard(evYtCurIdx);
+
+  let evYtModal = null;
+  let evYtLiveStream = null;
+  let evYtLiveVideo = null;
+  let evYtLiveMat = null;
+  const stopEvYtLive = () => {
+    if (evYtLiveStream) { try { evYtLiveStream.getTracks().forEach((tr) => tr.stop()); } catch {} evYtLiveStream = null; }
+    if (evYtLiveVideo) { try { evYtLiveVideo.pause(); evYtLiveVideo.srcObject = null; } catch {} evYtLiveVideo = null; }
+    if (evYtLiveMat) { try { evYtLiveMat.map?.dispose?.(); evYtLiveMat.dispose(); } catch {} evYtLiveMat = null; }
+    evYtScreen.material = evYtCanvasMat;
+  };
+  const startEvYtLive = async () => {
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      if (evYtModal) evYtModal.setStatus('このブラウザでは3Dライブ投影に非対応です。上の動画または「YouTubeで開く ↗」でご覧ください。');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: 'always' }, audio: false });
+      stopEvYtLive();
+      evYtLiveStream = stream;
+      const v = document.createElement('video');
+      v.srcObject = stream;
+      v.muted = true;
+      v.playsInline = true;
+      await v.play();
+      evYtLiveVideo = v;
+      const vTex = new THREE.VideoTexture(v);
+      vTex.colorSpace = THREE.SRGBColorSpace;
+      evYtLiveMat = new THREE.MeshBasicMaterial({ map: vTex, side: THREE.DoubleSide });
+      evYtScreen.material = evYtLiveMat;
+      stream.getVideoTracks()[0]?.addEventListener('ended', stopEvYtLive);
+      if (evYtModal) { evYtModal.setStatus('5Fエレベーター横サイネージへライブ投影中です！'); evYtModal.hide(); }
+    } catch {
+      if (evYtModal) evYtModal.setStatus('ライブ投影がキャンセルされました。');
+    }
+  };
+  const ensureEvYtModal = () => {
+    if (evYtModal || typeof document === 'undefined') return evYtModal;
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:26;display:none;align-items:center;justify-content:center;background:rgba(6,10,20,0.88);backdrop-filter:blur(6px);padding:14px;';
+    const box = document.createElement('div');
+    box.style.cssText = 'width:min(1040px,96vw);height:min(680px,90vh);display:flex;flex-direction:column;background:#0b1220;border:1px solid rgba(244,63,94,0.5);border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.65);color:#f1f5f9;font-family:system-ui,-apple-system,sans-serif;';
+    const hdr = document.createElement('div');
+    hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#18121a;border-bottom:1px solid rgba(148,163,184,0.22);flex-wrap:wrap;';
+    const title = document.createElement('div');
+    title.style.cssText = 'font-weight:700;font-size:15px;color:#fb7185;';
+    const btns = document.createElement('div');
+    btns.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
+    const mkBtn = (label, bg) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.style.cssText = `cursor:pointer;border:none;border-radius:8px;padding:7px 12px;font-weight:700;font-size:13px;color:#fff;background:${bg};`;
+      return b;
+    };
+    const nextBtn = mkBtn('🎲 次の動画（ランダム）', '#7c3aed');
+    const openTabBtn = mkBtn('YouTubeで開く ↗', '#dc2626');
+    const liveBtn = mkBtn('📺 3Dサイネージにライブ投影', '#16a34a');
+    const closeBtn = mkBtn('閉じる (Esc)', '#475569');
+    btns.append(nextBtn, openTabBtn, liveBtn, closeBtn);
+    hdr.append(title, btns);
+
+    const statusBar = document.createElement('div');
+    statusBar.style.cssText = 'padding:6px 14px;font-size:12px;color:#cbd5e1;background:#0f172a;border-bottom:1px solid rgba(148,163,184,0.16);';
+    statusBar.textContent = '4本の動画をランダム表示しています。再生されない場合は「YouTubeで開く ↗」を押してください。';
+
+    const frameWrap = document.createElement('div');
+    frameWrap.style.cssText = 'flex:1;position:relative;background:#000;';
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width:100%;height:100%;border:none;display:block;background:#000;';
+    iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen');
+    iframe.setAttribute('allowfullscreen', 'true');
+    iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    frameWrap.appendChild(iframe);
+
+    box.append(hdr, statusBar, frameWrap);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+
+    const loadVideo = (idx) => {
+      const vid = EV5_YT_VIDEOS[idx];
+      title.textContent = `▶ 5F ランダムYouTubeサイネージ (${idx + 1}/${EV5_YT_VIDEOS.length})`;
+      iframe.src = `https://www.youtube.com/embed/${vid.id}?autoplay=1&rel=0`;
+    };
+    const hide = () => {
+      overlay.style.display = 'none';
+      iframe.src = 'about:blank';
+    };
+    const show = () => {
+      try { document.exitPointerLock?.(); } catch {}
+      loadVideo(evYtCurIdx);
+      overlay.style.display = 'flex';
+    };
+    nextBtn.onclick = () => { loadVideo(pickNextEvYtRandom()); };
+    openTabBtn.onclick = () => window.open(EV5_YT_VIDEOS[evYtCurIdx].url, '_blank', 'noopener');
+    liveBtn.onclick = () => startEvYtLive();
+    closeBtn.onclick = hide;
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) hide(); });
+    evYtModal = {
+      overlay,
+      show,
+      hide,
+      setStatus(msg) { statusBar.textContent = msg; },
+    };
+    return evYtModal;
+  };
+  const openEvYtModal = () => { ensureEvYtModal()?.show(); };
+  const closeEvYtModal = () => { if (evYtModal) evYtModal.hide(); };
+  const isEvYtModalOpen = () => !!(evYtModal && evYtModal.overlay.style.display === 'flex');
 
   // =========================================================================
   // 5) ダイニングテーブル (2倍サイズ・椅子内向き修正 / 青丸は2卓連結の長方形＋6脚)
@@ -2097,7 +2329,196 @@ export function buildFloor5(ctx) {
   addBox(220, 140, 4, -2550, 920, Z0 + 9, new THREE.MeshStandardMaterial({ color: 0x222933, roughness: 0.9 }));
   addBox(220, 140, 4, -3150, 1040, Z0 + 9, new THREE.MeshStandardMaterial({ color: 0x222933, roughness: 0.9 }));
   addBox(48, 220, 90, -3520, 860, Z0 + 45, blackMetalMat);
-  addBox(6, 260, 220, -3548, 1140, Z0 + 185, chromeMat);
+  // 5F トレーニングルーム西壁サイネージ (YouTube: https://youtu.be/VqhG-txgk4U)
+  const YT5F_ID = 'VqhG-txgk4U';
+  const YT5F_WATCH_URL = 'https://youtu.be/VqhG-txgk4U?si=4zN3Z8bL-l6g3K91';
+  const YT5F_EMBED_URL = `https://www.youtube.com/embed/${YT5F_ID}?autoplay=1&rel=0`;
+  addBox(10, 266, 162, -3548, 1140, Z0 + 185, blackMetalMat);
+  const ytTvCv = document.createElement('canvas');
+  ytTvCv.width = 640;
+  ytTvCv.height = 360;
+  const ytTvCtx = ytTvCv.getContext('2d');
+  const ytTvTex = new THREE.CanvasTexture(ytTvCv);
+  ytTvTex.colorSpace = THREE.SRGBColorSpace;
+  const ytTvCanvasMat = new THREE.MeshStandardMaterial({
+    map: ytTvTex,
+    emissive: 0xffffff,
+    emissiveMap: ytTvTex,
+    emissiveIntensity: 0.72,
+    roughness: 0.18,
+    metalness: 0.08,
+    side: THREE.DoubleSide,
+  });
+  const ytTvScreen = new THREE.Mesh(new THREE.PlaneGeometry(252, 146), ytTvCanvasMat);
+  ytTvScreen.rotation.set(Math.PI / 2, -Math.PI / 2, 0);
+  ytTvScreen.position.set(-3542.4, 1140, Z0 + 185);
+  ytTvScreen.userData.f5YoutubeSignage = true;
+  world.add(ytTvScreen);
+  pickables.push(ytTvScreen);
+
+  const drawYtSignageCard = (thumbImg = null) => {
+    const q = ytTvCtx, cw = ytTvCv.width, ch = ytTvCv.height;
+    const bg = q.createLinearGradient(0, 0, cw, ch);
+    bg.addColorStop(0, '#0f1117');
+    bg.addColorStop(1, '#1f1620');
+    q.fillStyle = bg;
+    q.fillRect(0, 0, cw, ch);
+    if (thumbImg && thumbImg.naturalWidth > 0) {
+      const iw = thumbImg.naturalWidth, ih = thumbImg.naturalHeight;
+      const sc = Math.max(cw / iw, ch / ih);
+      const dw = iw * sc, dh = ih * sc;
+      q.drawImage(thumbImg, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+      q.fillStyle = 'rgba(0,0,0,0.28)';
+      q.fillRect(0, 0, cw, ch);
+    } else {
+      q.strokeStyle = 'rgba(239,68,68,0.25)';
+      q.lineWidth = 2;
+      for (let i = 0; i < cw; i += 40) {
+        q.beginPath(); q.moveTo(i, 0); q.lineTo(i, ch); q.stroke();
+      }
+    }
+    // 中央 YouTube 再生ボタン
+    q.fillStyle = 'rgba(255,0,0,0.92)';
+    const bw = 112, bh = 76, bx = (cw - bw) / 2, by = (ch - bh) / 2 - 8;
+    q.beginPath();
+    q.roundRect ? q.roundRect(bx, by, bw, bh, 18) : q.rect(bx, by, bw, bh);
+    q.fill();
+    q.fillStyle = '#ffffff';
+    q.beginPath();
+    q.moveTo(cw / 2 - 14, by + 18);
+    q.lineTo(cw / 2 - 14, by + bh - 18);
+    q.lineTo(cw / 2 + 24, by + bh / 2);
+    q.closePath();
+    q.fill();
+
+    // 上下オーバーレイバー
+    q.fillStyle = 'rgba(15,23,42,0.78)';
+    q.fillRect(0, 0, cw, 44);
+    q.fillStyle = '#ff2b2b';
+    q.fillRect(18, 12, 28, 20);
+    q.fillStyle = '#ffffff';
+    q.font = 'bold 17px "Hiragino Sans","Yu Gothic",sans-serif';
+    q.textAlign = 'left';
+    q.fillText('YouTube  トレーニングルーム サイネージ', 56, 28);
+
+    q.fillStyle = 'rgba(15,23,42,0.84)';
+    q.fillRect(0, ch - 46, cw, 46);
+    q.fillStyle = '#f8fafc';
+    q.font = 'bold 19px "Hiragino Sans","Yu Gothic",sans-serif';
+    q.textAlign = 'center';
+    q.fillText('▶ タップ / クリックで YouTube を再生', cw / 2, ch - 16);
+    ytTvTex.needsUpdate = true;
+  };
+  drawYtSignageCard(null);
+  if (typeof Image !== 'undefined') {
+    const tImg = new Image();
+    tImg.crossOrigin = 'anonymous';
+    tImg.onload = () => drawYtSignageCard(tImg);
+    tImg.src = `https://i.ytimg.com/vi/${YT5F_ID}/hqdefault.jpg`;
+  }
+
+  let ytModal = null;
+  let ytLiveStream = null;
+  let ytLiveVideo = null;
+  let ytLiveMat = null;
+  const stopYtLive = () => {
+    if (ytLiveStream) { try { ytLiveStream.getTracks().forEach((tr) => tr.stop()); } catch {} ytLiveStream = null; }
+    if (ytLiveVideo) { try { ytLiveVideo.pause(); ytLiveVideo.srcObject = null; } catch {} ytLiveVideo = null; }
+    if (ytLiveMat) { try { ytLiveMat.map?.dispose?.(); ytLiveMat.dispose(); } catch {} ytLiveMat = null; }
+    ytTvScreen.material = ytTvCanvasMat;
+  };
+  const startYtLive = async () => {
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      if (ytModal) ytModal.setStatus('このブラウザでは3Dライブ投影に非対応です。上の動画または「YouTubeで開く ↗」でご覧ください。');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: 'always' }, audio: false });
+      stopYtLive();
+      ytLiveStream = stream;
+      const v = document.createElement('video');
+      v.srcObject = stream;
+      v.muted = true;
+      v.playsInline = true;
+      await v.play();
+      ytLiveVideo = v;
+      const vTex = new THREE.VideoTexture(v);
+      vTex.colorSpace = THREE.SRGBColorSpace;
+      ytLiveMat = new THREE.MeshBasicMaterial({ map: vTex, side: THREE.DoubleSide });
+      ytTvScreen.material = ytLiveMat;
+      stream.getVideoTracks()[0]?.addEventListener('ended', stopYtLive);
+      if (ytModal) { ytModal.setStatus('トレーニングルームの3Dサイネージへライブ投影中です！'); ytModal.hide(); }
+    } catch {
+      if (ytModal) ytModal.setStatus('ライブ投影がキャンセルされました。');
+    }
+  };
+  const ensureYtModal = () => {
+    if (ytModal || typeof document === 'undefined') return ytModal;
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:26;display:none;align-items:center;justify-content:center;background:rgba(6,10,20,0.88);backdrop-filter:blur(6px);padding:14px;';
+    const box = document.createElement('div');
+    box.style.cssText = 'width:min(1040px,96vw);height:min(680px,90vh);display:flex;flex-direction:column;background:#0b1220;border:1px solid rgba(239,68,68,0.5);border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.65);color:#f1f5f9;font-family:system-ui,-apple-system,sans-serif;';
+    const hdr = document.createElement('div');
+    hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#18121a;border-bottom:1px solid rgba(148,163,184,0.22);flex-wrap:wrap;';
+    const title = document.createElement('div');
+    title.style.cssText = 'font-weight:700;font-size:15px;color:#f87171;';
+    title.textContent = '▶ YouTube サイネージ (5F トレーニングルーム)';
+    const btns = document.createElement('div');
+    btns.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
+    const mkBtn = (label, bg) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.style.cssText = `cursor:pointer;border:none;border-radius:8px;padding:7px 12px;font-weight:700;font-size:13px;color:#fff;background:${bg};`;
+      return b;
+    };
+    const openTabBtn = mkBtn('YouTubeで開く ↗', '#dc2626');
+    openTabBtn.onclick = () => window.open(YT5F_WATCH_URL, '_blank', 'noopener');
+    const liveBtn = mkBtn('📺 3Dサイネージにライブ投影', '#16a34a');
+    liveBtn.onclick = () => startYtLive();
+    const closeBtn = mkBtn('閉じる (Esc)', '#475569');
+    btns.append(openTabBtn, liveBtn, closeBtn);
+    hdr.append(title, btns);
+
+    const statusBar = document.createElement('div');
+    statusBar.style.cssText = 'padding:6px 14px;font-size:12px;color:#cbd5e1;background:#0f172a;border-bottom:1px solid rgba(148,163,184,0.16);';
+    statusBar.textContent = '再生されない場合は「YouTubeで開く ↗」を押してください。';
+
+    const frameWrap = document.createElement('div');
+    frameWrap.style.cssText = 'flex:1;position:relative;background:#000;';
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width:100%;height:100%;border:none;display:block;background:#000;';
+    iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen');
+    iframe.setAttribute('allowfullscreen', 'true');
+    iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    frameWrap.appendChild(iframe);
+
+    box.append(hdr, statusBar, frameWrap);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+
+    const hide = () => {
+      overlay.style.display = 'none';
+      iframe.src = 'about:blank';
+    };
+    const show = () => {
+      try { document.exitPointerLock?.(); } catch {}
+      iframe.src = YT5F_EMBED_URL;
+      overlay.style.display = 'flex';
+    };
+    closeBtn.onclick = hide;
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) hide(); });
+    ytModal = {
+      overlay,
+      show,
+      hide,
+      setStatus(msg) { statusBar.textContent = msg; },
+    };
+    return ytModal;
+  };
+  const openYtModal = () => { ensureYtModal()?.show(); };
+  const closeYtModal = () => { if (ytModal) ytModal.hide(); };
+  const isYtModalOpen = () => !!(ytModal && ytModal.overlay.style.display === 'flex');
 
   // =========================================================================
   // 7) 真っ直ぐ繋がる南テラス窓壁 (y=1220, x:-2220..200: トレーニングルーム〜太くした白壁カベ)
@@ -2344,21 +2765,31 @@ export function buildFloor5(ctx) {
         openGameModal();
         return;
       }
+      if (obj && obj.userData && obj.userData.f5YoutubeSignage) {
+        openYtModal();
+        return;
+      }
+      if (obj && obj.userData && obj.userData.f5EvYoutubeSignage) {
+        openEvYtModal();
+        return;
+      }
       const ctrl = obj && obj.userData && obj.userData.f5Door;
       if (ctrl) ctrl.toggle();
     },
-    update(dt) {
+    update(dt, camera) {
       for (const d of animDoors) d.update(dt);
-      if (!gameTvLiveMat) {
-        gameTvPhase += dt;
-        gameTvAccum += dt;
-        if (gameTvAccum >= 0.08) {
-          gameTvAccum = 0;
-          drawGameTvAttract(gameTvPhase);
+      if (gameInsert && gameInsert.active) {
+        gameInsert.updateProjection(camera);
+      }
+      if (!evYtLiveMat && !isEvYtModalOpen()) {
+        evYtTimer += dt;
+        if (evYtTimer >= 9.0) {
+          evYtTimer = 0;
+          pickNextEvYtRandom();
         }
       }
     },
-    isModalOpen: isGameModalOpen,
-    closeModal: closeGameModal,
+    isModalOpen: () => isGameModalOpen() || isYtModalOpen() || isEvYtModalOpen(),
+    closeModal: () => { closeGameModal(); closeYtModal(); closeEvYtModal(); },
   };
 }
