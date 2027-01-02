@@ -176,7 +176,7 @@ export function createDoors(world, doors, solids) {
 /* ------------------------------------------------------------------ エレベーター */
 const CAB_SPEED = 260;      // GD単位/秒
 export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
-  const { x0, x1, y0, y1, doorX0, doorX1, floors } = cfg, H = 330;
+  const { x0, x1, y0, y1, doorX0, doorX1, floors } = cfg, H = 375;
   const cab = { z: floors[cfg.startIdx].top, floorIdx: cfg.startIdx, target: cfg.startIdx, moving: false, pending: null, doorAmt: 0, doorRequested: false, inside: false };
   const g = new THREE.Group(); g.position.z = cab.z; world.add(g);
   const mk = c => new THREE.MeshStandardMaterial({ color: c, roughness: .8, metalness: 0 });
@@ -224,30 +224,30 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
   box(woodM, x0 + 8, x0 + 105, y0, y0 + 8, 0, H);
   box(woodM, x1 - 105, x1 - 8, y0, y0 + 8, 0, H);
   box(mirrorM, x0 + 105, x1 - 105, y0 + 1, y0 + 6, 35, H - 25);
-  // 扉まわりの壁面・ステンレス枠・上枠 (相互に重ならない厳密な分割で左側のチラツキを根絶)
+  // 扉まわりの壁面・ステンレス枠・上枠 (相互に重ならない厳密な分割で左側のチラツキを根絶 / 高さ+30cm拡張)
   box(woodM, x0 + 8, doorX0 - 6, y1 - 8, y1, 0, H);
   box(woodM, doorX1 + 6, x1 - 8, y1 - 8, y1, 0, H);
-  box(woodM, doorX0 - 6, doorX1 + 6, y1 - 8, y1, 300, H);
-  box(steelM, doorX0 - 6, doorX0, y1 - 10, y1 + 1, 0, 300);
-  box(steelM, doorX1, doorX1 + 6, y1 - 10, y1 + 1, 0, 300);
-  box(steelM, doorX0, doorX1, y1 - 10, y1 + 1, 294, 300);
+  box(woodM, doorX0 - 6, doorX1 + 6, y1 - 8, y1, 345, H);
+  box(steelM, doorX0 - 6, doorX0, y1 - 10, y1 + 1, 0, 345);
+  box(steelM, doorX1, doorX1 + 6, y1 - 10, y1 + 1, 0, 345);
+  box(steelM, doorX0, doorX1, y1 - 10, y1 + 1, 339, 345);
   // 天井 & 照明パネル (天井とわずかに離して共面回避)
   box(wallM, x0, x1, y0, y1, H, H + 8);
   box(lightM, x0 + 40, x1 - 40, y0 + 40, y1 - 40, H - 1.2, H - 0.2);
 
-  // 内側扉 (左右両開き・外枠の端にピボットして壁ポケットへ完全収納)
+  // 内側扉 (左右両開き・外枠の端にピボットして壁ポケットへ完全収納 / 高さ+30cm拡張)
   const mid = (doorX0 + doorX1) / 2, halfW = (doorX1 - doorX0) / 2;
   const dlGroup = new THREE.Group();
   dlGroup.position.set(doorX0, y1 - 3.5, 0);
-  const dlMesh = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.6, 4.4, 294), woodM);
-  dlMesh.position.set((halfW - 0.6) / 2, 0, 147);
+  const dlMesh = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.6, 4.4, 339), woodM);
+  dlMesh.position.set((halfW - 0.6) / 2, 0, 169.5);
   dlGroup.add(dlMesh);
   g.add(dlGroup);
 
   const drGroup = new THREE.Group();
   drGroup.position.set(doorX1, y1 - 3.5, 0);
-  const drMesh = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.6, 4.4, 294), woodM);
-  drMesh.position.set(-(halfW - 0.6) / 2, 0, 147);
+  const drMesh = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.6, 4.4, 339), woodM);
+  drMesh.position.set(-(halfW - 0.6) / 2, 0, 169.5);
   drGroup.add(drMesh);
   g.add(drGroup);
 

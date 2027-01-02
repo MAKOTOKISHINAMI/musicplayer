@@ -1392,8 +1392,8 @@ export function buildFloor5(ctx) {
     // 1) 南側「白かべ」: 収納手前角 (x=-792) 〜 エレベーター枠左端 (x=-489) まで天井まで一面フラット白壁
     addBox(-489 - (-792), 18, H, (-792 + -489) / 2, clYS, (Z0 + Z_TOP) / 2, whiteWallMat);
     addSolid(-792, -489, clYS - 10, clFrontY, Z0, Z_TOP);
-    // エレベーター枠上部の白垂れ壁 (z:1848..Z_TOP、奥行き y:-54..+25 で隙間を完全封鎖) & 東側白壁 (x:-261..+540)
-    addBox(228, 79, Z_TOP - (Z0 + 338), -375, -14.5, (Z0 + 338 + Z_TOP) / 2, whiteWallMat);
+    // エレベーター枠上部の白垂れ壁 (z:1893..Z_TOP、奥行き y:-54..+25 で隙間を完全封鎖) & 東側白壁 (x:-261..+540)
+    addBox(228, 79, Z_TOP - (Z0 + 383), -375, -14.5, (Z0 + 383 + Z_TOP) / 2, whiteWallMat);
     addBox(evWallEndX - (-261), 18, H, (-261 + evWallEndX) / 2, clYS, (Z0 + Z_TOP) / 2, whiteWallMat);
     addSolid(-261, evWallEndX, clYS - 10, clFrontY, Z0, Z_TOP);
 
@@ -1537,10 +1537,10 @@ export function buildFloor5(ctx) {
     addSolid(30, 395, -528, -456, Z0, Z0 + 275);
   }
 
-  // エレベーター赤いポータル枠 (5F y=+25 の白壁前面に面一配置、x:-475..-275 の開口は絶対に塞がない)
-  addBox(16, 12, 348, -497, 26, Z0 + 174, redTrimMat);
-  addBox(16, 12, 348, -253, 26, Z0 + 174, redTrimMat);
-  addBox(260, 12, 24, -375, 26, Z0 + 352, redTrimMat);
+  // エレベーター茶色ポータル枠 (5F y=+25 の白壁前面に面一配置、高さ+30cm拡張)
+  addBox(16, 12, 393, -497, 26, Z0 + 196.5, redTrimMat);
+  addBox(16, 12, 393, -253, 26, Z0 + 196.5, redTrimMat);
+  addBox(260, 12, 24, -375, 26, Z0 + 397, redTrimMat);
   // アンティーク丸時計 & 火災報知器 & スイッチ盤 (10_f32e14ed: 木目スライド扉とEV赤枠の間の白壁前面 y=+25)
   const clockMesh = new THREE.Mesh(new THREE.CircleGeometry(44, 28), new THREE.MeshBasicMaterial({ map: makeClockTex(), side: THREE.DoubleSide }));
   clockMesh.rotation.set(-Math.PI / 2, 0, Math.PI);
