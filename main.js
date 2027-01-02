@@ -5412,7 +5412,7 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
     fallbackTitle: '大王製作所 B2B ネットショップ',
     fallbackSub: 'お得意様専用 会員制オンラインストア',
     footerBg: '#0f766e',
-    footerCta: 'タップ / クリックでネットショップ（order.daiomfg.co.jp）を開く ↗',
+    footerCta: 'タップ / クリックでネットショップを開く',
   });
 
   const tvFrameMat = new THREE.MeshStandardMaterial({ color: 0x151618, roughness: 0.35, metalness: 0.25 });
@@ -6241,12 +6241,267 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
           frame.style.cssText = 'width:100%;height:100%;border:none;display:block;background:#ffffff;';
           content.appendChild(frame);
         } else if (kind === 'shop') {
+          // 3F 右側ネットショップ: order.daiomfg.co.jp の外部埋込制限(真っ白化)を回避し、
+          // 実商品85点(daio_signage_data.json)の検索・詳細閲覧(daiomfg.co.jp内表示)・カート操作を壁面TV内で完結
           frameBox.style.borderColor = '#0f766e';
-          const frame = document.createElement('iframe');
-          frame.src = DAIO_SHOP_URL;
-          frame.title = '大王製作所 ネットショップ（B2B SHOP）';
-          frame.style.cssText = 'width:100%;height:100%;border:none;display:block;background:#ffffff;';
-          content.appendChild(frame);
+          const SHOP_CART_KEY = 'daio_shop_cart_v1';
+          let shopProducts = [];
+          let shopCart = [];
+          try {
+            const rawC = localStorage.getItem(SHOP_CART_KEY);
+            if (rawC) {
+              const parsed = JSON.parse(rawC);
+              if (Array.isArray(parsed)) shopCart = parsed;
+            }
+          } catch {}
+          const saveCart = () => {
+            try { localStorage.setItem(SHOP_CART_KEY, JSON.stringify(shopCart)); } catch {}
+          };
+          let curCat = 'all';
+          let curQuery = '';
+          let detailItem = null;
+
+          const topHdr = document.createElement('div');
+          topHdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:8px 94px 8px 12px;background:#1e5b73;color:#fff;flex-shrink:0;';
+          const hdrTitle = document.createElement('div');
+          hdrTitle.innerHTML = '<span style="font:800 16px/1 system-ui,sans-serif;">大王製作所 ネットショップ</span> <span style="font:600 11px/1 system-ui,sans-serif;background:rgba(255,255,255,.18);padding:3px 7px;border-radius:999px;">B2B SHOP</span>';
+          const cartTabBtn = document.createElement('button');
+          cartTabBtn.type = 'button';
+          cartTabBtn.style.cssText = 'border:none;border-radius:999px;padding:6px 12px;background:#0f766e;color:#fff;font:700 12.5px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;';
+          topHdr.append(hdrTitle, cartTabBtn);
+
+          const filterBar = document.createElement('div');
+          filterBar.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:7px 10px;background:#f1f5f9;border-bottom:1px solid #cbd5e1;flex-shrink:0;';
+          const qIn = document.createElement('input');
+          qIn.type = 'search';
+          qIn.inputMode = 'search';
+          qIn.placeholder = '商品名で検索（例：キーホルダー、鈴、金具…）';
+          qIn.style.cssText = 'flex:1 1 180px;min-width:0;padding:6px 10px;border:1.5px solid #94a3b8;border-radius:999px;font:500 16px/1.2 system-ui,sans-serif;background:#fff;color:#0f172a;outline:none;';
+          const catWrap = document.createElement('div');
+          catWrap.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;';
+          const catDefs = [
+            ['all', 'すべて'],
+            ['パーツ販売', 'パーツ'],
+            ['オリジナルグッズ製作', 'グッズ'],
+          ];
+          const catBtns = new Map();
+          const shopBody = document.createElement('div');
+          shopBody.style.cssText = 'flex:1;min-height:0;overflow-y:auto;padding:10px;background:#f8fafc;box-sizing:border-box;';
+
+          const updateCartBadge = () => {
+            const totalQty = shopCart.reduce((acc, it) => acc + (it.qty || 1), 0);
+            cartTabBtn.textContent = curCat === 'cart' ? '◀ 商品一覧' : `🛒 カート (${totalQty})`;
+          };
+
+          const renderShop = () => {
+            updateCartBadge();
+            for (const [k, b] of catBtns) {
+              const on = curCat === k && !detailItem;
+              b.style.background = on ? '#0f766e' : '#ffffff';
+              b.style.color = on ? '#ffffff' : '#1e293b';
+              b.style.borderColor = on ? '#0f766e' : '#cbd5e1';
+            }
+            shopBody.innerHTML = '';
+
+            if (detailItem) {
+              filterBar.style.display = 'none';
+              shopBody.style.padding = '0';
+              shopBody.style.display = 'flex';
+              shopBody.style.flexDirection = 'column';
+              const subBar = document.createElement('div');
+              subBar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;background:#e2e8f0;border-bottom:1px solid #cbd5e1;flex-shrink:0;';
+              const backBtn = document.createElement('button');
+              backBtn.type = 'button';
+              backBtn.textContent = '◀ 商品一覧へ戻る';
+              backBtn.style.cssText = 'border:none;border-radius:999px;padding:6px 12px;background:#1e5b73;color:#fff;font:700 12.5px/1 system-ui,sans-serif;cursor:pointer;';
+              backBtn.addEventListener('click', (ev) => { ev.stopPropagation(); detailItem = null; renderShop(); });
+              const dTitle = document.createElement('div');
+              dTitle.textContent = detailItem.title || '';
+              dTitle.style.cssText = 'flex:1;min-width:0;font:700 13px/1.2 system-ui,sans-serif;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+              const addHere = document.createElement('button');
+              addHere.type = 'button';
+              addHere.textContent = '＋ カートに入れる';
+              addHere.style.cssText = 'border:none;border-radius:999px;padding:6px 12px;background:#0f766e;color:#fff;font:700 12.5px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;';
+              addHere.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                const found = shopCart.find((c) => c.id === detailItem.id);
+                if (found) found.qty = (found.qty || 1) + 1;
+                else shopCart.push({ id: detailItem.id, title: detailItem.title, category: detailItem.category, img: detailItem.img, qty: 1 });
+                saveCart();
+                updateCartBadge();
+                addHere.textContent = '✓ 追加済';
+                setTimeout(() => { addHere.textContent = '＋ カートに入れる'; }, 900);
+              });
+              subBar.append(backBtn, dTitle, addHere);
+              const dFrame = document.createElement('iframe');
+              dFrame.src = detailItem.url || `https://www.daiomfg.co.jp/products/detail/view/${detailItem.id}`;
+              dFrame.title = detailItem.title || '商品詳細';
+              dFrame.style.cssText = 'flex:1;width:100%;border:none;display:block;background:#ffffff;';
+              shopBody.append(subBar, dFrame);
+              return;
+            }
+
+            filterBar.style.display = 'flex';
+            shopBody.style.padding = '10px';
+            shopBody.style.display = 'block';
+
+            if (curCat === 'cart') {
+              if (!shopCart.length) {
+                shopBody.innerHTML = '<div style="padding:36px 12px;text-align:center;color:#64748b;font:600 14px/1.6 system-ui,sans-serif;">カートに商品は入っていません。<br>商品一覧から「＋カート」で追加できます。</div>';
+                return;
+              }
+              const list = document.createElement('div');
+              list.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
+              for (const ci of shopCart) {
+                const row = document.createElement('div');
+                row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:8px 10px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;';
+                const ttl = document.createElement('div');
+                ttl.style.cssText = 'flex:1;min-width:0;';
+                ttl.innerHTML = `<div style="font:700 13.5px/1.3 system-ui,sans-serif;color:#0f172a;">${ci.title}</div><div style="font:500 11px/1.2 system-ui,sans-serif;color:#64748b;">${ci.category || ''} / No.${ci.id}</div>`;
+                const qtyCtrl = document.createElement('div');
+                qtyCtrl.style.cssText = 'display:flex;align-items:center;gap:6px;flex-shrink:0;';
+                const mkQ = (txt, delta) => {
+                  const b = document.createElement('button');
+                  b.type = 'button'; b.textContent = txt;
+                  b.style.cssText = 'width:26px;height:26px;border:1px solid #cbd5e1;border-radius:6px;background:#f1f5f9;color:#0f172a;font:700 14px/1 system-ui,sans-serif;cursor:pointer;';
+                  b.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    ci.qty = (ci.qty || 1) + delta;
+                    if (ci.qty <= 0) shopCart = shopCart.filter((x) => x.id !== ci.id);
+                    saveCart();
+                    renderShop();
+                  });
+                  return b;
+                };
+                const qLbl = document.createElement('span');
+                qLbl.textContent = `${ci.qty || 1}点`;
+                qLbl.style.cssText = 'font:700 13px/1 system-ui,sans-serif;min-width:34px;text-align:center;';
+                qtyCtrl.append(mkQ('−', -1), qLbl, mkQ('＋', 1));
+                row.append(ttl, qtyCtrl);
+                list.appendChild(row);
+              }
+              const clearBtn = document.createElement('button');
+              clearBtn.type = 'button';
+              clearBtn.textContent = 'カートを空にする';
+              clearBtn.style.cssText = 'margin-top:8px;padding:9px 16px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#475569;font:700 13px/1 system-ui,sans-serif;cursor:pointer;';
+              clearBtn.addEventListener('click', (ev) => { ev.stopPropagation(); shopCart = []; saveCart(); renderShop(); });
+              shopBody.append(list, clearBtn);
+              return;
+            }
+
+            if (!shopProducts.length) {
+              shopBody.innerHTML = '<div style="padding:36px 12px;text-align:center;color:#64748b;font:600 14px/1.6 system-ui,sans-serif;">商品カタログを読み込み中…</div>';
+              return;
+            }
+            const q = curQuery.trim().toLowerCase();
+            const filtered = shopProducts.filter((p) => {
+              if (curCat !== 'all' && p.category !== curCat) return false;
+              if (!q) return true;
+              return `${p.title || ''} ${p.category || ''} ${p.desc || ''} ${p.id || ''}`.toLowerCase().includes(q);
+            });
+            if (!filtered.length) {
+              shopBody.innerHTML = '<div style="padding:30px 12px;text-align:center;color:#64748b;font:600 14px/1.6 system-ui,sans-serif;">該当する商品が見つかりませんでした。</div>';
+              return;
+            }
+            const grid = document.createElement('div');
+            grid.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px;';
+            for (const p of filtered.slice(0, 36)) {
+              const card = document.createElement('div');
+              card.style.cssText = 'background:#fff;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;display:flex;flex-direction:column;';
+              const imgBox = document.createElement('div');
+              imgBox.style.cssText = 'height:86px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;';
+              const im = document.createElement('img');
+              im.alt = p.title || '';
+              im.loading = 'lazy';
+              im.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+              if (p.img) {
+                im.src = `/api/daio/img?path=${encodeURIComponent(p.img)}`;
+                im.onerror = () => {
+                  if (!im.dataset.fb) {
+                    im.dataset.fb = '1';
+                    im.src = `https://www.daiomfg.co.jp${p.img}`;
+                  }
+                };
+              }
+              imgBox.appendChild(im);
+              imgBox.addEventListener('click', (ev) => { ev.stopPropagation(); detailItem = p; renderShop(); });
+
+              const meta = document.createElement('div');
+              meta.style.cssText = 'padding:6px 7px;display:flex;flex-direction:column;gap:4px;flex:1;';
+              const cat = document.createElement('div');
+              cat.textContent = p.category || '商品';
+              cat.style.cssText = 'font:700 10px/1 system-ui,sans-serif;color:#0f766e;';
+              const ttl = document.createElement('div');
+              ttl.textContent = p.title || '';
+              ttl.style.cssText = 'font:700 12px/1.3 system-ui,sans-serif;color:#0f172a;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:31px;';
+              const btnRow = document.createElement('div');
+              btnRow.style.cssText = 'display:flex;gap:4px;margin-top:auto;';
+              const detBtn = document.createElement('button');
+              detBtn.type = 'button';
+              detBtn.textContent = '詳細';
+              detBtn.style.cssText = 'flex:1;padding:5px 4px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#1e293b;font:700 11px/1 system-ui,sans-serif;cursor:pointer;';
+              detBtn.addEventListener('click', (ev) => { ev.stopPropagation(); detailItem = p; renderShop(); });
+              const addBtn = document.createElement('button');
+              addBtn.type = 'button';
+              addBtn.textContent = '＋カート';
+              addBtn.style.cssText = 'flex:1;padding:5px 4px;border:none;border-radius:6px;background:#0f766e;color:#fff;font:700 11px/1 system-ui,sans-serif;cursor:pointer;';
+              addBtn.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                const found = shopCart.find((c) => c.id === p.id);
+                if (found) found.qty = (found.qty || 1) + 1;
+                else shopCart.push({ id: p.id, title: p.title, category: p.category, img: p.img, qty: 1 });
+                saveCart();
+                updateCartBadge();
+                addBtn.textContent = '✓追加';
+                setTimeout(() => { addBtn.textContent = '＋カート'; }, 700);
+              });
+              btnRow.append(detBtn, addBtn);
+              meta.append(cat, ttl, btnRow);
+              card.append(imgBox, meta);
+              grid.appendChild(card);
+            }
+            shopBody.appendChild(grid);
+          };
+
+          for (const [key, label] of catDefs) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = label;
+            b.style.cssText = 'padding:6px 10px;border:1px solid #cbd5e1;border-radius:999px;font:700 12px/1 system-ui,sans-serif;cursor:pointer;';
+            b.addEventListener('click', (ev) => {
+              ev.stopPropagation();
+              detailItem = null;
+              curCat = key;
+              renderShop();
+            });
+            catBtns.set(key, b);
+            catWrap.appendChild(b);
+          }
+          qIn.addEventListener('input', () => {
+            curQuery = qIn.value;
+            if (curCat === 'cart') curCat = 'all';
+            detailItem = null;
+            renderShop();
+          });
+          cartTabBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            detailItem = null;
+            curCat = curCat === 'cart' ? 'all' : 'cart';
+            renderShop();
+          });
+          filterBar.append(qIn, catWrap);
+          content.append(topHdr, filterBar, shopBody);
+          renderShop();
+
+          fetch('./public/assets/daio_signage_data.json', { cache: 'default' })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+              if (d && Array.isArray(d.products)) {
+                shopProducts = d.products;
+                renderShop();
+              }
+            })
+            .catch(() => {});
         } else {
           // 3F 机上ノートPCディスプレイ内 ライブWeb検索ブラウザ (Safariを開かずPC画面内で完結表示)
           frameBox.style.borderColor = '#1e293b';
