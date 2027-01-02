@@ -6934,12 +6934,12 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
       doorDefs.push({ group: gE, kind: 'swing', swingDir: -1, fixedSwing: 1, center: ctr, nrm, aabb });
     }
 
-    // 東側 (x=120..300, y=650..800): 濃茶細枠 + 上部ステンレススライドレール + ガラス1枚横スライドドア (タップ/クリックで東側+Xへスライド開閉)
+    // 東側 (x=120..300, y=650..750): 濃茶細枠 + 上部ステンレススライドレール + ガラス1枚横スライドドア (タップ/クリックで東側+Xへスライド開閉)
     const sldWallY = 656;
-    // 開口見込み枠 (y=650..802 を綺麗に囲う)
-    addBox(6, 156, swDZTop - Z0, sldX0 + 3, 726, (Z0 + swDZTop) / 2, walnutFrameMat);
-    addBox(6, 156, swDZTop - Z0, sldX1 - 3, 726, (Z0 + swDZTop) / 2, walnutFrameMat);
-    addBox(sldX1 - sldX0, 156, 6, (sldX0 + sldX1) / 2, 726, swDZTop - 3, walnutFrameMat);
+    // 開口見込み枠 (y=650..750 の白壁を綺麗に囲う)
+    addBox(6, 106, swDZTop - Z0, sldX0 + 3, 700, (Z0 + swDZTop) / 2, walnutFrameMat);
+    addBox(6, 106, swDZTop - Z0, sldX1 - 3, 700, (Z0 + swDZTop) / 2, walnutFrameMat);
+    addBox(sldX1 - sldX0, 106, 6, (sldX0 + sldX1) / 2, 700, swDZTop - 3, walnutFrameMat);
     // 東(+X)側スライド延長ステンレスレール
     addBox((sldX1 - sldX0) * 2.05, 8, 12, sldX1, sldWallY - 10, swDZTop - 8, stainlessMat);
     if (Array.isArray(doorDefs)) {
@@ -6971,7 +6971,7 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
         axis: 'x',
         dir: 1,
         len: sW - 14,
-        aabb: { minx: sldX0, maxx: sldX1, miny: 644, maxy: 804, z0: Z0, z1: swDZTop },
+        aabb: { minx: sldX0, maxx: sldX1, miny: 644, maxy: 754, z0: Z0, z1: swDZTop },
       });
     }
 
@@ -10926,6 +10926,7 @@ async function init() {
       staticCubes.push({ ...inst, x: 120, w: 180, z: 1372, d: 128 });            // 4F 扉上垂れ壁 (z=1372..1500)
       continue;
     }
+    // 4F 南側木目壁 (x=103..1320, y=750..800) を4Fのみ撤去 (1F〜3Fは維持)
     if (
       n === 'wood' &&
       Math.abs(inst.x - 103) < 2 &&
@@ -10935,9 +10936,18 @@ async function init() {
       inst.d >= 1990
     ) {
       staticCubes.push({ ...inst, z: -500, d: 1500 });                           // 1F〜3F (変更なし)
-      staticCubes.push({ ...inst, x: 103, w: 17, z: 1000, d: 500 });             // 4F 扉西袖壁 (103..120)
-      staticCubes.push({ ...inst, x: 300, w: 1020, z: 1000, d: 500 });           // 4F 扉東側壁 (300..1320)
-      staticCubes.push({ ...inst, x: 120, w: 180, z: 1372, d: 128 });            // 4F 扉上垂れ壁 (z=1372..1500)
+      continue;
+    }
+    // 4F 中央柱東面の木目壁 (x=-717..-709, y=821..1139, angle=90) を4Fのみ撤去 (2F〜3Fは維持)
+    if (
+      n === 'wood' &&
+      Math.abs(inst.x - (-872)) < 5 &&
+      Math.abs(inst.y - 976) < 5 &&
+      Math.abs((inst.angle || 0) - 90) < 2 &&
+      Math.abs(inst.z - 0) < 2 &&
+      inst.d >= 1490
+    ) {
+      staticCubes.push({ ...inst, z: 0, d: 1000 });                              // 2F〜3F (変更なし)
       continue;
     }
 
