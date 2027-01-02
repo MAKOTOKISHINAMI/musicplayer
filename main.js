@@ -6879,11 +6879,11 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
       addChair4F(tCx + 150, tCy + 146, -Math.PI / 2 - 0.12, 'lime');
     }
 
-    // 4F 廊下南側の連続白壁 (西壁端 x=-2000 から東壁 x=100 まで y=650 面一で接続)
+    // 4F 廊下南側の連続白壁 (西壁 x=-3525..-2000 / 東壁 x=100..2300 と同じ y=650..750 厚み100で完全面一接続)
     // ・手前側 (x=-1480..-1140): ガラス2枚両開きドア
-    // ・エレベーターホール南壁 (-1140..100): photo-2.jpg 準拠のフラット白壁
+    // ・エレベーターホール南壁 (-1140..100): photo-2.jpg 準拠のフラット白壁 (厚み100)
     // ・東側 (x=165..345, y=650..750): ガラス1枚横スライドドア (南向き正面から左/東側へ約30cmシフト)
-    const swY = 659, swT = 18;
+    const swY = 700, swT = 100;
     const swDZTop = Z0 + 362;
     const dblX0 = -1480, dblX1 = -1140;
     const sldX0 = 165, sldX1 = 345;
@@ -6913,30 +6913,30 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
       side: THREE.DoubleSide,
     });
 
-    // 手前側: 濃茶細枠 + ステンレス上下レール + 強化ガラス2枚両開きドア + 縦長ステンレスハンドル
-    addBox(6, swT + 5, swDZTop - Z0, dblX0 + 3, swY, (Z0 + swDZTop) / 2, walnutFrameMat);
-    addBox(6, swT + 5, swDZTop - Z0, dblX1 - 3, swY, (Z0 + swDZTop) / 2, walnutFrameMat);
-    addBox(dblX1 - dblX0, swT + 5, 6, (dblX0 + dblX1) / 2, swY, swDZTop - 3, walnutFrameMat);
+    // 手前側: 濃茶見込み枠 (y=650..750 面一) + 厚みのあるステンレス上下レール + 強化ガラス2枚両開きドア + 縦長ステンレスハンドル
+    addBox(6, swT + 6, swDZTop - Z0, dblX0 + 3, swY, (Z0 + swDZTop) / 2, walnutFrameMat);
+    addBox(6, swT + 6, swDZTop - Z0, dblX1 - 3, swY, (Z0 + swDZTop) / 2, walnutFrameMat);
+    addBox(dblX1 - dblX0, swT + 6, 6, (dblX0 + dblX1) / 2, swY, swDZTop - 3, walnutFrameMat);
     if (Array.isArray(doorDefs)) {
       const inX0 = dblX0 + 6, inX1 = dblX1 - 6;
       const leafW = (inX1 - inX0) / 2 - 1.2;
       const lZ0 = FL_TOP + 1, lZ1 = swDZTop - 6, lH = lZ1 - lZ0, lCz = (lZ0 + lZ1) / 2;
       const mkFramelessSouthLeaf = (dirX) => {
         const lg = new THREE.Group();
-        const railH = 14, mx = dirX * (leafW / 2);
-        const rT = new THREE.Mesh(new THREE.BoxGeometry(leafW, 7, railH), stainlessMat); rT.position.set(mx, 0, lZ1 - railH / 2);
-        const rB = new THREE.Mesh(new THREE.BoxGeometry(leafW, 7, railH), stainlessMat); rB.position.set(mx, 0, lZ0 + railH / 2);
-        const pane = new THREE.Mesh(new THREE.BoxGeometry(leafW - 1, 2.4, lH - railH * 2 + 1), glassDoorPaneMat); pane.position.set(mx, 0, lCz);
+        const railH = 16, mx = dirX * (leafW / 2);
+        const rT = new THREE.Mesh(new THREE.BoxGeometry(leafW, 12, railH), stainlessMat); rT.position.set(mx, 0, lZ1 - railH / 2);
+        const rB = new THREE.Mesh(new THREE.BoxGeometry(leafW, 12, railH), stainlessMat); rB.position.set(mx, 0, lZ0 + railH / 2);
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(leafW - 1, 5.5, lH - railH * 2 + 1), glassDoorPaneMat); pane.position.set(mx, 0, lCz);
         // 縦長ステンレスチューブハンドル (表裏両面)
         const hX = dirX * (leafW - 16);
         const hBarH = 165, hBarCz = FL_TOP + 178;
         for (const sY of [-1, 1]) {
-          const bar = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, hBarH, 10), stainlessMat);
+          const bar = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, hBarH, 10), stainlessMat);
           bar.rotation.x = Math.PI / 2;
-          bar.position.set(hX, sY * 8.5, hBarCz);
+          bar.position.set(hX, sY * 11, hBarCz);
           for (const dz of [-hBarH / 2 + 12, hBarH / 2 - 12]) {
-            const st = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 8.5, 8), stainlessMat);
-            st.position.set(hX, sY * 4.25, hBarCz + dz);
+            const st = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 11, 8), stainlessMat);
+            st.position.set(hX, sY * 5.5, hBarCz + dz);
             lg.add(st);
           }
           lg.add(bar);
@@ -6944,7 +6944,7 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
         lg.add(rT, rB, pane);
         return lg;
       };
-      const aabb = { minx: dblX0, maxx: dblX1, miny: swY - 10, maxy: swY + 10, z0: Z0, z1: swDZTop, cx: (dblX0 + dblX1) / 2, cy: swY };
+      const aabb = { minx: dblX0, maxx: dblX1, miny: swY - swT / 2, maxy: swY + swT / 2, z0: Z0, z1: swDZTop, cx: (dblX0 + dblX1) / 2, cy: swY };
       const ctr = { x: (dblX0 + dblX1) / 2, y: swY }, nrm = { x: 0, y: 1 };
       const gW = new THREE.Group(); gW.position.set(inX0, swY, 0); gW.add(mkFramelessSouthLeaf(1));
       const gE = new THREE.Group(); gE.position.set(inX1, swY, 0); gE.add(mkFramelessSouthLeaf(-1));
@@ -6959,25 +6959,25 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
     addBox(6, 106, swDZTop - Z0, sldX1 - 3, 700, (Z0 + swDZTop) / 2, walnutFrameMat);
     addBox(sldX1 - sldX0, 106, 6, (sldX0 + sldX1) / 2, 700, swDZTop - 3, walnutFrameMat);
     // 東(+X)側スライド延長ステンレスレール
-    addBox((sldX1 - sldX0) * 2.05, 8, 12, sldX1, sldWallY - 10, swDZTop - 8, stainlessMat);
+    addBox((sldX1 - sldX0) * 2.05, 10, 14, sldX1, sldWallY - 11, swDZTop - 8, stainlessMat);
     if (Array.isArray(doorDefs)) {
       const sW = (sldX1 - sldX0) - 8;
       const lZ0 = FL_TOP + 1, lZ1 = swDZTop - 6, lH = lZ1 - lZ0, lCz = (lZ0 + lZ1) / 2;
-      const railH = 14;
+      const railH = 16;
       const sldGrp = new THREE.Group();
-      sldGrp.position.set((sldX0 + sldX1) / 2, sldWallY - 9.5, 0);
-      const rT = new THREE.Mesh(new THREE.BoxGeometry(sW, 6.5, railH), stainlessMat); rT.position.set(0, 0, lZ1 - railH / 2);
-      const rB = new THREE.Mesh(new THREE.BoxGeometry(sW, 6.5, railH), stainlessMat); rB.position.set(0, 0, lZ0 + railH / 2);
-      const pane = new THREE.Mesh(new THREE.BoxGeometry(sW - 2, 2.4, lH - railH * 2 + 1), glassDoorPaneMat); pane.position.set(0, 0, lCz);
+      sldGrp.position.set((sldX0 + sldX1) / 2, sldWallY - 10.5, 0);
+      const rT = new THREE.Mesh(new THREE.BoxGeometry(sW, 10, railH), stainlessMat); rT.position.set(0, 0, lZ1 - railH / 2);
+      const rB = new THREE.Mesh(new THREE.BoxGeometry(sW, 10, railH), stainlessMat); rB.position.set(0, 0, lZ0 + railH / 2);
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(sW - 2, 4.8, lH - railH * 2 + 1), glassDoorPaneMat); pane.position.set(0, 0, lCz);
       // 縦長ハンドル (西端寄り = 開口手前側)
       const hX = -sW / 2 + 18, hBarH = 152, hBarCz = FL_TOP + 174;
       for (const sY of [-1, 1]) {
-        const bar = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, hBarH, 10), stainlessMat);
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, hBarH, 10), stainlessMat);
         bar.rotation.x = Math.PI / 2;
-        bar.position.set(hX, sY * 8, hBarCz);
+        bar.position.set(hX, sY * 10, hBarCz);
         for (const dz of [-hBarH / 2 + 12, hBarH / 2 - 12]) {
-          const st = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 8, 8), stainlessMat);
-          st.position.set(hX, sY * 4, hBarCz + dz);
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 10, 8), stainlessMat);
+          st.position.set(hX, sY * 5, hBarCz + dz);
           sldGrp.add(st);
         }
         sldGrp.add(bar);
@@ -7010,9 +7010,9 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
       const mkEastFramelessLeaf = (dirY, withHandle) => {
         const lg = new THREE.Group();
         const railH = 16, my = dirY * (leafW / 2);
-        const rT = new THREE.Mesh(new THREE.BoxGeometry(7, leafW, railH), stainlessMat); rT.position.set(0, my, lZ1 - railH / 2);
-        const rB = new THREE.Mesh(new THREE.BoxGeometry(7, leafW, railH), stainlessMat); rB.position.set(0, my, lZ0 + railH / 2);
-        const pane = new THREE.Mesh(new THREE.BoxGeometry(2.4, leafW - 1, lH - railH * 2 + 1), glassDoorPaneMat); pane.position.set(0, my, lCz);
+        const rT = new THREE.Mesh(new THREE.BoxGeometry(11, leafW, railH), stainlessMat); rT.position.set(0, my, lZ1 - railH / 2);
+        const rB = new THREE.Mesh(new THREE.BoxGeometry(11, leafW, railH), stainlessMat); rB.position.set(0, my, lZ0 + railH / 2);
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(4.8, leafW - 1, lH - railH * 2 + 1), glassDoorPaneMat); pane.position.set(0, my, lCz);
         if (withHandle) {
           const hY = dirY * (leafW - 17);
           const hBarH = 176, hBarCz = FL_TOP + 180;
@@ -11090,6 +11090,29 @@ async function init() {
       inst.d >= 1490
     ) {
       staticCubes.push({ ...inst, z: 0, d: 1000 });                              // 2F〜3F (変更なし)
+      continue;
+    }
+    // 4F 中央柱の白壁 (x=-835..-717, y=831..1137) も4Fのみ撤去 (3Fは維持)
+    if (
+      n === '黒壁白壁' &&
+      Math.abs(inst.x - (-835)) < 5 &&
+      Math.abs(inst.y - 831) < 5 &&
+      Math.abs(inst.z - 500) < 5 &&
+      inst.d >= 950
+    ) {
+      staticCubes.push({ ...inst, z: 500, d: 500 });                             // 3F のみ維持
+      continue;
+    }
+    // 4F 南東側の木目壁 (x=1277..1349, y=716..1442, angle=90) を4Fのみ撤去し、背後の白壁 (x=1311..1461) を露出 (2F〜3Fは木目維持)
+    if (
+      n === 'wood' &&
+      Math.abs(inst.x - 950) < 5 &&
+      Math.abs(inst.y - 1043) < 5 &&
+      Math.abs((inst.angle || 0) - 90) < 2 &&
+      Math.abs(inst.z - 0) < 2 &&
+      inst.d >= 1490
+    ) {
+      staticCubes.push({ ...inst, z: 0, d: 1000 });                              // 2F〜3F のみ木目維持
       continue;
     }
 
