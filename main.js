@@ -7634,11 +7634,40 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
     }
   }
 
-  // 4F サイボウズサイネージ: CSS3D で3D壁面TVに完全固定 (移動・視点回転してもついてこない / 終了ボタンのみ内包)
-  // ※サイボウズ公式サーバー (daiomfg.cybozu.com) が X-Frame-Options: SAMEORIGIN を返すため、サイネージ枠内に専用ランチャーを表示
-  const CYBOZU_URL = 'https://daiomfg.cybozu.com/login?redirect=https%3A%2F%2Fdaiomfg%2Ecybozu%2Ecom%2Fo%2Fag%2Ecgi%3F';
-  const CYBOZU_HOME_URL = 'https://daiomfg.cybozu.com/o/ag.cgi?';
+  // 4F サイボウズ風 社内ポータルサイネージ: Safariを一切開かず3D壁面TV内で完結操作 (スケジュール・掲示板・メッセージ / localStorage保存)
   let cybInsert = null;
+  const CYB_STORE_KEY = 'daio_cybozu_board_v1';
+  const defaultCybData = () => ({
+    schedules: [
+      { id: 1, time: '09:30', title: '朝礼・生産スケジュール共有', place: '3F大会議室' },
+      { id: 2, time: '11:00', title: '新商品サンプル確認（ミニキャンバス等）', place: '2Fショールーム' },
+      { id: 3, time: '14:00', title: 'OEM案件 お打ち合わせ', place: '4F会議室' },
+      { id: 4, time: '16:30', title: '出荷・品質チェック確認', place: '4Fオフィス' },
+    ],
+    bulletins: [
+      { id: 1, date: '本日', title: '2Fショールーム展示商品を更新しました', body: 'ミニキャンバス・PUミラー・リウォームカイロおよびパーツカタログを展示中です。' },
+      { id: 2, date: '今週', title: '5Fラウンジ・トレーニングルームのご案内', body: '利用後はエアコン・照明および備品の整頓をお願いいたします。' },
+    ],
+    messages: [
+      { id: 1, time: '09:15', author: '総務', text: 'おはようございます。本日の来客は14:00から4F会議室の予定です。' },
+      { id: 2, time: '10:05', author: '営業', text: '新カタログのサンプル準備できました！' },
+    ],
+  });
+  const loadCybData = () => {
+    try {
+      const raw = localStorage.getItem(CYB_STORE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.schedules) && Array.isArray(parsed.bulletins) && Array.isArray(parsed.messages)) {
+          return parsed;
+        }
+      }
+    } catch {}
+    return defaultCybData();
+  };
+  const saveCybData = (data) => {
+    try { localStorage.setItem(CYB_STORE_KEY, JSON.stringify(data)); } catch {}
+  };
 
   const getCybPose = (mesh) => {
     const pos = mesh && mesh.position ? mesh.position : new THREE.Vector3(-863.2, -65, FL_TOP + 258);
@@ -7650,8 +7679,8 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
       normalGD: new THREE.Vector3(-1, 0, 0),
       widthGD: sw,
       heightGD: sh,
-      domW: 640,
-      domH: Math.round(640 * sh / sw),
+      domW: 680,
+      domH: Math.round(680 * sh / sw),
       maxDist: 20,
       depthOffset: 1.4,
     };
@@ -7659,46 +7688,236 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
 
   const ensureCybInsert = () => {
     if (cybInsert || typeof document === 'undefined') return cybInsert;
+    const data = loadCybData();
+    let curTab = 'schedule';
+
     const frameBox = document.createElement('div');
-    frameBox.style.cssText = 'background:linear-gradient(155deg,#f8fafc 0%,#e2ecf8 100%);border:2px solid #005bac;overflow:hidden;flex-direction:column;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;box-sizing:border-box;';
+    frameBox.style.cssText = 'background:#f1f5f9;border:2px solid #005bac;overflow:hidden;flex-direction:column;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;box-sizing:border-box;';
     attachSignageOverlayGuards(frameBox);
 
+    const nowD = new Date();
+    const wDays = ['日', '月', '火', '水', '木', '金', '土'];
+    const dateLabel = `${nowD.getMonth() + 1}月${nowD.getDate()}日(${wDays[nowD.getDay()]})`;
+
     const topBar = document.createElement('div');
-    topBar.style.cssText = 'display:flex;align-items:center;padding:10px 96px 10px 14px;background:#005bac;color:#fff;flex-shrink:0;';
-    topBar.innerHTML = '<div style="font-weight:800;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Cybozu Office — 大王製作所</div>';
+    topBar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:8px 94px 8px 12px;background:#005bac;color:#fff;flex-shrink:0;';
+    topBar.innerHTML = `<div style="font-weight:800;font-size:16px;white-space:nowrap;">Cybozu Office <span style="font-weight:500;font-size:12px;opacity:.9;">｜ 大王製作所 社内ボード</span></div><div style="font-size:12px;font-weight:700;background:rgba(255,255,255,.18);padding:3px 9px;border-radius:999px;">${dateLabel}</div>`;
 
-    const body = document.createElement('div');
-    body.style.cssText = 'flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:14px 18px;gap:12px;text-align:center;';
-
-    const notice = document.createElement('div');
-    notice.style.cssText = 'background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:10px 14px;font-size:13px;line-height:1.45;color:#334155;width:100%;box-sizing:border-box;';
-    notice.textContent = 'サイボウズ側のセキュリティ設定（X-Frame-Options: SAMEORIGIN）により他サイト画面内への直接埋込がブラウザ仕様で禁止されているため、下のボタンから公式画面を開けます。';
-
-    const grid = document.createElement('div');
-    grid.style.cssText = 'display:grid;grid-template-columns:repeat(2,1fr);gap:10px;width:100%;';
-    const actions = [
-      { label: '🔐 ログイン ↗', url: CYBOZU_URL, bg: '#005bac' },
-      { label: '📅 スケジュール ↗', url: CYBOZU_HOME_URL, bg: '#0284c7' },
-      { label: '📋 掲示板 ↗', url: `${CYBOZU_HOME_URL}page=BulletinIndex`, bg: '#0f766e' },
-      { label: '💬 メッセージ ↗', url: `${CYBOZU_HOME_URL}page=MessageIndex`, bg: '#4f46e5' },
+    const tabBar = document.createElement('div');
+    tabBar.style.cssText = 'display:flex;gap:6px;padding:6px 10px;background:#e2e8f0;border-bottom:1px solid #cbd5e1;flex-shrink:0;';
+    const tabs = [
+      { id: 'schedule', label: '📅 スケジュール' },
+      { id: 'bulletin', label: '📋 掲示板' },
+      { id: 'message', label: '💬 メッセージ・メモ' },
     ];
-    for (const act of actions) {
-      const a = document.createElement('a');
-      a.href = act.url;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      a.textContent = act.label;
-      a.style.cssText = `display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px;padding:14px 10px;background:${act.bg};color:#fff;font:700 15px/1.2 system-ui,sans-serif;box-shadow:0 4px 10px rgba(15,23,42,0.16);pointer-events:auto;touch-action:manipulation;`;
-      grid.appendChild(a);
+    const tabBtns = new Map();
+    const body = document.createElement('div');
+    body.style.cssText = 'flex:1;min-height:0;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;';
+
+    const renderTab = () => {
+      for (const [id, b] of tabBtns) {
+        const active = id === curTab;
+        b.style.background = active ? '#005bac' : '#ffffff';
+        b.style.color = active ? '#ffffff' : '#1e293b';
+        b.style.borderColor = active ? '#005bac' : '#cbd5e1';
+      }
+      body.innerHTML = '';
+
+      if (curTab === 'schedule') {
+        const form = document.createElement('form');
+        form.style.cssText = 'display:flex;gap:6px;align-items:center;flex-shrink:0;';
+        const timeIn = document.createElement('input');
+        timeIn.type = 'text';
+        timeIn.placeholder = '15:00';
+        timeIn.value = '15:00';
+        timeIn.style.cssText = 'width:82px;padding:7px 8px;border:1.5px solid #94a3b8;border-radius:8px;font:600 16px/1.2 system-ui,sans-serif;background:#fff;color:#0f172a;text-align:center;';
+        const titleIn = document.createElement('input');
+        titleIn.type = 'text';
+        titleIn.placeholder = '予定を入力して追加…';
+        titleIn.style.cssText = 'flex:1;min-width:0;padding:7px 10px;border:1.5px solid #94a3b8;border-radius:8px;font:500 16px/1.2 system-ui,sans-serif;background:#fff;color:#0f172a;';
+        const addBtn = document.createElement('button');
+        addBtn.type = 'submit';
+        addBtn.textContent = '追加';
+        addBtn.style.cssText = 'padding:8px 14px;border:none;border-radius:8px;background:#005bac;color:#fff;font:700 14px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;';
+        form.append(timeIn, titleIn, addBtn);
+        form.addEventListener('submit', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const t = titleIn.value.trim();
+          if (!t) { titleIn.focus(); return; }
+          data.schedules.push({ id: Date.now(), time: timeIn.value.trim() || '終日', title: t, place: '4F会議室' });
+          data.schedules.sort((a, b) => String(a.time).localeCompare(String(b.time)));
+          saveCybData(data);
+          renderTab();
+        });
+        body.appendChild(form);
+
+        for (const item of data.schedules) {
+          const row = document.createElement('div');
+          row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:8px 10px;background:#fff;border:1px solid #cbd5e1;border-left:4px solid #0284c7;border-radius:8px;';
+          const tm = document.createElement('div');
+          tm.textContent = item.time;
+          tm.style.cssText = 'font:800 14px/1 monospace;color:#005bac;min-width:52px;';
+          const info = document.createElement('div');
+          info.style.cssText = 'flex:1;min-width:0;';
+          const tt = document.createElement('div');
+          tt.textContent = item.title;
+          tt.style.cssText = 'font:700 14px/1.3 system-ui,sans-serif;color:#0f172a;';
+          const pl = document.createElement('div');
+          pl.textContent = item.place || '';
+          pl.style.cssText = 'font:500 11.5px/1.2 system-ui,sans-serif;color:#64748b;';
+          info.append(tt, pl);
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.textContent = '×';
+          del.style.cssText = 'border:none;background:#e2e8f0;color:#475569;border-radius:6px;width:26px;height:26px;font:700 15px/1 system-ui,sans-serif;cursor:pointer;flex-shrink:0;';
+          del.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            data.schedules = data.schedules.filter((s) => s.id !== item.id);
+            saveCybData(data);
+            renderTab();
+          });
+          row.append(tm, info, del);
+          body.appendChild(row);
+        }
+      } else if (curTab === 'bulletin') {
+        const form = document.createElement('form');
+        form.style.cssText = 'display:flex;gap:6px;align-items:center;flex-shrink:0;';
+        const titleIn = document.createElement('input');
+        titleIn.type = 'text';
+        titleIn.placeholder = '件名';
+        titleIn.style.cssText = 'width:150px;padding:7px 9px;border:1.5px solid #94a3b8;border-radius:8px;font:600 16px/1.2 system-ui,sans-serif;background:#fff;color:#0f172a;';
+        const bodyIn = document.createElement('input');
+        bodyIn.type = 'text';
+        bodyIn.placeholder = 'お知らせ内容を入力…';
+        bodyIn.style.cssText = 'flex:1;min-width:0;padding:7px 10px;border:1.5px solid #94a3b8;border-radius:8px;font:500 16px/1.2 system-ui,sans-serif;background:#fff;color:#0f172a;';
+        const postBtn = document.createElement('button');
+        postBtn.type = 'submit';
+        postBtn.textContent = '投稿';
+        postBtn.style.cssText = 'padding:8px 14px;border:none;border-radius:8px;background:#0f766e;color:#fff;font:700 14px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;';
+        form.append(titleIn, bodyIn, postBtn);
+        form.addEventListener('submit', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const t = titleIn.value.trim();
+          const b = bodyIn.value.trim();
+          if (!t && !b) { titleIn.focus(); return; }
+          data.bulletins.unshift({ id: Date.now(), date: dateLabel, title: t || '社内連絡', body: b });
+          saveCybData(data);
+          renderTab();
+        });
+        body.appendChild(form);
+
+        for (const item of data.bulletins) {
+          const card = document.createElement('div');
+          card.style.cssText = 'padding:9px 11px;background:#fff;border:1px solid #cbd5e1;border-left:4px solid #0f766e;border-radius:8px;display:flex;flex-direction:column;gap:3px;';
+          const top = document.createElement('div');
+          top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;';
+          const ttl = document.createElement('div');
+          ttl.textContent = `📌 ${item.title}`;
+          ttl.style.cssText = 'font:700 14px/1.3 system-ui,sans-serif;color:#0f172a;';
+          const right = document.createElement('div');
+          right.style.cssText = 'display:flex;align-items:center;gap:6px;flex-shrink:0;';
+          const dtEl = document.createElement('span');
+          dtEl.textContent = item.date;
+          dtEl.style.cssText = 'font:600 11px/1 system-ui,sans-serif;color:#64748b;';
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.textContent = '×';
+          del.style.cssText = 'border:none;background:#e2e8f0;color:#475569;border-radius:6px;width:24px;height:24px;font:700 14px/1 system-ui,sans-serif;cursor:pointer;';
+          del.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            data.bulletins = data.bulletins.filter((x) => x.id !== item.id);
+            saveCybData(data);
+            renderTab();
+          });
+          right.append(dtEl, del);
+          top.append(ttl, right);
+          const desc = document.createElement('div');
+          desc.textContent = item.body || '';
+          desc.style.cssText = 'font:400 12.5px/1.45 system-ui,sans-serif;color:#334155;';
+          card.append(top, desc);
+          body.appendChild(card);
+        }
+      } else {
+        const form = document.createElement('form');
+        form.style.cssText = 'display:flex;gap:6px;align-items:center;flex-shrink:0;';
+        const authorIn = document.createElement('input');
+        authorIn.type = 'text';
+        authorIn.placeholder = '名前';
+        authorIn.value = '自分';
+        authorIn.style.cssText = 'width:84px;padding:7px 8px;border:1.5px solid #94a3b8;border-radius:8px;font:600 16px/1.2 system-ui,sans-serif;background:#fff;color:#0f172a;';
+        const msgIn = document.createElement('input');
+        msgIn.type = 'text';
+        msgIn.placeholder = 'メッセージ・メモを入力…';
+        msgIn.style.cssText = 'flex:1;min-width:0;padding:7px 10px;border:1.5px solid #94a3b8;border-radius:8px;font:500 16px/1.2 system-ui,sans-serif;background:#fff;color:#0f172a;';
+        const sendBtn = document.createElement('button');
+        sendBtn.type = 'submit';
+        sendBtn.textContent = '送信';
+        sendBtn.style.cssText = 'padding:8px 14px;border:none;border-radius:8px;background:#4f46e5;color:#fff;font:700 14px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;';
+        form.append(authorIn, msgIn, sendBtn);
+        form.addEventListener('submit', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const txt = msgIn.value.trim();
+          if (!txt) { msgIn.focus(); return; }
+          const d = new Date();
+          const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+          data.messages.unshift({ id: Date.now(), time: hhmm, author: authorIn.value.trim() || '社内', text: txt });
+          saveCybData(data);
+          renderTab();
+        });
+        body.appendChild(form);
+
+        for (const item of data.messages) {
+          const row = document.createElement('div');
+          row.style.cssText = 'padding:8px 10px;background:#fff;border:1px solid #cbd5e1;border-left:4px solid #4f46e5;border-radius:8px;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;';
+          const left = document.createElement('div');
+          left.style.cssText = 'flex:1;min-width:0;';
+          const meta = document.createElement('div');
+          meta.textContent = `${item.author}  ${item.time}`;
+          meta.style.cssText = 'font:700 11.5px/1.2 system-ui,sans-serif;color:#4f46e5;margin-bottom:2px;';
+          const tx = document.createElement('div');
+          tx.textContent = item.text;
+          tx.style.cssText = 'font:500 13.5px/1.4 system-ui,sans-serif;color:#0f172a;word-break:break-word;';
+          left.append(meta, tx);
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.textContent = '×';
+          del.style.cssText = 'border:none;background:#e2e8f0;color:#475569;border-radius:6px;width:24px;height:24px;font:700 14px/1 system-ui,sans-serif;cursor:pointer;flex-shrink:0;';
+          del.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            data.messages = data.messages.filter((m) => m.id !== item.id);
+            saveCybData(data);
+            renderTab();
+          });
+          row.append(left, del);
+          body.appendChild(row);
+        }
+      }
+    };
+
+    for (const t of tabs) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = t.label;
+      b.style.cssText = 'flex:1;padding:7px 8px;border:1px solid #cbd5e1;border-radius:8px;font:700 13px/1 system-ui,sans-serif;cursor:pointer;pointer-events:auto;touch-action:manipulation;';
+      b.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        curTab = t.id;
+        renderTab();
+      });
+      tabBtns.set(t.id, b);
+      tabBar.appendChild(b);
     }
 
-    body.append(notice, grid);
     const handle = signageCSS3D.attach(frameBox, getCybPose(null));
     const state = {
       active: false,
       start(hitMesh) {
         try { document.exitPointerLock?.(); } catch {}
         handle?.setPose(getCybPose(hitMesh));
+        renderTab();
         state.active = true;
         handle?.show('flex');
       },
@@ -7708,7 +7927,7 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
       },
     };
     const closeBtn = makeInlineSignageCloseBtn(() => state.stop());
-    frameBox.append(topBar, body, closeBtn);
+    frameBox.append(topBar, tabBar, body, closeBtn);
     cybInsert = state;
     return cybInsert;
   };
