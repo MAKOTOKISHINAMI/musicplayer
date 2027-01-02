@@ -820,8 +820,8 @@ export function buildFloor5(ctx) {
     }
   }
 
-  // 中央部屋 家具: パッチワークソファ (17_01a7a6cc・1.5倍サイズ)
-  const sofaX = 2120, sofaY = 420, sfS = 1.5;
+  // 中央部屋 家具: パッチワークソファ (17_01a7a6cc・1.5倍サイズ — 両端更衣室ドア x=1860..2010 より手前/-X側へ配置)
+  const sofaX = 1660, sofaY = 420, sfS = 1.5;
   addBox(115 * sfS, 310 * sfS, 56 * sfS, sofaX, sofaY, W_Z0 + 38 * sfS, patchworkMat); // 座面
   addBox(34 * sfS, 310 * sfS, 118 * sfS, sofaX + 44 * sfS, sofaY, W_Z0 + 82 * sfS, patchworkMat); // 背もたれ
   addBox(115 * sfS, 24 * sfS, 86 * sfS, sofaX, sofaY - 146 * sfS, W_Z0 + 60 * sfS, patchworkMat); // 肘掛
@@ -831,8 +831,8 @@ export function buildFloor5(ctx) {
   }
   addSolid(sofaX - 60 * sfS, sofaX + 64 * sfS, sofaY - 160 * sfS, sofaY + 160 * sfS, W_Z0, W_Z0 + 130 * sfS);
 
-  // ガラステーブル (木製中棚 + 黒脚)
-  const tblX = 1805, tblY = 420;
+  // ガラステーブル (木製中棚 + 黒脚 — 両端ドアより手前)
+  const tblX = 1345, tblY = 420;
   addBox(92, 184, 5, tblX, tblY, W_Z0 + 66, glassMat);
   addBox(76, 150, 5, tblX, tblY, W_Z0 + 30, darkWoodMat);
   for (const lx of [-40, 40]) {
@@ -840,9 +840,10 @@ export function buildFloor5(ctx) {
   }
   addSolid(tblX - 48, tblX + 48, tblY - 94, tblY + 94, W_Z0, W_Z0 + 72);
 
-  // パッチワークオットマン (1.5倍サイズ)
-  addBox(88 * sfS, 128 * sfS, 54 * sfS, 1705, 625, W_Z0 + 32 * sfS, patchworkMat);
-  addSolid(1705 - 45 * sfS, 1705 + 45 * sfS, 625 - 64 * sfS, 625 + 64 * sfS, W_Z0, W_Z0 + 62 * sfS);
+  // パッチワークオットマン (足置き・1.5倍サイズ — 両端ドアより手前)
+  const ottX = 1245;
+  addBox(88 * sfS, 128 * sfS, 54 * sfS, ottX, 625, W_Z0 + 32 * sfS, patchworkMat);
+  addSolid(ottX - 45 * sfS, ottX + 45 * sfS, 625 - 64 * sfS, 625 + 64 * sfS, W_Z0, W_Z0 + 62 * sfS);
 
   // 中央部屋 北東コーナー (x:2185..2282, y:60..260): 観葉植物 + 黒ギターソフトケース + サンバーストカッタウェイアコースティックギター (添付写真2枚目再現)
   {

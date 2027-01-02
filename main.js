@@ -11,7 +11,7 @@ import {
 } from './gd.js?v=45';
 import { createDrawers, createDoors, createElevator, drawerRuns } from './interact.js?v=48';
 import { buildProps, SOLID_PROP } from './props.js?v=45';
-import { buildFloor5 } from './floor5.js?v=21';
+import { buildFloor5 } from './floor5.js?v=22';
 
 const GROUND_1F = -490;
 const FLOOR_2F = 60;
