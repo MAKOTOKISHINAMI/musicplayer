@@ -9,9 +9,9 @@ import {
   bakeCubes,
   instanceAABB,
 } from './gd.js?v=45';
-import { createDrawers, createDoors, createElevator, drawerRuns } from './interact.js?v=48';
+import { createDrawers, createDoors, createElevator, drawerRuns } from './interact.js?v=49';
 import { buildProps, SOLID_PROP } from './props.js?v=45';
-import { buildFloor5 } from './floor5.js?v=22';
+import { buildFloor5 } from './floor5.js?v=23';
 
 const GROUND_1F = -490;
 const FLOOR_2F = 60;
@@ -3748,12 +3748,16 @@ function build1FElevatorHallDetails(world, solids) {
   const F = GROUND_1F;
   const g = new THREE.Group();
 
-  // 天井白パネル (1F床 -490 〜 2Fスラブ下端 z=10 の間に密着する艶消しオフホワイト天井)
+  // 天井白パネル (1F床 -490 〜 2Fスラブ下端 z=10 の間に密着する艶消しオフホワイト天井 / 西端を x=-825 まで伸ばし廊下天井との隙間を封鎖)
   const ceilMat = new THREE.MeshStandardMaterial({ color: 0xf1efe9, roughness: 0.9, metalness: 0.02, side: THREE.DoubleSide });
-  const ceilPanel = new THREE.Mesh(new THREE.PlaneGeometry(798, 640), ceilMat);
+  const ceilPanel = new THREE.Mesh(new THREE.PlaneGeometry(876, 640), ceilMat);
   ceilPanel.rotation.x = Math.PI;
-  ceilPanel.position.set(-350, 345, 9.0);
+  ceilPanel.position.set(-387, 345, 9.0);
   g.add(ceilPanel);
+  // 西側廊下天井 (z=-1.5, x<=-820) とエレベーターホール天井 (z=9.0, x>=-825) の段差 (10.5 GD) を縦板で綺麗に閉じる
+  const ceilStepRiser = new THREE.Mesh(new THREE.BoxGeometry(2.5, 640, 11.5), ceilMat);
+  ceilStepRiser.position.set(-820, 345, 3.75);
+  g.add(ceilStepRiser);
 
   // --- 天井埋め込みカセット型エアコン (IMG_1541 中央上) ---
   {
@@ -7079,11 +7083,9 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
       addSolidBox(clX0, clX1, clDY1, clY1);
       addSolidBox(clX0, clX0 + 20, clDY0, clDY1);
 
-      // 濃茶木目三方ドア枠 + 下部シルバーレール
-      addBox(16, 6, clDoorH, clX1 - 4, clDY0 + 3, FL_TOP + clDoorH / 2, walnutFrameMat);
-      addBox(16, 6, clDoorH, clX1 - 4, clDY1 - 3, FL_TOP + clDoorH / 2, walnutFrameMat);
-      addBox(16, clDY1 - clDY0, 6, clX1 - 4, (clDY0 + clDY1) / 2, clDTop - 3, walnutFrameMat);
-      addBox(10, clDY1 - clDY0 - 10, 2.2, clX1 - 4, (clDY0 + clDY1) / 2, FL_TOP + 1.1, stainlessMat);
+      // 他階 (3F/4F西収納・扉2) と完全同一の濃茶縦木目4パネル両開き収納扉 + 外枠
+      const clJambW = 8, clHeaderH = 9, clSillH = 3.5;
+      g.add(createDoor2FrameThree(clX1 - 3, clDY0, clDY1, FL_TOP, clDTop, 14, clJambW, clHeaderH, clSillH));
 
       // 内部の可動収納棚 5段 + ファイル・保管箱・カタログ・備品
       const shelfBoardMat = new THREE.MeshStandardMaterial({ color: 0xedeae2, roughness: 0.55, metalness: 0.04 });
@@ -7120,53 +7122,18 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
         }
       });
 
-      // 濃茶木目 4パネル両開き収納扉 (photo-1.jpg 再現: 各扉の中央に白シルバー縦スリット取手ライン)
-      const closetWoodTex = makeLocalTex(512, 1024, (ctx, w, h) => {
-        ctx.fillStyle = '#4c3229';
-        ctx.fillRect(0, 0, w, h);
-        for (let x = 0; x < w; x += 3) {
-          const v = Math.sin(x * 0.09) * 0.5 + Math.cos(x * 0.23) * 0.5;
-          ctx.fillStyle = v > 0 ? 'rgba(96,66,54,0.22)' : 'rgba(28,16,12,0.22)';
-          ctx.fillRect(x, 0, 2.5, h);
-        }
-        // 中央の細長い白シルバー縦ライン (2パネル境界のアルミ縦引手)
-        ctx.fillStyle = '#e5e9ee';
-        ctx.fillRect(w / 2 - 11, 0, 22, h);
-        ctx.fillStyle = 'rgba(0,0,0,0.28)';
-        ctx.fillRect(w / 2 - 13, 0, 2, h);
-        ctx.fillRect(w / 2 + 11, 0, 2, h);
-        // 外縁の極細シャドウ
-        ctx.strokeStyle = 'rgba(20,12,8,0.6)';
-        ctx.lineWidth = 6;
-        ctx.strokeRect(3, 3, w - 6, h - 6);
-      });
-      const closetLeafMat = new THREE.MeshStandardMaterial({ map: closetWoodTex, roughness: 0.46, metalness: 0.06, side: THREE.DoubleSide });
-      const closetEdgeMat = new THREE.MeshStandardMaterial({ color: 0x3b241c, roughness: 0.52, metalness: 0.06 });
-      const closetStripMat = new THREE.MeshStandardMaterial({ color: 0xe8edf2, roughness: 0.24, metalness: 0.48 });
-
       if (Array.isArray(doorDefs)) {
-        const inY0 = clDY0 + 6, inY1 = clDY1 - 6;
-        const leafW = (inY1 - inY0) / 2 - 1.0;
-        const leafH = clDoorH - 9;
-        const leafCz = FL_TOP + 2 + leafH / 2;
-        const mkClosetLeaf = (dirY) => {
-          const lg = new THREE.Group();
-          const my = dirY * (leafW / 2);
-          const panel = new THREE.Mesh(
-            new THREE.BoxGeometry(7.5, leafW, leafH),
-            [closetLeafMat, closetLeafMat, closetEdgeMat, closetEdgeMat, closetEdgeMat, closetEdgeMat]
-          );
-          panel.position.set(0, my, leafCz);
-          // 立体感のある白シルバー縦引手レール (東面 +X 表面に0.6mm突出)
-          const strip = new THREE.Mesh(new THREE.BoxGeometry(1.2, 6.2, leafH - 2), closetStripMat);
-          strip.position.set(4.1, my, leafCz);
-          lg.add(panel, strip);
-          return lg;
-        };
+        const inY0 = clDY0 + clJambW, inY1 = clDY1 - clJambW;
+        const leafW = (inY1 - inY0) / 2;
+        const leafZ0 = FL_TOP + clSillH, leafZ1 = clDTop - clHeaderH;
+        const leafH = leafZ1 - leafZ0;
+        const leafCz = (leafZ0 + leafZ1) / 2;
         const clAabb = { minx: clX1 - 10, maxx: clX1 + 10, miny: clDY0, maxy: clDY1, z0: Z0, z1: clDTop, cx: clX1, cy: (clDY0 + clDY1) / 2 };
         const clCtr = { x: clX1, y: (clDY0 + clDY1) / 2 }, clNrm = { x: 1, y: 0 };
-        const clN = new THREE.Group(); clN.position.set(clX1 - 3, inY0, 0); clN.add(mkClosetLeaf(1));
-        const clS = new THREE.Group(); clS.position.set(clX1 - 3, inY1, 0); clS.add(mkClosetLeaf(-1));
+        const clN = createDoor2LeafThree(leafW, leafH, 8, leafCz, 1);
+        clN.position.set(clX1 - 2, inY0, 0);
+        const clS = createDoor2LeafThree(leafW, leafH, 8, leafCz, -1);
+        clS.position.set(clX1 - 2, inY1, 0);
         // 両扉とも東側 (+X オフィス側) へ外開き
         doorDefs.push({ group: clN, kind: 'swing', swingDir: -1, fixedSwing: 1, center: clCtr, nrm: clNrm, aabb: clAabb });
         doorDefs.push({ group: clS, kind: 'swing', swingDir: 1, fixedSwing: 1, center: clCtr, nrm: clNrm, aabb: clAabb });
@@ -7331,17 +7298,19 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
         }
       };
 
-      // 4F 5グループ配置 (全テーブル長い辺に椅子1脚):
+      // 4F 6グループ配置 (全テーブル長い辺に椅子1脚):
       // 1(東): 1台追加(計4台・下面平ら) & 北側スチール棚前面(y=840)から椅子後ろに約1m(180 GD → 椅子背1020 / 天板1095)空けて配置
       // 2(中央東・ベランダ側): 2台追加(計5台) & ベランダ窓ガラス面から約1m(177〜180 GD)空けて近づける
       // 3(西): 5台追加(外周3+中央2=計8台の完全正六角形・外周6辺に椅子各1脚)
       // 4(南中央 x:-1967, y:2220): 西側と同じ8台構成の机グループを追加配置
       // 5(東側オフィス部屋中心 x:1114, y:88 — 部屋範囲 x:50..2178, y:-475..650): 同じ8台構成一式を中央配置
+      // 6(北側9連スチール棚前 x:-1960, y:1190): グループ2と同じ5台構成の机グループを追加配置
       addTrapezoidGroup(-520, 1095, Math.PI / 2, ['sky', 'magenta', 'lime'], 1);
       addTrapezoidGroup(-780, 1870, Math.PI / 2 - 0.32, ['magenta', 'lime', 'sky'], 2);
       addTrapezoidGroup(-2860, 1950, Math.PI / 2 + 0.16, ['lime', 'sky', 'magenta'], 5);
       addTrapezoidGroup(-1967, 2220, Math.PI / 2 + 0.16, ['sky', 'magenta', 'lime'], 5);
       addTrapezoidGroup(1114, 88, Math.PI / 2, ['lime', 'sky', 'magenta'], 5);
+      addTrapezoidGroup(-1960, 1190, Math.PI / 2 - 0.32, ['magenta', 'lime', 'sky'], 2);
 
       // 添付図の黄色2箇所: 高さ150cm(285 GD)の白い両開きスチール収納棚 合計14台 (中棚4段・タップ/クリックで両開き)
       // 左側(西壁側): 左に1台分隙間(186 GD)を空けて計9台 (3台+6台追加: x=-3296..-1640)
@@ -11320,7 +11289,7 @@ async function init() {
     ) {
       inst.w = -488 - inst.x;
     }
-    // 2F 扉上部の白壁(header: -475..-250)の左端も -488 まで延長して枠上端との隙間を閉じる
+    // 2F 扉上部の白壁(header: -475..-250, z:400..500)の左端を -488 まで延長し、下端も +43GD 引き上げて(z:443..500)開扉時に白い壁が見えないようにする
     if (
       n === '黒壁白壁' &&
       Math.abs((inst.angle || 0) % 180) === 0 &&
@@ -11332,6 +11301,8 @@ async function init() {
     ) {
       inst.w = inst.x + inst.w - (-488);
       inst.x = -488;
+      inst.z = 443;
+      inst.d = 57;
     }
     // エレベーター昇降路西側 (x0=-612) に食い込む縦壁・ドアを x=-613 以西へ退避
     if (
@@ -16220,7 +16191,7 @@ async function init() {
   window.addEventListener('keydown', (e) => {
     const activeTag = document.activeElement?.tagName;
     const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || !!document.activeElement?.isContentEditable;
-    if (e.code === 'Escape' && (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen() || partsCatalogModal.isModalOpen() || southConf3F?.isModalOpen() || elevHall3F?.isModalOpen() || elevHall4F?.isModalOpen())) {
+    if (e.code === 'Escape' && (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen() || partsCatalogModal.isModalOpen() || southConf3F?.isModalOpen() || elevHall3F?.isModalOpen() || elevHall4F?.isModalOpen() || floor5?.isModalOpen())) {
       showroomPhotoCubes.closeModal();
       clasp555LModal.closeModal();
       tripAlbumModal.closeModal();
@@ -16228,9 +16199,10 @@ async function init() {
       southConf3F?.closeModal();
       elevHall3F?.closeModal();
       elevHall4F?.closeModal();
+      floor5?.closeModal();
       return;
     }
-    if (isTyping || elevHall3F?.isModalOpen() || elevHall4F?.isModalOpen()) return;
+    if (isTyping || elevHall3F?.isModalOpen() || elevHall4F?.isModalOpen() || floor5?.isModalOpen()) return;
     keys.add(e.code);
     if (tripAlbumModal.isModalOpen()) {
       if (e.code === 'ArrowLeft') { e.preventDefault(); tripAlbumModal.stepPage(-1); return; }
@@ -16494,7 +16466,7 @@ async function init() {
     // すでに消えているタッチIDが残留しないよう先に同期 (iPad Safari対策)
     reconcileTouches(e.touches);
     if (e.target && e.target.closest?.('button, a, input, #hud, #help, #joystick')) return;
-    if (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen() || partsCatalogModal.isModalOpen() || southConf3F?.isModalOpen() || elevHall3F?.isModalOpen() || elevHall4F?.isModalOpen()) return;
+    if (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen() || partsCatalogModal.isModalOpen() || southConf3F?.isModalOpen() || elevHall3F?.isModalOpen() || elevHall4F?.isModalOpen() || floor5?.isModalOpen()) return;
     for (const t of e.changedTouches) {
       if (t.clientX < window.innerWidth * 0.42 && joy.id === null) {
         joy.id = t.identifier;

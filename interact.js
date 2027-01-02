@@ -176,7 +176,7 @@ export function createDoors(world, doors, solids) {
 /* ------------------------------------------------------------------ エレベーター */
 const CAB_SPEED = 260;      // GD単位/秒
 export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
-  const { x0, x1, y0, y1, doorX0, doorX1, floors } = cfg, H = 375;
+  const { x0, x1, y0, y1, doorX0, doorX1, floors } = cfg, H = 395;
   const cab = { z: floors[cfg.startIdx].top, floorIdx: cfg.startIdx, target: cfg.startIdx, moving: false, pending: null, doorAmt: 0, doorRequested: false, inside: false };
   const g = new THREE.Group(); g.position.z = cab.z; world.add(g);
   const mk = c => new THREE.MeshStandardMaterial({ color: c, roughness: .8, metalness: 0 });
@@ -224,13 +224,13 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
   box(woodM, x0 + 8, x0 + 105, y0, y0 + 8, 0, H);
   box(woodM, x1 - 105, x1 - 8, y0, y0 + 8, 0, H);
   box(mirrorM, x0 + 105, x1 - 105, y0 + 1, y0 + 6, 35, H - 25);
-  // 扉まわりの壁面・ステンレス枠・上枠 (相互に重ならない厳密な分割で左側のチラツキを根絶 / 高さ+30cm拡張)
+  // 扉まわりの壁面・ステンレス枠・上枠 (乗り場開口 evDoorH=373 と完全一致)
   box(woodM, x0 + 8, doorX0 - 6, y1 - 8, y1, 0, H);
   box(woodM, doorX1 + 6, x1 - 8, y1 - 8, y1, 0, H);
-  box(woodM, doorX0 - 6, doorX1 + 6, y1 - 8, y1, 345, H);
-  box(steelM, doorX0 - 6, doorX0, y1 - 10, y1 + 1, 0, 345);
-  box(steelM, doorX1, doorX1 + 6, y1 - 10, y1 + 1, 0, 345);
-  box(steelM, doorX0, doorX1, y1 - 10, y1 + 1, 339, 345);
+  box(woodM, doorX0 - 6, doorX1 + 6, y1 - 8, y1, 373, H);
+  box(steelM, doorX0 - 6, doorX0, y1 - 10, y1 + 1, 0, 373);
+  box(steelM, doorX1, doorX1 + 6, y1 - 10, y1 + 1, 0, 373);
+  box(steelM, doorX0, doorX1, y1 - 10, y1 + 1, 367, 373);
   // 天井 & 照明パネル (天井とわずかに離して共面回避)
   box(wallM, x0, x1, y0, y1, H, H + 8);
   box(lightM, x0 + 40, x1 - 40, y0 + 40, y1 - 40, H - 1.2, H - 0.2);
@@ -239,15 +239,15 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
   const mid = (doorX0 + doorX1) / 2, halfW = (doorX1 - doorX0) / 2;
   const dlGroup = new THREE.Group();
   dlGroup.position.set(doorX0, y1 - 3.5, 0);
-  const dlMesh = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.6, 4.4, 339), woodM);
-  dlMesh.position.set((halfW - 0.6) / 2, 0, 169.5);
+  const dlMesh = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.6, 4.4, 367), woodM);
+  dlMesh.position.set((halfW - 0.6) / 2, 0, 183.5);
   dlGroup.add(dlMesh);
   g.add(dlGroup);
 
   const drGroup = new THREE.Group();
   drGroup.position.set(doorX1, y1 - 3.5, 0);
-  const drMesh = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.6, 4.4, 339), woodM);
-  drMesh.position.set(-(halfW - 0.6) / 2, 0, 169.5);
+  const drMesh = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.6, 4.4, 367), woodM);
+  drMesh.position.set(-(halfW - 0.6) / 2, 0, 183.5);
   drGroup.add(drMesh);
   g.add(drGroup);
 
@@ -386,7 +386,7 @@ export function createElevator(world, cfg, solids, floorBoxes, doorsByFloor) {
   const wall = (ax, bx, ay, by, lz0, lz1, kind) => { const s = { cx: (ax + bx) / 2, cy: (ay + by) / 2, hw: (bx - ax) / 2, hh: (by - ay) / 2, a: 0, z0: 0, z1: 0, open: false, lz0, lz1, kind }; solids.push(s); dyn.push(s); return s; };
   wall(x0, x1, y0, y0 + 8, 0, H); wall(x0, x0 + 8, y0, y1, 0, H); wall(x1 - 8, x1, y0, y1, 0, H);
   wall(x0, doorX0, y1 - 8, y1, 0, H); wall(doorX1, x1, y1 - 8, y1, 0, H);
-  const cabDoorSolid = wall(doorX0, doorX1, y1 - 8, y1, 0, 294, 'door');
+  const cabDoorSolid = wall(doorX0, doorX1, y1 - 8, y1, 0, 367, 'door');
   const floorEntry = { cx: (x0 + x1) / 2, cy: (y0 + y1 + 30) / 2, hw: (x1 - x0) / 2, hh: (y1 + 30 - y0) / 2, a: 0, top: cab.z / 100 }; floorBoxes.push(floorEntry);
 
   // --- 操作パネル(DOM補助UI: かご内のみ表示) ---

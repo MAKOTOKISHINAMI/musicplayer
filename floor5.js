@@ -160,6 +160,59 @@ function makeHerringboneCarpetTex(rx = 8, ry = 5) {
   }, rx, ry);
 }
 
+// 5F トレーニングルーム床 (添付写真再現: 濃チャコール×霜降りグレーの90°直角ヘリンボーン・ジグザグカーペットタイル)
+function makeDarkHerringboneCarpetTex(rx = 3.2, ry = 2.3) {
+  return makeCanvasTex(512, 512, (ctx, w, h) => {
+    const img = ctx.createImageData(w, h);
+    const data = img.data;
+    const cell = w / 12; // 12×12 セル (3×1 プランクで 6セル周期×2回 = 512px 完全シームレス)
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const gx = x / cell;
+        const gy = y / cell;
+        const ix = Math.floor(gx);
+        const iy = Math.floor(gy);
+        const fx = gx - ix;
+        const fy = gy - iy;
+        const d = (((ix - iy) % 6) + 6) % 6;
+        const isH = d < 3;
+        const ax = isH ? ix - d : ix;
+        const ay = isH ? iy : iy - (5 - d);
+        const along = isH ? (d + fx) : ((5 - d) + fy);
+        const across = isH ? fy : fx;
+
+        // 添付写真準拠: ジグザグ帯ごとに濃チャコール (#20242a) / 濃スレート (#2f343c) / 霜降りライトグレー (#5d646f) が交互に並ぶ
+        const band = (((ax + ay) % 6) + 6) % 6;
+        const isLightBand = (band === 2 || band === 3);
+        const isMidBand = (band === 4 || band === 5);
+        const pHash = (((ax * 374761393) ^ (ay * 668265263)) & 255) / 255 - 0.5;
+
+        // 長辺方向のリブ織糸ストライプ (添付写真のグレー帯の細かな縦横の筋を再現)
+        const sIdx = Math.floor(across * 28);
+        const sHash = ((((ax * 911) ^ (ay * 353) ^ (sIdx * 19349663)) >>> 0) % 256) / 255 - 0.5;
+        const longStreak =
+          Math.sin(across * 18 * Math.PI * 2 + pHash * 6) * (isLightBand ? 14 : 6) +
+          sHash * (isLightBand ? 30 : 12);
+        const crossWeave = Math.sin(along * 42 * Math.PI * 2) * (isLightBand ? 4.5 : 2.5);
+        const grain = ((((x * 73856093) ^ (y * 19349663)) & 255) / 255 - 0.5) * 11;
+
+        let baseL = isLightBand ? 94 : (isMidBand ? 48 : 34);
+        baseL += (isH ? 3 : -3) + pHash * 8;
+        // プランク端の極細目地
+        const onSeam = across < 0.025 || across > 0.975 || along < 0.025 || along > 2.975;
+        const lum = baseL + longStreak + crossWeave + grain + (onSeam ? -9 : 0);
+
+        const idx = (y * w + x) * 4;
+        data[idx]     = Math.max(12, Math.min(220, Math.round(lum - 2)));
+        data[idx + 1] = Math.max(14, Math.min(224, Math.round(lum)));
+        data[idx + 2] = Math.max(17, Math.min(232, Math.round(lum + 4)));
+        data[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }, rx, ry);
+}
+
 // 10_f32e14ed / 14_b1c8c2a6: 温かみのあるアンバーピンク系大理石バーカウンター天板
 function makeAmberMarbleTex(rx = 2, ry = 2) {
   return makeCanvasTex(256, 256, (ctx, w, h) => {
@@ -446,7 +499,7 @@ export function buildFloor5(ctx) {
   const streamFloorMat = new THREE.MeshStandardMaterial({ map: makeWovenTileTex('#7d8b96', '#6b7985', '#9daab4', 4, 5), roughness: 0.88, metalness: 0.02 });
   const loungeCarpetMat = new THREE.MeshStandardMaterial({ map: makeHerringboneCarpetTex(7.5, 4.4), roughness: 0.9, metalness: 0.02 });
   const terraceTileMat = new THREE.MeshStandardMaterial({ map: makeTerraceTileTex(7, 7), roughness: 0.84, metalness: 0.04 });
-  const trainingFloorMat = new THREE.MeshStandardMaterial({ map: makeWovenTileTex('#7d848b', '#6d747b', '#a0a7ae', 5, 5), roughness: 0.72, metalness: 0.06 });
+  const trainingFloorMat = new THREE.MeshStandardMaterial({ map: makeDarkHerringboneCarpetTex(3.2, 2.3), roughness: 0.88, metalness: 0.02 });
   const patchworkMat = new THREE.MeshStandardMaterial({ map: makePatchworkTex(2, 1), roughness: 0.82, metalness: 0.02 });
   const dayWindowMat = new THREE.MeshBasicMaterial({ color: 0xeaf4ff, side: THREE.DoubleSide });
 
@@ -820,8 +873,8 @@ export function buildFloor5(ctx) {
     }
   }
 
-  // 中央部屋 家具: パッチワークソファ (17_01a7a6cc・1.5倍サイズ — 両端更衣室ドア x=1860..2010 より手前/-X側へ配置)
-  const sofaX = 1660, sofaY = 420, sfS = 1.5;
+  // 中央部屋 家具: パッチワークソファ (17_01a7a6cc・従来1.5倍の70%=1.05倍サイズ — 両端更衣室ドア x=1860..2010 より手前/-X側へ配置)
+  const sofaX = 1660, sofaY = 420, sfS = 1.05;
   addBox(115 * sfS, 310 * sfS, 56 * sfS, sofaX, sofaY, W_Z0 + 38 * sfS, patchworkMat); // 座面
   addBox(34 * sfS, 310 * sfS, 118 * sfS, sofaX + 44 * sfS, sofaY, W_Z0 + 82 * sfS, patchworkMat); // 背もたれ
   addBox(115 * sfS, 24 * sfS, 86 * sfS, sofaX, sofaY - 146 * sfS, W_Z0 + 60 * sfS, patchworkMat); // 肘掛
@@ -1326,9 +1379,234 @@ export function buildFloor5(ctx) {
   addBox(6, 10, 314, -2873, 225, Z0 + 157, darkWoodMat);
   addBox(6, 182, 10, -2873, 138.5, Z0 + 312, darkWoodMat);
 
-  // 階段扉すぐ右の白壁 (x=-2876, y:-175..57) に壁掛け65インチTV + Nintendo Switchガラス棚 (14_b1c8c2a6 再現)
+  // 階段扉すぐ右の白壁 (x=-2876, y:-175..57) に壁掛け65インチTV (初代制作ゲーム gd.games サイネージ) + Nintendo Switchガラス棚 (14_b1c8c2a6 再現)
   addBox(12, 168, 102, -2870, -58, Z0 + 252, blackMetalMat);
-  addBox(10, 156, 90, -2865, -58, Z0 + 252, new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.14, metalness: 0.35 }));
+  addBox(8, 156, 90, -2866, -58, Z0 + 252, new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.14, metalness: 0.35 }));
+  const GAME5F_URL = 'https://gd.games/games/909963aa-f4ad-418b-89a7-f2ba975eaac7';
+  const gameTvCv = document.createElement('canvas');
+  gameTvCv.width = 640;
+  gameTvCv.height = 360;
+  const gameTvCtx = gameTvCv.getContext('2d');
+  const gameTvTex = new THREE.CanvasTexture(gameTvCv);
+  gameTvTex.colorSpace = THREE.SRGBColorSpace;
+  const gameTvCanvasMat = new THREE.MeshStandardMaterial({
+    map: gameTvTex,
+    emissive: 0xffffff,
+    emissiveMap: gameTvTex,
+    emissiveIntensity: 0.72,
+    roughness: 0.18,
+    metalness: 0.08,
+    side: THREE.DoubleSide,
+  });
+  const gameTvScreen = new THREE.Mesh(new THREE.PlaneGeometry(154, 88), gameTvCanvasMat);
+  gameTvScreen.rotation.set(Math.PI / 2, -Math.PI / 2, 0);
+  gameTvScreen.position.set(-2859.6, -58, Z0 + 252);
+  gameTvScreen.userData.f5GameSignage = true;
+  world.add(gameTvScreen);
+  pickables.push(gameTvScreen);
+
+  // 3D TV 画面のレトロゲーム風ライブアニメーション描画 (クリック/タップで実際の gd.games ゲームをプレイ可能)
+  let gameTvPhase = 0;
+  let gameTvAccum = 0;
+  let gameTvLiveStream = null;
+  let gameTvLiveVideo = null;
+  let gameTvLiveMat = null;
+  const drawGameTvAttract = (t) => {
+    const q = gameTvCtx, cw = gameTvCv.width, ch = gameTvCv.height;
+    const bg = q.createLinearGradient(0, 0, 0, ch);
+    bg.addColorStop(0, '#0a1026');
+    bg.addColorStop(0.58, '#142048');
+    bg.addColorStop(1, '#1b1138');
+    q.fillStyle = bg;
+    q.fillRect(0, 0, cw, ch);
+
+    // 星空 & スクロール地形 (初代制作ゲーム風デモ)
+    q.fillStyle = 'rgba(255,255,255,0.65)';
+    for (let i = 0; i < 36; i++) {
+      const sx = (((i * 97 - t * (18 + (i % 4) * 9)) % cw) + cw) % cw;
+      const sy = 26 + ((i * 43) % 185);
+      q.fillRect(sx, sy, (i % 3 === 0) ? 3 : 2, (i % 3 === 0) ? 3 : 2);
+    }
+    // ネオングリッド地面
+    q.fillStyle = '#182b52';
+    q.fillRect(0, ch - 76, cw, 76);
+    q.strokeStyle = 'rgba(56,189,248,0.45)';
+    q.lineWidth = 2;
+    q.beginPath();
+    q.moveTo(0, ch - 76);
+    q.lineTo(cw, ch - 76);
+    q.stroke();
+    const scrollX = (t * 72) % 48;
+    for (let gx = -scrollX; gx < cw + 48; gx += 48) {
+      q.beginPath();
+      q.moveTo(gx, ch - 76);
+      q.lineTo(gx - 28, ch);
+      q.stroke();
+    }
+    // ブロック障害物 & コイン & プレイヤーキャラ
+    const obsX = (((cw - (t * 110) % (cw + 120)) + cw + 120) % (cw + 120)) - 60;
+    q.fillStyle = '#f43f5e';
+    q.fillRect(obsX, ch - 114, 28, 38);
+    q.fillStyle = '#fda4af';
+    q.fillRect(obsX + 4, ch - 110, 8, 8);
+    const coinX = (((cw - ((t * 110 + 260) % (cw + 120))) + cw + 120) % (cw + 120)) - 60;
+    const coinY = ch - 134 + Math.sin(t * 5) * 7;
+    q.fillStyle = '#facc15';
+    q.beginPath();
+    q.arc(coinX, coinY, 10, 0, Math.PI * 2);
+    q.fill();
+    const jumpArc = Math.max(0, Math.sin(t * 2.6)) * 56;
+    const px = 128, py = ch - 112 - jumpArc;
+    q.fillStyle = '#38bdf8';
+    q.fillRect(px, py, 30, 36);
+    q.fillStyle = '#ffffff';
+    q.fillRect(px + 18, py + 7, 7, 7);
+    q.fillStyle = '#0f172a';
+    q.fillRect(px + 22, py + 9, 3, 4);
+
+    // 上部バッジ & タイトル
+    q.fillStyle = 'rgba(14,165,233,0.92)';
+    q.fillRect(22, 18, 168, 30);
+    q.fillStyle = '#ffffff';
+    q.font = 'bold 16px "Hiragino Sans","Yu Gothic",sans-serif';
+    q.textAlign = 'center';
+    q.fillText('GDevelop / gd.games', 106, 39);
+
+    q.fillStyle = '#facc15';
+    q.font = 'bold 34px "Hiragino Sans","Yu Gothic",sans-serif';
+    q.fillText('初代制作ゲーム', cw / 2, 102);
+    q.fillStyle = '#e2e8f0';
+    q.font = 'bold 18px "Hiragino Sans","Yu Gothic",sans-serif';
+    q.fillText('DAIO ORIGINAL ARCHIVE GAME', cw / 2, 134);
+
+    // 点滅するプレイボタン案内
+    const pulse = 0.72 + 0.28 * Math.sin(t * 4.2);
+    q.fillStyle = `rgba(34,197,94,${pulse.toFixed(2)})`;
+    q.fillRect(cw / 2 - 148, 164, 296, 46);
+    q.fillStyle = '#052e16';
+    q.font = 'bold 21px "Hiragino Sans","Yu Gothic",sans-serif';
+    q.fillText('▶ タップ / クリックでプレイ', cw / 2, 195);
+
+    // 下部URLバー
+    q.fillStyle = 'rgba(15,23,42,0.84)';
+    q.fillRect(0, ch - 34, cw, 34);
+    q.fillStyle = '#93c5fd';
+    q.font = '14px monospace';
+    q.fillText(GAME5F_URL, cw / 2, ch - 12);
+    gameTvTex.needsUpdate = true;
+  };
+  drawGameTvAttract(0);
+
+  let gameModal = null;
+  const stopGameTvLive = () => {
+    if (gameTvLiveStream) {
+      try { gameTvLiveStream.getTracks().forEach((tr) => tr.stop()); } catch {}
+      gameTvLiveStream = null;
+    }
+    if (gameTvLiveVideo) {
+      try { gameTvLiveVideo.pause(); gameTvLiveVideo.srcObject = null; } catch {}
+      gameTvLiveVideo = null;
+    }
+    if (gameTvLiveMat) {
+      try { gameTvLiveMat.map?.dispose?.(); gameTvLiveMat.dispose(); } catch {}
+      gameTvLiveMat = null;
+    }
+    gameTvScreen.material = gameTvCanvasMat;
+  };
+  const startGameTvLive = async () => {
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      if (gameModal) gameModal.setStatus('このブラウザでは3Dライブ投影に非対応です。上のゲーム画面または「別タブで開く」からプレイしてください。');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: 'always' }, audio: false });
+      stopGameTvLive();
+      gameTvLiveStream = stream;
+      const v = document.createElement('video');
+      v.srcObject = stream;
+      v.muted = true;
+      v.playsInline = true;
+      await v.play();
+      gameTvLiveVideo = v;
+      const vTex = new THREE.VideoTexture(v);
+      vTex.colorSpace = THREE.SRGBColorSpace;
+      gameTvLiveMat = new THREE.MeshBasicMaterial({ map: vTex, side: THREE.DoubleSide });
+      gameTvScreen.material = gameTvLiveMat;
+      stream.getVideoTracks()[0]?.addEventListener('ended', stopGameTvLive);
+      if (gameModal) {
+        gameModal.setStatus('5Fテレビへライブ投影中です！');
+        gameModal.hide();
+      }
+    } catch {
+      if (gameModal) gameModal.setStatus('ライブ投影がキャンセルされました。');
+    }
+  };
+  const ensureGameModal = () => {
+    if (gameModal || typeof document === 'undefined') return gameModal;
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:26;display:none;align-items:center;justify-content:center;background:rgba(6,10,20,0.88);backdrop-filter:blur(6px);padding:14px;';
+    const box = document.createElement('div');
+    box.style.cssText = 'width:min(1080px,96vw);height:min(740px,92vh);display:flex;flex-direction:column;background:#0b1220;border:1px solid rgba(56,189,248,0.45);border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.65);color:#f1f5f9;font-family:system-ui,-apple-system,sans-serif;';
+    const hdr = document.createElement('div');
+    hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#111c33;border-bottom:1px solid rgba(148,163,184,0.22);flex-wrap:wrap;';
+    const title = document.createElement('div');
+    title.style.cssText = 'font-weight:700;font-size:15px;color:#facc15;';
+    title.textContent = '🎮 初代制作ゲーム (gd.games)';
+    const btns = document.createElement('div');
+    btns.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
+    const mkBtn = (label, bg) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.style.cssText = `cursor:pointer;border:none;border-radius:8px;padding:7px 12px;font-weight:700;font-size:13px;color:#fff;background:${bg};`;
+      return b;
+    };
+    const openTabBtn = mkBtn('別タブで開く ↗', '#0284c7');
+    openTabBtn.onclick = () => window.open(GAME5F_URL, '_blank', 'noopener');
+    const liveBtn = mkBtn('📺 3Dテレビにライブ投影', '#16a34a');
+    liveBtn.onclick = () => startGameTvLive();
+    const closeBtn = mkBtn('閉じる (Esc)', '#475569');
+    btns.append(openTabBtn, liveBtn, closeBtn);
+    hdr.append(title, btns);
+
+    const statusBar = document.createElement('div');
+    statusBar.style.cssText = 'padding:6px 14px;font-size:12px;color:#cbd5e1;background:#0f172a;border-bottom:1px solid rgba(148,163,184,0.16);';
+    statusBar.textContent = 'ゲーム画面が表示されない場合やフル画面で遊ぶ場合は「別タブで開く ↗」を押してください。';
+
+    const frameWrap = document.createElement('div');
+    frameWrap.style.cssText = 'flex:1;position:relative;background:#020617;';
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width:100%;height:100%;border:none;display:block;background:#020617;';
+    iframe.setAttribute('allow', 'fullscreen; gamepad; autoplay; clipboard-read; clipboard-write');
+    iframe.setAttribute('allowfullscreen', 'true');
+    frameWrap.appendChild(iframe);
+
+    box.append(hdr, statusBar, frameWrap);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+
+    const hide = () => {
+      overlay.style.display = 'none';
+      iframe.src = 'about:blank';
+    };
+    const show = () => {
+      try { document.exitPointerLock?.(); } catch {}
+      iframe.src = GAME5F_URL;
+      overlay.style.display = 'flex';
+    };
+    closeBtn.onclick = hide;
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) hide(); });
+    gameModal = {
+      overlay,
+      show,
+      hide,
+      setStatus(msg) { statusBar.textContent = msg; },
+    };
+    return gameModal;
+  };
+  const openGameModal = () => { ensureGameModal()?.show(); };
+  const closeGameModal = () => { if (gameModal) gameModal.hide(); };
+  const isGameModalOpen = () => !!(gameModal && gameModal.overlay.style.display === 'flex');
   // ガラス棚 & Switch本体(赤青ジョイコン)
   addBox(24, 62, 3, -2862, -58, Z0 + 182, glassMat);
   addBox(8, 22, 14, -2862, -58, Z0 + 190, blackMetalMat);
@@ -1501,12 +1779,13 @@ export function buildFloor5(ctx) {
     addBox(3, 14, 26, frX - frD / 2 - 2, frY + 34, Z0 + frH - 64, wmDarkMat);
     addSolid(frX - frD / 2, frX + frD / 2, frY - frW / 2, frY + frW / 2, Z0, Z0 + frH);
 
-    // 7) エレベーター右隣側(+X側)の収納スペース (x:-135..+540, y:-536..+25)
+    // 7) エレベーター右隣側(+X側)の収納スペース (x:-125..+540, y:-536..+25)
     //    伸ばした白壁(前面 y=+25)の奥(x=+540)を左(-Y)へ曲がる通路から、2Fショールームと同じ木目扉で開閉できる収納!
-    const stW = evWallEndX - (-135);
-    const stMidX = (-135 + evWallEndX) / 2;
-    addBox(16, clFrontY - clYN, H, -135, (clYN + clFrontY) / 2, (Z0 + Z_TOP) / 2, whiteWallMat);
-    addSolid(-143, -127, clYN, clFrontY, Z0, Z_TOP);
+    //    ※エレベーターかご東壁 (x=-143..-135) と共面チラつきしないよう西仕切り壁を x=-125 (x:-133..-117) に退避
+    const stW = evWallEndX - (-125);
+    const stMidX = (-125 + evWallEndX) / 2;
+    addBox(16, clFrontY - clYN, H, -125, (clYN + clFrontY) / 2, (Z0 + Z_TOP) / 2, whiteWallMat);
+    addSolid(-133, -117, clYN, clFrontY, Z0, Z_TOP);
     addBox(stW, 14, H, stMidX, clYN, (Z0 + Z_TOP) / 2, whiteWallMat);
     // 東面壁 (x=+540): 通路に面する木目片開きドア (y:-370..-210, 幅160, 高345 / 室内側へ開く)
     addBox(18, 166, H, evWallEndX, (-536 + -370) / 2, (Z0 + Z_TOP) / 2, whiteWallMat);
@@ -1520,21 +1799,21 @@ export function buildFloor5(ctx) {
     addDownlight(40, -290, Z_TOP - 11, 12);
     addDownlight(340, -290, Z_TOP - 11, 12);
     for (const sz of [Z0 + 85, Z0 + 165, Z0 + 245]) {
-      addBox(68, 340, 6, -86, -295, sz, shelfMat);
+      addBox(68, 340, 6, -80, -295, sz, shelfMat);
       addBox(360, 64, 6, 210, -492, sz, shelfMat);
     }
     for (const py of [-455, -135]) {
-      addBox(66, 6, 260, -86, py, Z0 + 130, blackMetalMat);
+      addBox(66, 6, 260, -80, py, Z0 + 130, blackMetalMat);
     }
     for (const px of [40, 380]) {
       addBox(6, 62, 260, px, -492, Z0 + 130, blackMetalMat);
     }
-    addBox(48, 66, 42, -84, -380, Z0 + 109, boxCardMat);
-    addBox(48, 72, 40, -84, -230, Z0 + 188, boxCardMat);
-    addBox(48, 58, 38, -84, -310, Z0 + 267, boxCardMat);
+    addBox(48, 66, 42, -78, -380, Z0 + 109, boxCardMat);
+    addBox(48, 72, 40, -78, -230, Z0 + 188, boxCardMat);
+    addBox(48, 58, 38, -78, -310, Z0 + 267, boxCardMat);
     addBox(68, 46, 42, 140, -490, Z0 + 109, boxCardMat);
     addBox(64, 46, 38, 285, -490, Z0 + 188, boxCardMat);
-    addSolid(-128, -46, -468, -122, Z0, Z0 + 275);
+    addSolid(-122, -40, -468, -122, Z0, Z0 + 275);
     addSolid(30, 395, -528, -456, Z0, Z0 + 275);
   }
 
@@ -1542,12 +1821,11 @@ export function buildFloor5(ctx) {
   addBox(16, 12, 393, -497, 26, Z0 + 196.5, redTrimMat);
   addBox(16, 12, 393, -253, 26, Z0 + 196.5, redTrimMat);
   addBox(260, 12, 24, -375, 26, Z0 + 397, redTrimMat);
-  // アンティーク丸時計 & 火災報知器 & スイッチ盤 (10_f32e14ed: 木目スライド扉とEV赤枠の間の白壁前面 y=+25)
+  // アンティーク丸時計 & スイッチ盤 (10_f32e14ed: 木目スライド扉とEV枠の間の白壁前面 y=+25 / 茶色プレート撤去)
   const clockMesh = new THREE.Mesh(new THREE.CircleGeometry(44, 28), new THREE.MeshBasicMaterial({ map: makeClockTex(), side: THREE.DoubleSide }));
   clockMesh.rotation.set(-Math.PI / 2, 0, Math.PI);
   clockMesh.position.set(-635, 26.5, Z0 + 336);
   world.add(clockMesh);
-  addBox(20, 6, 46, -545, 28, Z0 + 215, redTrimMat);
   addBox(56, 3, 22, -625, 26.5, Z0 + 182, cloudWhiteMat);
   // エレベーター右側の伸びた白壁前面 (y=+25) に掛かる青いフレームアート (10_f32e14ed)
   addBox(82, 6, 114, -75, 28, Z0 + 245, blackMetalMat);
@@ -2062,11 +2340,25 @@ export function buildFloor5(ctx) {
   return {
     pickables,
     onHit(obj) {
+      if (obj && obj.userData && obj.userData.f5GameSignage) {
+        openGameModal();
+        return;
+      }
       const ctrl = obj && obj.userData && obj.userData.f5Door;
       if (ctrl) ctrl.toggle();
     },
     update(dt) {
       for (const d of animDoors) d.update(dt);
+      if (!gameTvLiveMat) {
+        gameTvPhase += dt;
+        gameTvAccum += dt;
+        if (gameTvAccum >= 0.08) {
+          gameTvAccum = 0;
+          drawGameTvAttract(gameTvPhase);
+        }
+      }
     },
+    isModalOpen: isGameModalOpen,
+    closeModal: closeGameModal,
   };
 }
