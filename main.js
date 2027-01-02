@@ -6275,9 +6275,9 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
 
   // --- 1. 4F 全域ブルー天井 (photo-2 / photo-3 準拠の少し濃いめブルー、吹抜/階段/トイレ/南東三角ベランダは除外) ---
   const blueCeilMat = new THREE.MeshStandardMaterial({
-    color: 0x2a4a6a,
-    emissive: 0x223e5c,
-    emissiveIntensity: 0.72,
+    color: 0x163554,
+    emissive: 0x122c4a,
+    emissiveIntensity: 0.56,
     roughness: 0.86,
     metalness: 0.02,
     side: THREE.DoubleSide,
@@ -6493,11 +6493,11 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
     const whiteWallMat = new THREE.MeshStandardMaterial({ color: 0xeeefe9, roughness: 0.86, metalness: 0.02, side: THREE.DoubleSide });
     const baseTrimMat = new THREE.MeshStandardMaterial({ color: 0xe3e5e0, roughness: 0.65, metalness: 0.04, side: THREE.DoubleSide });
     const navyAccentTex = makeLocalTex(256, 256, (ctx, w, h) => {
-      ctx.fillStyle = '#1f466b';
+      ctx.fillStyle = '#133254';
       ctx.fillRect(0, 0, w, h);
       for (let y = 0; y < h; y += 3) {
         const s = Math.sin(y * 0.25) * 0.5 + 0.5;
-        ctx.fillStyle = s > 0.5 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.05)';
+        ctx.fillStyle = s > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.055)';
         ctx.fillRect(0, y, w, 1.5);
       }
     });
@@ -6505,8 +6505,8 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
     navyAccentTex.repeat.set(4, 3);
     const navyWallMat = new THREE.MeshStandardMaterial({
       map: navyAccentTex,
-      emissive: 0x163656,
-      emissiveIntensity: 0.45,
+      emissive: 0x0e2846,
+      emissiveIntensity: 0.36,
       roughness: 0.80,
       metalness: 0.04,
       side: THREE.DoubleSide,
@@ -10984,7 +10984,7 @@ async function init() {
     } else if (is3FCeilBack) {
       color.setHex(0xebeae4);
     } else if (is4FCeilBack) {
-      color.setHex(0x2a4a6a);
+      color.setHex(0x163554);
     } else if (!map && isFloor && inst.name === '屋根') {
       if (inst.z >= 500) color.setHex(inst.z >= 1500 ? 0x2f435a : inst.z >= 1000 ? 0x3b5848 : 0x2e3034);
       else color.setHex(0x8a8f94);
@@ -11000,8 +11000,8 @@ async function init() {
     };
     if (map) opts.map = map;
     if (is4FCeilBack) {
-      opts.emissive = new THREE.Color(0x223e5c);
-      opts.emissiveIntensity = 0.72;
+      opts.emissive = new THREE.Color(0x122c4a);
+      opts.emissiveIntensity = 0.56;
     }
     if (isGlass) {
       opts.transparent = true;
