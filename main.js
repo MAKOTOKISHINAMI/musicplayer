@@ -1513,9 +1513,9 @@ function build2FCorridorDetails(world, solids) {
   corrLight.position.set(-250, 230, 455);
   world.add(corrLight);
 
-  // 4. 観葉植物 (多幹ドラセナ + 白の丸鉢) — ソファの東隣 (63, 63, 60)
+  // 4. 観葉植物 (多幹ドラセナ + 白の丸鉢) — 1.5倍ソファの東隣 (88, 63, 60)
   const plantGroup = new THREE.Group();
-  plantGroup.position.set(63, 63, 60);
+  plantGroup.position.set(88, 63, 60);
   const potMat = new THREE.MeshStandardMaterial({ color: 0xe6e5e0, roughness: 0.45, metalness: 0.04, side: THREE.DoubleSide });
   const soilMat = new THREE.MeshStandardMaterial({ color: 0x3b2c20, roughness: 0.96, side: THREE.DoubleSide });
   const stemMat = new THREE.MeshStandardMaterial({ color: 0x7b654c, roughness: 0.88, side: THREE.DoubleSide });
@@ -4594,14 +4594,14 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
     metalness: 0.08,
     side: THREE.DoubleSide,
   });
-  const monX = -126, monZ = 720, monW = 78, monH = 138;
+  const monX = -105, monZ = 762, monW = 78, monH = 138;
   addBox(monW + 8, 6, monH + 8, monX, 28, monZ, bezelMat);
   const monFace = new THREE.Mesh(new THREE.PlaneGeometry(monW, monH), screenMat);
   monFace.rotation.x = Math.PI / 2;
   monFace.position.set(monX, 31.3, monZ);
   g.add(monFace);
 
-  // --- 5. カラフルなパッチワーク2人掛けソファ (IMG_4007_6eb8127d.jpeg コーデュロイ・ボタン留め・ハの字肘掛け完全再現) ---
+  // --- 5. カラフルなパッチワーク2人掛けソファ (IMG_4007_6eb8127d.jpeg コーデュロイ・ボタン留め・ハの字肘掛け完全再現・1.5倍サイズ) ---
   const drawCorduroyBlock = (ctx, x, y, w, h, color, verticalRib = true) => {
     ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);
@@ -4669,21 +4669,29 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
   const legMat = new THREE.MeshStandardMaterial({ color: 0x221712, roughness: 0.55, metalness: 0.08 });
   const btnColors = [C_OL, C_RD, C_NV, C_CR, C_OR, C_TP];
 
-  const sCx = -112, sCy = 82, sW = 192, sD = 84;
+  const sCx = -105, sCy = 95, sW = 192, sD = 84, sScale = 1.5;
+  const sofa3Grp = new THREE.Group();
+  sofa3Grp.position.set(sCx, sCy, FL_TOP);
+  sofa3Grp.scale.set(sScale, sScale, sScale);
+  const addSofa3Box = (w, h, d, cx, cy, cz, mat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(cx, cy, cz);
+    sofa3Grp.add(m);
+  };
   // 脚4本 (八の字テーパー木脚)
   for (const sx of [-1, 1]) {
     for (const sy of [-1, 1]) {
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 2.0, 22, 10), legMat);
       leg.rotation.x = Math.PI / 2;
       leg.rotation.z = sx * -0.06;
-      leg.position.set(sCx + sx * 76, sCy + sy * 27, FL_TOP + 11);
-      g.add(leg);
+      leg.position.set(sx * 76, sy * 27, 11);
+      sofa3Grp.add(leg);
     }
   }
   // 前面・下部ベース (パッチワークスカート)
-  addBox(sW - 22, sD - 6, 16, sCx, sCy, FL_TOP + 27, skirtMat);
+  addSofa3Box(sW - 22, sD - 6, 16, 0, 0, 27, skirtMat);
   // 座面クッション (ふっくら丸み＋ボタン留め 2×5個)
-  addBox(sW - 28, sD - 18, 17, sCx, sCy + 5, FL_TOP + 43, seatMat);
+  addSofa3Box(sW - 28, sD - 18, 17, 0, 5, 43, seatMat);
   const seatInnerW = sW - 28, seatInnerD = sD - 18;
   for (let r = 0; r < 2; r++) {
     for (let c = 0; c < 5; c++) {
@@ -4693,38 +4701,38 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
       );
       btn.scale.set(1, 1, 0.45);
       btn.position.set(
-        sCx - seatInnerW / 2 + ((c + 1) / 6) * seatInnerW,
-        sCy + 5 - seatInnerD / 2 + ((r + 1) / 3) * seatInnerD,
-        FL_TOP + 51.8
+        -seatInnerW / 2 + ((c + 1) / 6) * seatInnerW,
+        5 - seatInnerD / 2 + ((r + 1) / 3) * seatInnerD,
+        51.8
       );
-      g.add(btn);
+      sofa3Grp.add(btn);
     }
   }
   // 背もたれ (軽くリクライニング＋くるみボタン6個)
   const backW = sW - 24, backH = 58;
   const backCush = new THREE.Mesh(new THREE.BoxGeometry(backW, 20, backH), backMat);
-  backCush.position.set(sCx, sCy - 26, FL_TOP + 69);
+  backCush.position.set(0, -26, 69);
   backCush.rotation.x = 0.14;
-  g.add(backCush);
+  sofa3Grp.add(backCush);
   for (let c = 0; c < 6; c++) {
     const btn = new THREE.Mesh(
       new THREE.SphereGeometry(2.8, 8, 8),
       new THREE.MeshStandardMaterial({ color: btnColors[c % btnColors.length], roughness: 0.65 })
     );
     btn.scale.set(1, 0.45, 1);
-    btn.position.set(sCx - backW / 2 + ((c + 0.8) / 6.6) * backW, sCy - 15.6, FL_TOP + 68);
-    g.add(btn);
+    btn.position.set(-backW / 2 + ((c + 0.8) / 6.6) * backW, -15.6, 68);
+    sofa3Grp.add(btn);
   }
   // 左右ストライプ肘掛け (外へ軽く広がるハの字シルエット)
   for (const side of [-1, 1]) {
     const armMat = side === -1 ? leftArmMat : rightArmMat;
     const arm = new THREE.Mesh(new THREE.BoxGeometry(17, sD - 2, 48), armMat);
-    arm.position.set(sCx + side * (sW / 2 - 9), sCy + 1, FL_TOP + 45);
+    arm.position.set(side * (sW / 2 - 9), 1, 45);
     arm.rotation.y = side * 0.18;
-    g.add(arm);
+    sofa3Grp.add(arm);
     const armCap = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, sD - 4, 12), armMat);
-    armCap.position.set(sCx + side * (sW / 2 - 5), sCy + 1, FL_TOP + 68);
-    g.add(armCap);
+    armCap.position.set(side * (sW / 2 - 5), 1, 68);
+    sofa3Grp.add(armCap);
   }
   // ソファ背後に立てかけた「DAIO LABO」ミニボード
   const cardTex = makeLocalTex(128, 96, (ctx, w, h) => {
@@ -4740,10 +4748,11 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
     new THREE.BoxGeometry(36, 3, 28),
     new THREE.MeshStandardMaterial({ map: cardTex, roughness: 0.72 })
   );
-  cardMesh.position.set(sCx + 56, sCy - 40, FL_TOP + 96);
+  cardMesh.position.set(56, -40, 96);
   cardMesh.rotation.x = 0.12;
-  g.add(cardMesh);
-  addSolidBox(sCx - sW / 2, sCx + sW / 2, sCy - sD / 2, sCy + sD / 2, Z0, FL_TOP + 100);
+  sofa3Grp.add(cardMesh);
+  g.add(sofa3Grp);
+  addSolidBox(sCx - (sW * sScale) / 2, sCx + (sW * sScale) / 2, sCy - (sD * sScale) / 2, sCy + (sD * sScale) / 2, Z0, FL_TOP + 100 * sScale);
 
   // --- 6. 東側壁 (x=50, y=25..650) + 白枠両開きガラス扉 (DAIO LABO 入口) ---
   const wallWhiteMat = new THREE.MeshStandardMaterial({ color: 0xe6e7e2, roughness: 0.86, metalness: 0.02, side: THREE.DoubleSide });
@@ -6356,14 +6365,14 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
     metalness: 0.08,
     side: THREE.DoubleSide,
   });
-  const monX = -126, monZ = Z0 + 212, monW = 78, monH = 138;
+  const monX = -105, monZ = Z0 + 252, monW = 78, monH = 138;
   addBox(monW + 8, 6, monH + 8, monX, 28, monZ, bezel4Mat);
   const monFace = new THREE.Mesh(new THREE.PlaneGeometry(monW, monH), screen4Mat);
   monFace.rotation.x = Math.PI / 2;
   monFace.position.set(monX, 31.3, monZ);
   g.add(monFace);
 
-  // --- 4. 4F 青系パッチワーク2人掛けソファ (添付1枚目再現: ティール青×黒×クリーム×トープ×グレー×赤) ---
+  // --- 4. 4F 青系パッチワーク2人掛けソファ (添付1枚目再現: ティール青×黒×クリーム×トープ×グレー×赤・1.5倍サイズ) ---
   const drawBlock = (ctx, x, y, w, h, color, verticalRib = true) => {
     ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);
@@ -6432,41 +6441,50 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
   const legMat = new THREE.MeshStandardMaterial({ color: 0x1a1512, roughness: 0.55, metalness: 0.08 });
   const btnColors = [C_TL, C_RD, C_CR, C_BK, C_TL, C_PK];
 
-  const sCx = -112, sCy = 82, sW = 192, sD = 84;
+  const sCx = -105, sCy = 95, sW = 192, sD = 84, sScale = 1.5;
+  const sofa4Grp = new THREE.Group();
+  sofa4Grp.position.set(sCx, sCy, FL_TOP);
+  sofa4Grp.scale.set(sScale, sScale, sScale);
+  const addSofa4Box = (w, h, d, cx, cy, cz, mat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(cx, cy, cz);
+    sofa4Grp.add(m);
+  };
   for (const sx of [-1, 1]) {
     for (const sy of [-1, 1]) {
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.2, 24, 10), legMat);
       leg.rotation.set(Math.PI / 2 + sy * 0.14, 0, -sx * 0.12);
-      leg.position.set(sCx + sx * 76, sCy + sy * 27, FL_TOP + 11);
-      g.add(leg);
+      leg.position.set(sx * 76, sy * 27, 11);
+      sofa4Grp.add(leg);
     }
   }
-  addBox(sW - 22, sD - 6, 16, sCx, sCy, FL_TOP + 27, skirtMat);
-  addBox(sW - 28, sD - 18, 17, sCx, sCy + 5, FL_TOP + 43, seatMat);
+  addSofa4Box(sW - 22, sD - 6, 16, 0, 0, 27, skirtMat);
+  addSofa4Box(sW - 28, sD - 18, 17, 0, 5, 43, seatMat);
   const backW = sW - 24;
   const backCush = new THREE.Mesh(new THREE.BoxGeometry(backW, 20, 62), backMat);
   backCush.rotation.x = -0.14;
-  backCush.position.set(sCx, sCy - 26, FL_TOP + 69);
-  g.add(backCush);
+  backCush.position.set(0, -26, 69);
+  sofa4Grp.add(backCush);
   for (let c = 0; c < 6; c++) {
     const btn = new THREE.Mesh(
       new THREE.CylinderGeometry(2.3, 2.3, 2.4, 12),
       new THREE.MeshStandardMaterial({ color: btnColors[c % btnColors.length], roughness: 0.65 })
     );
-    btn.position.set(sCx - backW / 2 + ((c + 0.8) / 6.6) * backW, sCy - 15.6, FL_TOP + 68);
-    g.add(btn);
+    btn.position.set(-backW / 2 + ((c + 0.8) / 6.6) * backW, -15.6, 68);
+    sofa4Grp.add(btn);
   }
   for (const side of [-1, 1]) {
     const armMat = side < 0 ? leftArmMat : rightArmMat;
     const arm = new THREE.Mesh(new THREE.BoxGeometry(16, sD - 6, 46), armMat);
     arm.rotation.y = side * 0.16;
-    arm.position.set(sCx + side * (sW / 2 - 9), sCy + 1, FL_TOP + 45);
-    g.add(arm);
+    arm.position.set(side * (sW / 2 - 9), 1, 45);
+    sofa4Grp.add(arm);
     const armCap = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.2, sD - 6, 12), armMat);
-    armCap.position.set(sCx + side * (sW / 2 - 5), sCy + 1, FL_TOP + 68);
-    g.add(armCap);
+    armCap.position.set(side * (sW / 2 - 5), 1, 68);
+    sofa4Grp.add(armCap);
   }
-  addSolidBox(sCx - sW / 2, sCx + sW / 2, sCy - sD / 2, sCy + sD / 2, Z0, FL_TOP + 100);
+  g.add(sofa4Grp);
+  addSolidBox(sCx - (sW * sScale) / 2, sCx + (sW * sScale) / 2, sCy - (sD * sScale) / 2, sCy + (sD * sScale) / 2, Z0, FL_TOP + 100 * sScale);
 
   // --- 5. 4F ガラス張り会議室 & 西側廊下 (他階と同じ x=-2400..-850, y=-450..320 / 添付2枚写真再現) ---
   {
@@ -6864,11 +6882,11 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
     // 4F 廊下南側の連続白壁 (西壁端 x=-2000 から東壁 x=100 まで y=650 面一で接続)
     // ・手前側 (x=-1480..-1140): ガラス2枚両開きドア
     // ・エレベーターホール南壁 (-1140..100): photo-2.jpg 準拠のフラット白壁
-    // ・東側 (x=120..300, y=650..800): ガラス1枚横スライドドア (東ガラス両開き扉の左側/奥側へ移設)
+    // ・東側 (x=165..345, y=650..750): ガラス1枚横スライドドア (南向き正面から左/東側へ約30cmシフト)
     const swY = 659, swT = 18;
     const swDZTop = Z0 + 362;
     const dblX0 = -1480, dblX1 = -1140;
-    const sldX0 = 120, sldX1 = 300;
+    const sldX0 = 165, sldX1 = 345;
     const addSouthWallSeg = (x0, x1) => {
       if (x1 <= x0 + 1) return;
       addBox(x1 - x0, swT, lwH, (x0 + x1) / 2, swY, lwCz, whiteWallMat);
@@ -6934,7 +6952,7 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
       doorDefs.push({ group: gE, kind: 'swing', swingDir: -1, fixedSwing: 1, center: ctr, nrm, aabb });
     }
 
-    // 東側 (x=120..300, y=650..750): 濃茶細枠 + 上部ステンレススライドレール + ガラス1枚横スライドドア (タップ/クリックで東側+Xへスライド開閉)
+    // 東側 (x=165..345, y=650..750): 濃茶細枠 + 上部ステンレススライドレール + ガラス1枚横スライドドア (タップ/クリックで東側+Xへスライド開閉)
     const sldWallY = 656;
     // 開口見込み枠 (y=650..750 の白壁を綺麗に囲う)
     addBox(6, 106, swDZTop - Z0, sldX0 + 3, 700, (Z0 + swDZTop) / 2, walnutFrameMat);
@@ -6975,7 +6993,7 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
       });
     }
 
-    // 青線 (photo-2.jpg): 東オフィス入口の白壁 + フレームレスガラス両開き扉 (濃茶細枠・上下ステンレスレール・縦長ステンレスハンドル)
+    // 東オフィス入口の白壁 + ガラス扉 (左側/北側=固定FIXガラス、右側/南側のみ手前/-Xエレベーターホール側へ開く片開き扉)
     const eX = 50, eDY0 = 95, eDY1 = 575, eDZTop = Z0 + 365;
     addBox(16, eDY0 - 25, lwH, eX, (25 + eDY0) / 2, lwCz, whiteWallMat);
     addBox(16, 650 - eDY1, lwH, eX, (eDY1 + 650) / 2, lwCz, whiteWallMat);
@@ -6985,40 +7003,164 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
     addBox(22, 6, eDZTop - Z0, eX, eDY0 + 3, (Z0 + eDZTop) / 2, walnutFrameMat);
     addBox(22, 6, eDZTop - Z0, eX, eDY1 - 3, (Z0 + eDZTop) / 2, walnutFrameMat);
     addBox(22, eDY1 - eDY0, 6, eX, (eDY0 + eDY1) / 2, eDZTop - 3, walnutFrameMat);
-    if (Array.isArray(doorDefs)) {
-      const inY0 = eDY0 + 6, inY1 = eDY1 - 6;
+    {
+      const inY0 = eDY0 + 6, inY1 = eDY1 - 6, midY = (inY0 + inY1) / 2;
       const leafW = (inY1 - inY0) / 2 - 1.2;
       const lZ0 = FL_TOP + 1, lZ1 = eDZTop - 6, lH = lZ1 - lZ0, lCz = (lZ0 + lZ1) / 2;
-      const mkEastFramelessLeaf = (dirY) => {
+      const mkEastFramelessLeaf = (dirY, withHandle) => {
         const lg = new THREE.Group();
         const railH = 16, my = dirY * (leafW / 2);
         const rT = new THREE.Mesh(new THREE.BoxGeometry(7, leafW, railH), stainlessMat); rT.position.set(0, my, lZ1 - railH / 2);
         const rB = new THREE.Mesh(new THREE.BoxGeometry(7, leafW, railH), stainlessMat); rB.position.set(0, my, lZ0 + railH / 2);
         const pane = new THREE.Mesh(new THREE.BoxGeometry(2.4, leafW - 1, lH - railH * 2 + 1), glassDoorPaneMat); pane.position.set(0, my, lCz);
-        // photo-2.jpg の中央2連縦長ステンレスバーハンドル (表裏両面)
-        const hY = dirY * (leafW - 17);
-        const hBarH = 176, hBarCz = FL_TOP + 180;
-        for (const sX of [-1, 1]) {
-          const bar = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, hBarH, 10), stainlessMat);
-          bar.rotation.x = Math.PI / 2;
-          bar.position.set(sX * 9, hY, hBarCz);
-          for (const dz of [-hBarH / 2 + 14, hBarH / 2 - 14]) {
-            const st = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 9, 8), stainlessMat);
-            st.rotation.z = Math.PI / 2;
-            st.position.set(sX * 4.5, hY, hBarCz + dz);
-            lg.add(st);
+        if (withHandle) {
+          const hY = dirY * (leafW - 17);
+          const hBarH = 176, hBarCz = FL_TOP + 180;
+          for (const sX of [-1, 1]) {
+            const bar = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, hBarH, 10), stainlessMat);
+            bar.rotation.x = Math.PI / 2;
+            bar.position.set(sX * 9, hY, hBarCz);
+            for (const dz of [-hBarH / 2 + 14, hBarH / 2 - 14]) {
+              const st = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 9, 8), stainlessMat);
+              st.rotation.z = Math.PI / 2;
+              st.position.set(sX * 4.5, hY, hBarCz + dz);
+              lg.add(st);
+            }
+            lg.add(bar);
           }
-          lg.add(bar);
         }
         lg.add(rT, rB, pane);
         return lg;
       };
-      const aabb = { minx: eX - 10, maxx: eX + 10, miny: eDY0, maxy: eDY1, z0: Z0, z1: eDZTop, cx: eX, cy: (eDY0 + eDY1) / 2 };
-      const ctr = { x: eX, y: (eDY0 + eDY1) / 2 }, nrm = { x: 1, y: 0 };
-      const gN = new THREE.Group(); gN.position.set(eX, inY0, 0); gN.add(mkEastFramelessLeaf(1));
-      const gS = new THREE.Group(); gS.position.set(eX, inY1, 0); gS.add(mkEastFramelessLeaf(-1));
-      doorDefs.push({ group: gN, kind: 'swing', swingDir: -1, fixedSwing: -1, center: ctr, nrm, aabb });
-      doorDefs.push({ group: gS, kind: 'swing', swingDir: 1, fixedSwing: 1, center: ctr, nrm, aabb });
+      // 左側 (北側 y=inY0..midY): 固定FIXガラス (開かない・当たり判定固定)
+      const gFixedN = new THREE.Group();
+      gFixedN.position.set(eX, inY0, 0);
+      gFixedN.add(mkEastFramelessLeaf(1, false));
+      g.add(gFixedN);
+      addSolidBox(eX - 6, eX + 6, eDY0, midY);
+      // 右側 (南側 y=midY..inY1): 手前 (-X エレベーターホール側) にのみ開く片開きガラス扉
+      if (Array.isArray(doorDefs)) {
+        const rightAabb = { minx: eX - 10, maxx: eX + 10, miny: midY, maxy: eDY1, z0: Z0, z1: eDZTop, cx: eX, cy: (midY + eDY1) / 2 };
+        const rightCtr = { x: eX, y: (midY + eDY1) / 2 }, nrm = { x: 1, y: 0 };
+        const gS = new THREE.Group();
+        gS.position.set(eX, inY1, 0);
+        gS.add(mkEastFramelessLeaf(-1, true));
+        doorDefs.push({ group: gS, kind: 'swing', swingDir: 1, fixedSwing: -1, center: rightCtr, nrm, aabb: rightAabb });
+      }
+    }
+
+    // --- 6. 4F 東オフィス西側の造り付け収納棚 & 濃茶4枚折戸風両開きドア (x=-75..50, y=-450..-75 / photo-1.jpg 再現) ---
+    {
+      const clX0 = -74, clX1 = 50;            // エレベーター昇降路東壁(-75)〜東ガラス壁ライン(50)の奥行き124
+      const clY0 = -450, clY1 = -75;          // 北壁(-450)〜エレベーター前壁(-75)
+      const clDY0 = -418, clDY1 = -108;       // 扉開口幅 310 (両端に白袖壁32/33)
+      const clDTop = Z0 + 382;                // 扉高さ 382 (上部は白垂れ壁)
+      const clW = clX1 - clX0;
+      const clMidX = (clX0 + clX1) / 2;
+      const clDoorH = clDTop - FL_TOP;
+
+      // 白い外枠 (左右袖壁・上部垂れ壁・内部背板/側板/天井)
+      addBox(clW, clDY0 - clY0, lwH, clMidX, (clY0 + clDY0) / 2, lwCz, whiteWallMat);
+      addBox(clW, clY1 - clDY1, lwH, clMidX, (clDY1 + clY1) / 2, lwCz, whiteWallMat);
+      addBox(12, clDY1 - clDY0, Z_CEIL - clDTop, clX1 - 6, (clDY0 + clDY1) / 2, (clDTop + Z_CEIL) / 2, whiteWallMat);
+      addBox(6, clDY1 - clDY0 + 4, lwH, clX0 + 3, (clDY0 + clDY1) / 2, lwCz, whiteWallMat);
+      addBox(clW, clDY1 - clDY0 + 4, 6, clMidX, (clDY0 + clDY1) / 2, clDTop + 3, whiteWallMat);
+      addSolidBox(clX0, clX1, clY0, clDY0);
+      addSolidBox(clX0, clX1, clDY1, clY1);
+      addSolidBox(clX0, clX0 + 20, clDY0, clDY1);
+
+      // 濃茶木目三方ドア枠 + 下部シルバーレール
+      addBox(16, 6, clDoorH, clX1 - 4, clDY0 + 3, FL_TOP + clDoorH / 2, walnutFrameMat);
+      addBox(16, 6, clDoorH, clX1 - 4, clDY1 - 3, FL_TOP + clDoorH / 2, walnutFrameMat);
+      addBox(16, clDY1 - clDY0, 6, clX1 - 4, (clDY0 + clDY1) / 2, clDTop - 3, walnutFrameMat);
+      addBox(10, clDY1 - clDY0 - 10, 2.2, clX1 - 4, (clDY0 + clDY1) / 2, FL_TOP + 1.1, stainlessMat);
+
+      // 内部の可動収納棚 5段 + ファイル・保管箱・カタログ・備品
+      const shelfBoardMat = new THREE.MeshStandardMaterial({ color: 0xedeae2, roughness: 0.55, metalness: 0.04 });
+      const shelfDepth = clW - 22;
+      const shelfMidX = clX0 + 8 + shelfDepth / 2;
+      const shelfSpanY = clDY1 - clDY0 - 12;
+      const shelfMidY = (clDY0 + clDY1) / 2;
+      const boxColors = [0xd6c2a5, 0x2563eb, 0x0f766e, 0xc2410c, 0x475569, 0x7c3aed, 0xb91c1c, 0xca8a04];
+      const shelfZs = [FL_TOP + 64, FL_TOP + 128, FL_TOP + 192, FL_TOP + 256, FL_TOP + 320];
+      shelfZs.forEach((sz, si) => {
+        addBox(shelfDepth, shelfSpanY, 4.5, shelfMidX, shelfMidY, sz, shelfBoardMat);
+        // 左右棚柱 (アルミ)
+        if (si === 0) {
+          for (const py of [clDY0 + 8, clDY1 - 8]) {
+            for (const px of [clX0 + 20, clX1 - 24]) {
+              addBox(2.5, 2.5, clDoorH - 16, px, py, FL_TOP + clDoorH / 2, stainlessMat);
+            }
+          }
+        }
+        // 各段にファイルバインダーやアーカイブボックスを整理配置
+        let cy = clDY0 + 24;
+        let idx = si * 7;
+        while (cy < clDY1 - 36) {
+          const isArchiveBox = (idx % 3 === 0);
+          const itemW = isArchiveBox ? 42 : 16 + (idx % 3) * 4;
+          const itemH = isArchiveBox ? 38 : 44 + (idx % 2) * 5;
+          const itemD = isArchiveBox ? 64 : 52;
+          if (cy + itemW > clDY1 - 18) break;
+          const col = isArchiveBox ? (idx % 2 === 0 ? 0xd8c7ad : 0xf1f5f9) : boxColors[idx % boxColors.length];
+          const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.72, metalness: 0.04 });
+          addBox(itemD, itemW - 2, itemH, shelfMidX + 4, cy + itemW / 2, sz + 2.25 + itemH / 2, mat);
+          cy += itemW + (isArchiveBox ? 8 : 3);
+          idx++;
+        }
+      });
+
+      // 濃茶木目 4パネル両開き収納扉 (photo-1.jpg 再現: 各扉の中央に白シルバー縦スリット取手ライン)
+      const closetWoodTex = makeLocalTex(512, 1024, (ctx, w, h) => {
+        ctx.fillStyle = '#4c3229';
+        ctx.fillRect(0, 0, w, h);
+        for (let x = 0; x < w; x += 3) {
+          const v = Math.sin(x * 0.09) * 0.5 + Math.cos(x * 0.23) * 0.5;
+          ctx.fillStyle = v > 0 ? 'rgba(96,66,54,0.22)' : 'rgba(28,16,12,0.22)';
+          ctx.fillRect(x, 0, 2.5, h);
+        }
+        // 中央の細長い白シルバー縦ライン (2パネル境界のアルミ縦引手)
+        ctx.fillStyle = '#e5e9ee';
+        ctx.fillRect(w / 2 - 11, 0, 22, h);
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.fillRect(w / 2 - 13, 0, 2, h);
+        ctx.fillRect(w / 2 + 11, 0, 2, h);
+        // 外縁の極細シャドウ
+        ctx.strokeStyle = 'rgba(20,12,8,0.6)';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(3, 3, w - 6, h - 6);
+      });
+      const closetLeafMat = new THREE.MeshStandardMaterial({ map: closetWoodTex, roughness: 0.46, metalness: 0.06, side: THREE.DoubleSide });
+      const closetEdgeMat = new THREE.MeshStandardMaterial({ color: 0x3b241c, roughness: 0.52, metalness: 0.06 });
+      const closetStripMat = new THREE.MeshStandardMaterial({ color: 0xe8edf2, roughness: 0.24, metalness: 0.48 });
+
+      if (Array.isArray(doorDefs)) {
+        const inY0 = clDY0 + 6, inY1 = clDY1 - 6;
+        const leafW = (inY1 - inY0) / 2 - 1.0;
+        const leafH = clDoorH - 9;
+        const leafCz = FL_TOP + 2 + leafH / 2;
+        const mkClosetLeaf = (dirY) => {
+          const lg = new THREE.Group();
+          const my = dirY * (leafW / 2);
+          const panel = new THREE.Mesh(
+            new THREE.BoxGeometry(7.5, leafW, leafH),
+            [closetLeafMat, closetLeafMat, closetEdgeMat, closetEdgeMat, closetEdgeMat, closetEdgeMat]
+          );
+          panel.position.set(0, my, leafCz);
+          // 立体感のある白シルバー縦引手レール (東面 +X 表面に0.6mm突出)
+          const strip = new THREE.Mesh(new THREE.BoxGeometry(1.2, 6.2, leafH - 2), closetStripMat);
+          strip.position.set(4.1, my, leafCz);
+          lg.add(panel, strip);
+          return lg;
+        };
+        const clAabb = { minx: clX1 - 10, maxx: clX1 + 10, miny: clDY0, maxy: clDY1, z0: Z0, z1: clDTop, cx: clX1, cy: (clDY0 + clDY1) / 2 };
+        const clCtr = { x: clX1, y: (clDY0 + clDY1) / 2 }, clNrm = { x: 1, y: 0 };
+        const clN = new THREE.Group(); clN.position.set(clX1 - 3, inY0, 0); clN.add(mkClosetLeaf(1));
+        const clS = new THREE.Group(); clS.position.set(clX1 - 3, inY1, 0); clS.add(mkClosetLeaf(-1));
+        // 両扉とも東側 (+X オフィス側) へ外開き
+        doorDefs.push({ group: clN, kind: 'swing', swingDir: -1, fixedSwing: 1, center: clCtr, nrm: clNrm, aabb: clAabb });
+        doorDefs.push({ group: clS, kind: 'swing', swingDir: 1, fixedSwing: 1, center: clCtr, nrm: clNrm, aabb: clAabb });
+      }
     }
   }
 
@@ -9496,12 +9638,12 @@ function create2FVerticalSignage(world) {
     if (loadedImgs.length === 1) showRandom();
   });
 
-  // 黒ベゼル + 縦型液晶画面 (x=-75, y=29.4, z=262.5、南向き +Y)
+  // 黒ベゼル + 縦型液晶画面 (1.5倍ソファ中央 x=-95.5, y=29.4, z=292.5、南向き +Y)
   const bezel = new THREE.Mesh(
     new THREE.BoxGeometry(75, 1.2, 135),
     new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.35, metalness: 0.4, side: THREE.DoubleSide })
   );
-  bezel.position.set(-75, 29.0, 262.5);
+  bezel.position.set(-95.5, 29.0, 292.5);
   world.add(bezel);
 
   const screenMesh = new THREE.Mesh(
@@ -9509,7 +9651,7 @@ function create2FVerticalSignage(world) {
     new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })
   );
   screenMesh.rotation.x = Math.PI / 2;
-  screenMesh.position.set(-75, 29.8, 262.5);
+  screenMesh.position.set(-95.5, 29.8, 292.5);
   world.add(screenMesh);
 
   return {
@@ -10911,7 +11053,7 @@ async function init() {
       continue;
     }
 
-    // 4F 東側横スライドガラス扉 (x=120..300, y=650..800, z=1000..1372) の開口切り抜き (1F〜3Fは一切変更なし)
+    // 4F 東側横スライドガラス扉 (x=165..345, y=650..750, z=1000..1372) の開口切り抜き (1F〜3Fは一切変更なし)
     if (
       n === '黒壁白壁' &&
       Math.abs(inst.x - 100) < 2 &&
@@ -10921,9 +11063,9 @@ async function init() {
       inst.d >= 1490
     ) {
       staticCubes.push({ ...inst, z: 0, d: 1000 });                              // 2F〜3F (変更なし)
-      staticCubes.push({ ...inst, x: 100, w: 20, z: 1000, d: 500 });             // 4F 扉西袖壁 (100..120)
-      staticCubes.push({ ...inst, x: 300, w: 2000, z: 1000, d: 500 });           // 4F 扉東側壁 (300..2300)
-      staticCubes.push({ ...inst, x: 120, w: 180, z: 1372, d: 128 });            // 4F 扉上垂れ壁 (z=1372..1500)
+      staticCubes.push({ ...inst, x: 100, w: 65, z: 1000, d: 500 });             // 4F 扉西袖壁 (100..165)
+      staticCubes.push({ ...inst, x: 345, w: 1955, z: 1000, d: 500 });           // 4F 扉東側壁 (345..2300)
+      staticCubes.push({ ...inst, x: 165, w: 180, z: 1372, d: 128 });            // 4F 扉上垂れ壁 (z=1372..1500)
       continue;
     }
     // 4F 南側木目壁 (x=103..1320, y=750..800) を4Fのみ撤去 (1F〜3Fは維持)

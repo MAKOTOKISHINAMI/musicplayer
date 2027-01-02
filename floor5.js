@@ -820,16 +820,16 @@ export function buildFloor5(ctx) {
     }
   }
 
-  // 中央部屋 家具: パッチワークソファ (17_01a7a6cc)
-  const sofaX = 2040, sofaY = 420;
-  addBox(115, 310, 56, sofaX, sofaY, W_Z0 + 38, patchworkMat); // 座面
-  addBox(34, 310, 118, sofaX + 44, sofaY, W_Z0 + 82, patchworkMat); // 背もたれ
-  addBox(115, 24, 86, sofaX, sofaY - 146, W_Z0 + 60, patchworkMat); // 肘掛
-  addBox(115, 24, 86, sofaX, sofaY + 146, W_Z0 + 60, patchworkMat);
-  for (const lx of [-42, 42]) {
-    for (const ly of [-135, 135]) addBox(10, 10, 14, sofaX + lx, sofaY + ly, W_Z0 + 7, blackMetalMat);
+  // 中央部屋 家具: パッチワークソファ (17_01a7a6cc・1.5倍サイズ)
+  const sofaX = 2120, sofaY = 420, sfS = 1.5;
+  addBox(115 * sfS, 310 * sfS, 56 * sfS, sofaX, sofaY, W_Z0 + 38 * sfS, patchworkMat); // 座面
+  addBox(34 * sfS, 310 * sfS, 118 * sfS, sofaX + 44 * sfS, sofaY, W_Z0 + 82 * sfS, patchworkMat); // 背もたれ
+  addBox(115 * sfS, 24 * sfS, 86 * sfS, sofaX, sofaY - 146 * sfS, W_Z0 + 60 * sfS, patchworkMat); // 肘掛
+  addBox(115 * sfS, 24 * sfS, 86 * sfS, sofaX, sofaY + 146 * sfS, W_Z0 + 60 * sfS, patchworkMat);
+  for (const lx of [-42 * sfS, 42 * sfS]) {
+    for (const ly of [-135 * sfS, 135 * sfS]) addBox(10 * sfS, 10 * sfS, 14 * sfS, sofaX + lx, sofaY + ly, W_Z0 + 7 * sfS, blackMetalMat);
   }
-  addSolid(sofaX - 60, sofaX + 64, sofaY - 160, sofaY + 160, W_Z0, W_Z0 + 130);
+  addSolid(sofaX - 60 * sfS, sofaX + 64 * sfS, sofaY - 160 * sfS, sofaY + 160 * sfS, W_Z0, W_Z0 + 130 * sfS);
 
   // ガラステーブル (木製中棚 + 黒脚)
   const tblX = 1805, tblY = 420;
@@ -840,9 +840,9 @@ export function buildFloor5(ctx) {
   }
   addSolid(tblX - 48, tblX + 48, tblY - 94, tblY + 94, W_Z0, W_Z0 + 72);
 
-  // パッチワークオットマン
-  addBox(88, 128, 54, 1705, 610, W_Z0 + 32, patchworkMat);
-  addSolid(1660, 1750, 546, 674, W_Z0, W_Z0 + 62);
+  // パッチワークオットマン (1.5倍サイズ)
+  addBox(88 * sfS, 128 * sfS, 54 * sfS, 1705, 625, W_Z0 + 32 * sfS, patchworkMat);
+  addSolid(1705 - 45 * sfS, 1705 + 45 * sfS, 625 - 64 * sfS, 625 + 64 * sfS, W_Z0, W_Z0 + 62 * sfS);
 
   // 中央部屋 北東コーナー (x:2185..2282, y:60..260): 観葉植物 + 黒ギターソフトケース + サンバーストカッタウェイアコースティックギター (添付写真2枚目再現)
   {

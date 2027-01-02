@@ -49,36 +49,37 @@ export function buildDrawerFrames(drawers) {
 export function buildProps() {
   const o = [];
   // --- 2階ミュージアム／年表ルーム (年表壁・丸型木目手洗いカウンター・ガラステーブル・椅子6脚・展示台・ポスター・照明) は main.js の build2FMuseumDetails で高精細Three.js生成 ---
-  // --- 螺旋階段後方のラウンジ：黒革＋クロームフレームのソファ(実物写真再現)とサイネージ ---
-  const sx = -170, sy = 25;
-  o.push(box(SOLID_PROP, sx + 4, sy + 2, FLOOR + 12, 182, 81, 38, { tint: BLACK }));          // 座面クッション
-  o.push(box(SOLID_PROP, sx + 4, sy + 2, FLOOR + 50, 182, 22, 48, { tint: BLACK }));          // 背もたれ
-  o.push(box(SOLID_PROP, sx + 4, sy + 24, FLOOR + 50, 20, 59, 32, { tint: BLACK }));          // 左ひじ掛け
-  o.push(box(SOLID_PROP, sx + 166, sy + 24, FLOOR + 50, 20, 59, 32, { tint: BLACK }));        // 右ひじ掛け
+  // --- 螺旋階段後方のラウンジ：黒革＋クロームフレームのソファ(実物写真再現・1.5倍サイズ)とサイネージ ---
+  const sx = -238, sy = 25, S2 = 1.5;
+  o.push(box(SOLID_PROP, sx + 4 * S2, sy + 2 * S2, FLOOR + 12 * S2, 182 * S2, 81 * S2, 38 * S2, { tint: BLACK }));          // 座面クッション
+  o.push(box(SOLID_PROP, sx + 4 * S2, sy + 2 * S2, FLOOR + 50 * S2, 182 * S2, 22 * S2, 48 * S2, { tint: BLACK }));          // 背もたれ
+  o.push(box(SOLID_PROP, sx + 4 * S2, sy + 24 * S2, FLOOR + 50 * S2, 20 * S2, 59 * S2, 32 * S2, { tint: BLACK }));          // 左ひじ掛け
+  o.push(box(SOLID_PROP, sx + 166 * S2, sy + 24 * S2, FLOOR + 50 * S2, 20 * S2, 59 * S2, 32 * S2, { tint: BLACK }));        // 右ひじ掛け
   // クローム水平フレーム (上下2段・前面＋左右側面) と四隅の縦脚
-  for (const hz of [FLOOR + 10, FLOOR + 62]) {
-    o.push(box(DECOR_PROP, sx + 2, sy + 83, hz, 186, 3, 3.5, { tint: CHROME }));              // 前面横バー
-    o.push(box(DECOR_PROP, sx + 1, sy + 1, hz, 3, 84, 3.5, { tint: CHROME }));                // 左側面横バー
-    o.push(box(DECOR_PROP, sx + 186, sy + 1, hz, 3, 84, 3.5, { tint: CHROME }));              // 右側面横バー
+  for (const hz of [FLOOR + 10 * S2, FLOOR + 62 * S2]) {
+    o.push(box(DECOR_PROP, sx + 2 * S2, sy + 83 * S2, hz, 186 * S2, 3 * S2, 3.5 * S2, { tint: CHROME }));                   // 前面横バー
+    o.push(box(DECOR_PROP, sx + 1 * S2, sy + 1 * S2, hz, 3 * S2, 84 * S2, 3.5 * S2, { tint: CHROME }));                     // 左側面横バー
+    o.push(box(DECOR_PROP, sx + 186 * S2, sy + 1 * S2, hz, 3 * S2, 84 * S2, 3.5 * S2, { tint: CHROME }));                   // 右側面横バー
   }
-  for (const [lx, ly] of [[sx + 1, sy + 1], [sx + 186, sy + 1], [sx + 1, sy + 82], [sx + 186, sy + 82]]) {
-    o.push(box(DECOR_PROP, lx, ly, FLOOR, 3, 3, 66, { tint: CHROME }));                       // 四隅クローム脚
+  for (const [lx, ly] of [[sx + 1 * S2, sy + 1 * S2], [sx + 186 * S2, sy + 1 * S2], [sx + 1 * S2, sy + 82 * S2], [sx + 186 * S2, sy + 82 * S2]]) {
+    o.push(box(DECOR_PROP, lx, ly, FLOOR, 3 * S2, 3 * S2, 66 * S2, { tint: CHROME }));                                      // 四隅クローム脚
   }
-  // ソファ上のサイネージ：150×270 の半分サイズ 75×135、壁面(y=25)沿いに中央配置
-  o.push(box(DECOR_PROP, sx + (190 - 75) / 2, 25, 195, 75, 4, 135, { faces: { bottom: 'proc:tv' }, mat: 'Basic' }));
+  // ソファ上のサイネージ：1.5倍ソファ中央 (x=-95.5) 上の z=225..360 に配置
+  o.push(box(DECOR_PROP, sx + (190 * S2 - 75) / 2, 25, 225, 75, 4, 135, { faces: { bottom: 'proc:tv' }, mat: 'Basic' }));
   // (ソファ東隣の観葉植物ドラセナと消火器は main.js の build2FCorridorDetails で高精細Three.js生成)
   // --- 引き出し室への通路: 仕切り壁の北面(y=650)左右の大型サイネージは main.js の create2FBridgeSignages で動的ランダム再生生成 ---
 
   // ================= 1階 玄関ホール(床上面 z=-490) =================
   const F1 = -490;
-  // 赤い花の絵と黒い3人掛けソファを自動ドア(東壁 x≈1300)と反対の西側木目壁(x≈-712)の右端(北寄り y=820..1160)へ配置。
+  // 赤い花の絵と黒い3人掛けソファ(1.5倍サイズ)を自動ドア(東壁 x≈1300)と反対の西側木目壁(x≈-712)の右端(北寄り y=820..1160)へ配置。
   // 西壁に背を付け、東向き(+x / right)で自動ドア側に正対させる。
   o.push(box(DECOR_PROP, -709, 820, -300, 3, 340, 170, { faces: { right: 'proc:painting' }, mat: 'Basic' }));
-  o.push(box(SOLID_PROP, -708, 895, F1, 85, 190, 45, { tint: BLACK }));
-  o.push(box(SOLID_PROP, -708, 895, F1 + 45, 22, 190, 50, { tint: BLACK }));
-  o.push(box(SOLID_PROP, -708, 895, F1 + 45, 85, 20, 32, { tint: BLACK }));
-  o.push(box(SOLID_PROP, -708, 1065, F1 + 45, 85, 20, 32, { tint: BLACK }));
-  o.push(box(DECOR_PROP, -711, 893, F1 + 8, 3, 194, 5, { tint: CHROME }));
+  const S1 = 1.5, s1Y0 = 990 - (190 * S1) / 2;
+  o.push(box(SOLID_PROP, -708, s1Y0, F1, 85 * S1, 190 * S1, 45 * S1, { tint: BLACK }));
+  o.push(box(SOLID_PROP, -708, s1Y0, F1 + 45 * S1, 22 * S1, 190 * S1, 50 * S1, { tint: BLACK }));
+  o.push(box(SOLID_PROP, -708, s1Y0, F1 + 45 * S1, 85 * S1, 20 * S1, 32 * S1, { tint: BLACK }));
+  o.push(box(SOLID_PROP, -708, s1Y0 + 170 * S1, F1 + 45 * S1, 85 * S1, 20 * S1, 32 * S1, { tint: BLACK }));
+  o.push(box(DECOR_PROP, -711, s1Y0 - 2 * S1, F1 + 8 * S1, 3 * S1, 194 * S1, 5 * S1, { tint: CHROME }));
   // 観葉植物 2鉢(入口の右手=南側): 籐かご+パキラ / 白鉢+木
   plant(o, 1200, 2230, F1, '176;142;92');
   plant(o, 1215, 2410, F1, WHITE);
