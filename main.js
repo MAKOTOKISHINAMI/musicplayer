@@ -5827,6 +5827,7 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
       lidScr.rotation.x = Math.PI / 2;
       lidScr.position.set(0, 0.45, lh / 2 + 0.4);
       lidScr.userData.hall3FKind = 'laptop';
+      lidScr.userData.isLaptopScreen = true;
       lidGrp.add(lidShell, lidBezel, lidScr);
       laptopGrp.add(lidGrp);
 
@@ -6170,26 +6171,31 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
 
   const getHall3FPose = (obj, kind) => {
     if (kind === 'laptop') {
-      // 机上ノートPCのディスプレイ蓋 (lapX=-1655, lapY=-18, lapZ=FL_TOP+126.8, rotZ=0.42, tiltX=0.30) にピッタリ固定
-      const yaw = 0.42, tilt = 0.30;
-      const cY = Math.cos(yaw), sY = Math.sin(yaw);
-      const cT = Math.cos(tilt), sT = Math.sin(tilt);
-      const locY = -18.8 - sT * 18.9;
-      const locZ = 2.8 + cT * 18.9;
-      const cx = -1655 - locY * sY;
-      const cy = -18 + locY * cY;
-      const cz = FL_TOP + 126.8 + locZ;
-      return {
-        centerGD: new THREE.Vector3(cx, cy, cz),
-        normalGD: new THREE.Vector3(-sY * cT, cY * cT, sT),
-        upGD: new THREE.Vector3(sY * sT, -cY * sT, cT),
-        widthGD: 56,
-        heightGD: 34,
-        domW: 640,
-        domH: 388,
-        maxDist: 10,
-        depthOffset: 1.0,
-      };
+      // 実際の3DノートPC画面メッシュ(lidScr)のワールド行列から位置・傾き・サイズを完全一致取得
+      const scrMesh = hall3FPickables.find((m) => m.userData && m.userData.isLaptopScreen);
+      if (scrMesh) {
+        world.updateMatrixWorld(true);
+        const gp = scrMesh.geometry && scrMesh.geometry.parameters;
+        const sw = (gp && gp.width) || 54;
+        const sh = (gp && gp.height) || 32.8;
+        const cW = scrMesh.localToWorld(new THREE.Vector3(0, 0, 0));
+        const rW = scrMesh.localToWorld(new THREE.Vector3(sw / 2, 0, 0)).sub(cW);
+        const uW = scrMesh.localToWorld(new THREE.Vector3(0, sh / 2, 0)).sub(cW);
+        const nW = new THREE.Vector3().crossVectors(rW, uW).normalize();
+        const widthGD = rW.length() * 200;
+        const heightGD = uW.length() * 200;
+        return {
+          centerGD: new THREE.Vector3(cW.x * 100, cW.z * 100, cW.y * 100),
+          normalGD: new THREE.Vector3(nW.x, nW.z, nW.y),
+          upGD: new THREE.Vector3(uW.x, uW.z, uW.y).normalize(),
+          widthGD,
+          heightGD,
+          domW: 640,
+          domH: Math.round(640 * (heightGD / widthGD)),
+          maxDist: 10,
+          depthOffset: 0.35,
+        };
+      }
     }
     const pos = obj && obj.position ? obj.position : new THREE.Vector3(mrX1 - 13.0, mrCy, FL_TOP + 232);
     const gp = obj && obj.geometry && obj.geometry.parameters;
