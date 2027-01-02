@@ -12583,11 +12583,11 @@ async function init() {
       }
     }
 
-    // 呼び出しスイッチ盤 (廊下白壁 y=25 の扉右横: 2F〜4Fは1.5倍ソファに被らないよう上へ、5Fは太い茶枠右端x=-245に合わせて他階と同じ余白で右へ調整)
+    // 呼び出しスイッチ盤 (全階 1F〜5F 統一位置: x=-226, 高さ fl.top+235 でソファ・5F枠のどちらにも被らず完全統一)
     const grp = new THREE.Group();
-    const callX = idx === 4 ? -216 : (idx >= 1 && idx <= 3 ? -238 : -232);
+    const callX = -226;
     const callBaseY = 27.2;
-    const callMidZ = (idx >= 1 && idx <= 3) ? fl.top + 220 : fl.top + 162;
+    const callMidZ = fl.top + 235;
     const plate = new THREE.Mesh(new THREE.BoxGeometry(24, 4.8, 108), hallSteelMat);
     plate.position.set(callX, callBaseY, callMidZ);
     plate.userData.callFloor = idx;
