@@ -4365,6 +4365,20 @@ function build1FCorridorAndRedRoomDetails(world) {
 /* ------------------------------------------------------------------ 3F エレベーターホール & DAIO LABO入口 (37_a1ad55d7.jpeg 再現) */
 function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
   const g = new THREE.Group();
+  const hall3FPickables = [];
+  const load3FAssetImg = (relPath, onLoad) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    let triedPublic = false;
+    img.onload = () => onLoad(img);
+    img.onerror = () => {
+      if (!triedPublic) {
+        triedPublic = true;
+        img.src = `./public/${relPath}`;
+      }
+    };
+    img.src = `./${relPath}`;
+  };
   const Z0 = 510;          // 3F 床基準高さ
   const FL_TOP = 516.5;    // 3F 既存スラブ(z=510..512、重なり補正で最大514.4)の上に完全に表示させるカーペット天面
   const Z_CEIL = 997;      // 3F 天井スラブ(z=1000..1010)下面
@@ -5088,38 +5102,140 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
   addBox(7.2, mrD, 12, mrX1 - 4, mrCy, FL_TOP + 6, laboBaseMat);
   addSolidBox(mrX1 - 6, mrX1 + 6, mrY0, mrY1, Z0, Z_CEIL);
 
-  // 2連壁掛け大型モニター (東壁内側・西向き -X、北東緑壁寄りに配置: IMG_0358)
-  const tvScreenTex = makeLocalTex(512, 288, (ctx, w, h) => {
-    const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, '#0a0b0e');
-    grad.addColorStop(0.55, '#14161a');
-    grad.addColorStop(1, '#0b0c0f');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(225,228,242,0.88)';
-    ctx.fillRect(14, 24, 175, 22);
-    ctx.fillStyle = 'rgba(32,34,42,0.82)';
-    ctx.fillRect(14, 12, 175, 13);
-    ctx.fillStyle = '#e8ecf8';
-    ctx.font = 'bold 9px sans-serif';
-    ctx.fillText('かんたん設定', 18, 22);
-    ctx.fillStyle = '#252833';
-    ctx.font = '8px sans-serif';
-    ctx.fillText('お買い上げありがとうございます。', 18, 35);
-    ctx.fillText('正しくお使いいただくために設定を行います。', 18, 44);
+  // 2連壁掛け大型サイネージモニター (東壁内側・西向き -X)
+  // 1台目(左・北側): 公式ホームページ https://www.daiomfg.co.jp/
+  // 2台目(右・南側): ネットショップ https://order.daiomfg.co.jp
+  const make3FSignageTex = (cfg) => {
+    const c = document.createElement('canvas');
+    c.width = 1024;
+    c.height = 600;
+    const ctx = c.getContext('2d');
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const render = (bannerImg) => {
+      const w = c.width, h = c.height;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+
+      // ブラウザ風アドレスバー
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(0, 0, w, 54);
+      const dots = ['#ef4444', '#f59e0b', '#22c55e'];
+      dots.forEach((col, i) => {
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(24 + i * 20, 27, 6.5, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.roundRect(96, 11, w - 124, 32, 16); ctx.fill();
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = '#334155';
+      ctx.font = '600 18px system-ui, -apple-system, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`🔒  ${cfg.urlLabel}`, 116, 27);
+
+      // 公式ヘッダーバー
+      ctx.fillStyle = cfg.headerBg;
+      ctx.fillRect(0, 54, w, 56);
+      ctx.fillStyle = cfg.headerFg;
+      ctx.font = 'bold 24px system-ui, -apple-system, sans-serif';
+      ctx.fillText(cfg.headerTitle, 28, 82);
+      ctx.fillStyle = cfg.navFg;
+      ctx.font = '600 15px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(cfg.headerNav, w - 26, 82);
+      ctx.textAlign = 'left';
+
+      // メインビジュアル (実サイトの公式バナーを中央に高精細描画)
+      const areaY = 110, areaH = h - 110 - 58;
+      ctx.fillStyle = cfg.areaBg;
+      ctx.fillRect(0, areaY, w, areaH);
+      if (bannerImg && bannerImg.naturalWidth > 0) {
+        const iw = bannerImg.naturalWidth, ih = bannerImg.naturalHeight;
+        const scale = Math.min((w - 28) / iw, (areaH - 16) / ih);
+        const dw = iw * scale, dh = ih * scale;
+        ctx.drawImage(bannerImg, (w - dw) / 2, areaY + (areaH - dh) / 2, dw, dh);
+      } else {
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 44px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(cfg.fallbackTitle, w / 2, areaY + areaH * 0.42);
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 24px system-ui, sans-serif';
+        ctx.fillText(cfg.fallbackSub, w / 2, areaY + areaH * 0.62);
+        ctx.textAlign = 'left';
+      }
+
+      // 下部アクションバー
+      ctx.fillStyle = cfg.footerBg;
+      ctx.fillRect(0, h - 58, w, 58);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 21px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(cfg.footerCta, w / 2, h - 29);
+      ctx.textAlign = 'left';
+      tex.needsUpdate = true;
+    };
+    render(null);
+    load3FAssetImg(cfg.bannerPath, (img) => render(img));
+    return tex;
+  };
+
+  const hpSignTex = make3FSignageTex({
+    urlLabel: 'https://www.daiomfg.co.jp/',
+    headerBg: '#ffffff',
+    headerFg: '#d9483b',
+    navFg: '#334155',
+    headerTitle: '株式会社 大王製作所  OFFICIAL HP',
+    headerNav: '製作事例   大王の特徴   商品・サービス   会社情報   お問い合わせ',
+    areaBg: '#f8fafc',
+    bannerPath: 'assets/signage_3f/hp_banner_02.jpg',
+    fallbackTitle: '株式会社 大王製作所',
+    fallbackSub: 'パーツ販売・オリジナルグッズ製作・体験ギフト',
+    footerBg: '#d9483b',
+    footerCta: 'タップ / クリックで公式ホームページ（www.daiomfg.co.jp）を開く ↗',
   });
+  const shopSignTex = make3FSignageTex({
+    urlLabel: 'https://order.daiomfg.co.jp',
+    headerBg: '#1e5b73',
+    headerFg: '#ffffff',
+    navFg: '#dbeafe',
+    headerTitle: '大王製作所 ネットショップ（B2B SHOP）',
+    headerNav: '新商品   キーホルダー   ボールチェーン   スナップフック   ログイン',
+    areaBg: '#f8fafc',
+    bannerPath: 'assets/signage_3f/shop_banner_06.jpg',
+    fallbackTitle: '大王製作所 B2B ネットショップ',
+    fallbackSub: 'お得意様専用 会員制オンラインストア',
+    footerBg: '#0f766e',
+    footerCta: 'タップ / クリックでネットショップ（order.daiomfg.co.jp）を開く ↗',
+  });
+
   const tvFrameMat = new THREE.MeshStandardMaterial({ color: 0x151618, roughness: 0.35, metalness: 0.25 });
-  const tvScreenMat = new THREE.MeshStandardMaterial({ map: tvScreenTex, roughness: 0.16, metalness: 0.28, side: THREE.DoubleSide });
+  const makeSignMat = (tex) => new THREE.MeshStandardMaterial({
+    map: tex,
+    emissive: 0xffffff,
+    emissiveMap: tex,
+    emissiveIntensity: 0.54,
+    roughness: 0.18,
+    metalness: 0.08,
+    side: THREE.DoubleSide,
+  });
+  const hpSignMat = makeSignMat(hpSignTex);
+  const shopSignMat = makeSignMat(shopSignTex);
   const tvCableMat = new THREE.MeshStandardMaterial({ color: 0x1d1e20, roughness: 0.7 });
   const tvZ = FL_TOP + 232;
   const tvW = 231, tvH = 138; // 1.5倍サイズ (154x92 → 231x138)、東壁中心 mrCy(-65) に左右均等配置
   const tvGap = 10;
-  for (const tvY of [mrCy - (tvW + tvGap) / 2, mrCy + (tvW + tvGap) / 2]) {
+  for (const [tvY, scrMat, kind] of [
+    [mrCy - (tvW + tvGap) / 2, hpSignMat, 'hp'],
+    [mrCy + (tvW + tvGap) / 2, shopSignMat, 'shop'],
+  ]) {
     addBox(5.5, tvW, tvH, mrX1 - 10, tvY, tvZ, tvFrameMat);
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(tvW - 9, tvH - 9), tvScreenMat);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(tvW - 9, tvH - 9), scrMat);
     scr.rotation.set(Math.PI / 2, Math.PI / 2, 0);
     scr.position.set(mrX1 - 13.0, tvY, tvZ);
+    scr.userData.hall3FKind = kind;
     g.add(scr);
+    hall3FPickables.push(scr);
     addBox(6, tvW, 2.8, mrX1 - 10.2, tvY, tvZ - tvH / 2 - 0.5, silverMat);
     for (const cy of [-62, 52]) {
       addBox(2.0, 2.0, 14, mrX1 - 7.5, tvY + cy, tvZ - tvH / 2 - 7, tvCableMat);
@@ -5364,16 +5480,152 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
     addBeanTable(-1590, mrCy, 314, 84, -44);
     addBeanTable(-1275, mrCy, 314, 84, 44);
 
-    // 透明アクリル卓上パーテーション (写真右端再現: 白クランプ脚付き × 2枚)
-    for (const dx of [-1747.5, -1432.5]) {
-      const divW = 142, divH = 82;
-      const divZ = FL_TOP + mrTH + divH / 2 + 2;
-      addBox(2.0, divW, divH, dx, mrCy, divZ, acrylicDivMat);
-      addBox(2.4, divW, 1.4, dx, mrCy, FL_TOP + mrTH + divH + 2, acrylicEdgeMat);
-      for (const dy of [-46, 46]) {
-        addBox(22, 14, 2.4, dx, mrCy + dy, FL_TOP + mrTH + 1.2, legWhiteMat);
-        addBox(5.5, 10, 14, dx, mrCy + dy, FL_TOP + mrTH + 7.5, legWhiteMat);
-      }
+    // 机上にネット検索できるノートパソコンを配置 (アクリル板2枚は撤去)
+    {
+      const lapX = -1655, lapY = -18, lapZ = FL_TOP + mrTH + 0.8;
+      const lw = 58, ld = 40, baseH = 2.4, lh = 37;
+      const laptopGrp = new THREE.Group();
+      laptopGrp.position.set(lapX, lapY, lapZ);
+      laptopGrp.rotation.z = 0.42; // 南西 (入口・ユーザー立位置側) 向き
+
+      const aluMat = new THREE.MeshStandardMaterial({ color: 0xd6dbe2, roughness: 0.28, metalness: 0.72 });
+      const bezelMat = new THREE.MeshStandardMaterial({ color: 0x14171d, roughness: 0.35, metalness: 0.25 });
+      const kbTex = makeLocalTex(512, 320, (ctx, w, h) => {
+        ctx.fillStyle = '#cfd5dd';
+        ctx.fillRect(0, 0, w, h);
+        // キーボード凹み
+        ctx.fillStyle = '#bcc3cc';
+        ctx.beginPath(); ctx.roundRect(26, 20, w - 52, 166, 8); ctx.fill();
+        // キー配列 (5段)
+        ctx.fillStyle = '#1f242c';
+        const rows = [14, 14, 13, 12, 7];
+        rows.forEach((cols, r) => {
+          const ky = 28 + r * 31;
+          const kw = (w - 72 - (cols - 1) * 5) / cols;
+          for (let c = 0; c < cols; c++) {
+            const kx = 36 + c * (kw + 5);
+            ctx.beginPath(); ctx.roundRect(kx, ky, kw, 25, 4); ctx.fill();
+          }
+        });
+        // トラックパッド
+        ctx.fillStyle = '#c4cbd4';
+        ctx.strokeStyle = '#9aa3b0';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(w / 2 - 74, 202, 148, 96, 8); ctx.fill(); ctx.stroke();
+      });
+      const kbMat = new THREE.MeshStandardMaterial({ map: kbTex, roughness: 0.42, metalness: 0.22 });
+
+      const lapScreenTex = makeLocalTex(1024, 640, (ctx, w, h) => {
+        // クリーンなWeb検索トップ画面
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        // ブラウザ上部タブバー
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(0, 0, w, 52);
+        ['#ef4444', '#f59e0b', '#22c55e'].forEach((col, i) => {
+          ctx.fillStyle = col;
+          ctx.beginPath(); ctx.arc(24 + i * 20, 26, 6.5, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.roundRect(96, 10, 280, 42, [10, 10, 0, 0]); ctx.fill();
+        ctx.fillStyle = '#1e293b';
+        ctx.font = 'bold 17px system-ui, sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🔍  Web検索 - ブラウザ', 116, 30);
+
+        // アドレスバー
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, 52, w, 46);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.roundRect(24, 60, w - 48, 30, 15); ctx.fill();
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = '#64748b';
+        ctx.font = '500 16px system-ui, sans-serif';
+        ctx.fillText('https://www.google.com', 44, 75);
+
+        // 中央ロゴ風タイトル
+        ctx.textAlign = 'center';
+        const letters = [['W', '#2563eb'], ['e', '#ef4444'], ['b', '#f59e0b'], [' 検', '#2563eb'], ['索', '#16a34a']];
+        ctx.font = 'bold 72px system-ui, -apple-system, sans-serif';
+        let lx = w / 2 - 145;
+        for (const [ch, col] of letters) {
+          ctx.fillStyle = col;
+          ctx.textAlign = 'left';
+          ctx.fillText(ch, lx, 226);
+          lx += ctx.measureText(ch).width + 2;
+        }
+
+        // 検索バー
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.roundRect(140, 286, w - 280, 74, 37); ctx.fill();
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.fillStyle = '#64748b';
+        ctx.font = '500 24px system-ui, sans-serif';
+        ctx.fillText('🔍  キーワードを入力してネット検索...', 176, 323);
+
+        // ボタン2つ
+        const drawBtn = (bx, label, bg, fg) => {
+          ctx.fillStyle = bg;
+          ctx.beginPath(); ctx.roundRect(bx, 396, 220, 52, 26); ctx.fill();
+          ctx.fillStyle = fg;
+          ctx.font = 'bold 20px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(label, bx + 110, 422);
+        };
+        drawBtn(w / 2 - 236, 'Google 検索', '#2563eb', '#ffffff');
+        drawBtn(w / 2 + 16, '大王製作所 HP', '#f1f5f9', '#1e293b');
+
+        // 下部ガイドバー
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, h - 62, w, 62);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 22px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('クリック / タップしてノートPCでネット検索する ↗', w / 2, h - 31);
+        ctx.textAlign = 'left';
+      });
+      const lapScreenMat = new THREE.MeshStandardMaterial({
+        map: lapScreenTex,
+        emissive: 0xffffff,
+        emissiveMap: lapScreenTex,
+        emissiveIntensity: 0.62,
+        roughness: 0.16,
+        metalness: 0.06,
+        side: THREE.DoubleSide,
+      });
+
+      // ノートPC本体ベース + キーボード上面
+      const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(lw, ld, baseH), aluMat);
+      baseMesh.position.set(0, 0, baseH / 2);
+      baseMesh.userData.hall3FKind = 'laptop';
+      const kbPlane = new THREE.Mesh(new THREE.PlaneGeometry(lw - 2, ld - 2), kbMat);
+      kbPlane.position.set(0, 0, baseH + 0.15);
+      kbPlane.userData.hall3FKind = 'laptop';
+      // ヒンジバー
+      const hinge = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, lw * 0.72, 10), bezelMat);
+      hinge.rotation.z = Math.PI / 2;
+      hinge.position.set(0, -ld / 2 + 1.2, baseH + 0.4);
+      laptopGrp.add(baseMesh, kbPlane, hinge);
+
+      // ディスプレイ蓋 (約107°開き: 上端が -Y 側へ 17° 傾斜)
+      const lidGrp = new THREE.Group();
+      lidGrp.position.set(0, -ld / 2 + 1.2, baseH + 0.4);
+      lidGrp.rotation.x = 0.30;
+      const lidShell = new THREE.Mesh(new THREE.BoxGeometry(lw, 1.6, lh), aluMat);
+      lidShell.position.set(0, -0.8, lh / 2);
+      lidShell.userData.hall3FKind = 'laptop';
+      const lidBezel = new THREE.Mesh(new THREE.BoxGeometry(lw - 0.8, 0.5, lh - 0.8), bezelMat);
+      lidBezel.position.set(0, 0.1, lh / 2);
+      lidBezel.userData.hall3FKind = 'laptop';
+      const lidScr = new THREE.Mesh(new THREE.PlaneGeometry(lw - 4.0, lh - 4.2), lapScreenMat);
+      lidScr.rotation.x = Math.PI / 2;
+      lidScr.position.set(0, 0.45, lh / 2 + 0.4);
+      lidScr.userData.hall3FKind = 'laptop';
+      lidGrp.add(lidShell, lidBezel, lidScr);
+      laptopGrp.add(lidGrp);
+
+      g.add(laptopGrp);
+      hall3FPickables.push(baseMesh, kbPlane, lidShell, lidBezel, lidScr);
     }
 
     // カラフル人間工学オフィスチェア (写真準拠: ライム / スカイブルー / マゼンタ / ディープティール + 白5本脚キャスター)
@@ -5705,7 +5957,274 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
     g.add(trim, disc);
   }
 
+  // 3F 会議室インタラクティブモーダル (1台目: 公式HP / 2台目: ネットショップ / 机上ノートPC: Web検索)
+  const DAIO_HP_URL = 'https://www.daiomfg.co.jp/';
+  const DAIO_SHOP_URL = 'https://order.daiomfg.co.jp';
+  let hall3FModal = null;
+  const ensureHall3FModal = () => {
+    if (hall3FModal) return hall3FModal;
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:56;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(10,14,20,0.80);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:auto;';
+    const card = document.createElement('div');
+    card.style.cssText = 'position:relative;width:min(96vw,860px);max-height:92vh;background:#ffffff;border-radius:18px;padding:18px 20px 20px;box-shadow:0 24px 64px rgba(0,0,0,0.48);display:flex;flex-direction:column;gap:12px;box-sizing:border-box;overflow:hidden;';
+    const hdr = document.createElement('div');
+    hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;';
+    const hdrLeft = document.createElement('div');
+    hdrLeft.style.cssText = 'display:flex;align-items:center;gap:10px;min-width:0;';
+    const badge = document.createElement('span');
+    badge.style.cssText = 'font:700 11px/1 system-ui,sans-serif;padding:5px 10px;border-radius:999px;background:#d9483b;color:#fff;white-space:nowrap;';
+    const titleEl = document.createElement('div');
+    titleEl.style.cssText = 'font:700 16px/1.3 system-ui,-apple-system,sans-serif;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+    hdrLeft.append(badge, titleEl);
+    const hdrRight = document.createElement('div');
+    hdrRight.style.cssText = 'display:flex;align-items:center;gap:8px;flex-shrink:0;';
+    const openLink = document.createElement('a');
+    openLink.target = '_blank';
+    openLink.rel = 'noopener noreferrer';
+    openLink.style.cssText = 'display:inline-flex;align-items:center;padding:8px 14px;border-radius:999px;background:#2563eb;color:#fff;text-decoration:none;font:700 13px/1 system-ui,sans-serif;white-space:nowrap;pointer-events:auto;';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button'; closeBtn.textContent = '×'; closeBtn.setAttribute('aria-label', '閉じる');
+    closeBtn.style.cssText = 'width:34px;height:34px;border:none;border-radius:50%;background:rgba(15,23,42,0.08);color:#1f2933;font-size:22px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;pointer-events:auto;';
+    hdrRight.append(openLink, closeBtn);
+    hdr.append(hdrLeft, hdrRight);
+
+    const body = document.createElement('div');
+    body.style.cssText = 'flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px;';
+
+    const stop = (ev) => ev.stopPropagation();
+    card.addEventListener('pointerdown', stop);
+    card.addEventListener('click', stop);
+    openLink.addEventListener('pointerdown', stop);
+    openLink.addEventListener('click', stop);
+    const hide = () => {
+      overlay.style.display = 'none';
+      body.innerHTML = '';
+    };
+    closeBtn.addEventListener('pointerdown', stop);
+    closeBtn.addEventListener('click', (ev) => { ev.stopPropagation(); hide(); });
+    overlay.addEventListener('pointerdown', (ev) => { if (ev.target === overlay) ev.stopPropagation(); });
+    overlay.addEventListener('click', (ev) => { if (ev.target === overlay) { ev.stopPropagation(); hide(); } });
+
+    card.append(hdr, body);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+
+    const renderMode = (kind) => {
+      body.innerHTML = '';
+      if (kind === 'hp') {
+        badge.textContent = 'OFFICIAL HP';
+        badge.style.background = '#d9483b';
+        titleEl.textContent = '株式会社 大王製作所 公式ホームページ';
+        openLink.href = DAIO_HP_URL;
+        openLink.textContent = '別タブで開く ↗';
+        openLink.style.display = 'inline-flex';
+        openLink.style.background = '#d9483b';
+        const frame = document.createElement('iframe');
+        frame.src = DAIO_HP_URL;
+        frame.title = '株式会社大王製作所 公式ホームページ';
+        frame.style.cssText = 'width:100%;height:min(68vh,560px);border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc;';
+        const note = document.createElement('div');
+        note.textContent = '画面内で閲覧できない場合は、右上の「別タブで開く ↗」から公式サイトを開いてください。';
+        note.style.cssText = 'font:500 12.5px/1.4 system-ui,sans-serif;color:#64748b;text-align:center;';
+        body.append(frame, note);
+      } else if (kind === 'shop') {
+        badge.textContent = 'NET SHOP';
+        badge.style.background = '#0f766e';
+        titleEl.textContent = '大王製作所 ネットショップ（B2B SHOP）';
+        openLink.href = DAIO_SHOP_URL;
+        openLink.textContent = 'ネットショップを開く ↗';
+        openLink.style.display = 'inline-flex';
+        openLink.style.background = '#0f766e';
+        const imgBox = document.createElement('div');
+        imgBox.style.cssText = 'display:flex;justify-content:center;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px;';
+        const prevImg = document.createElement('img');
+        prevImg.alt = '大王製作所 ネットショップ';
+        prevImg.style.cssText = 'max-width:100%;max-height:52vh;object-fit:contain;border-radius:8px;';
+        load3FAssetImg('assets/signage_3f/shop_logo_b2b.png', (loaded) => { prevImg.src = loaded.src; });
+        imgBox.appendChild(prevImg);
+        const ctaWrap = document.createElement('div');
+        ctaWrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px;padding:4px 0;';
+        const desc = document.createElement('div');
+        desc.textContent = 'お得意様専用 会員制オンラインストア（order.daiomfg.co.jp）を新しいタブで開きます。';
+        desc.style.cssText = 'font:500 13.5px/1.5 system-ui,sans-serif;color:#475569;text-align:center;';
+        const bigLink = document.createElement('a');
+        bigLink.href = DAIO_SHOP_URL;
+        bigLink.target = '_blank';
+        bigLink.rel = 'noopener noreferrer';
+        bigLink.textContent = '大王製作所 ネットショップへ移動する ↗';
+        bigLink.style.cssText = 'display:inline-flex;align-items:center;padding:12px 26px;border-radius:999px;background:#0f766e;color:#fff;text-decoration:none;font:700 15px/1 system-ui,sans-serif;box-shadow:0 8px 20px rgba(15,118,110,0.28);pointer-events:auto;';
+        bigLink.addEventListener('pointerdown', stop);
+        bigLink.addEventListener('click', stop);
+        ctaWrap.append(desc, bigLink);
+        body.append(imgBox, ctaWrap);
+      } else {
+        // ノートPC Web検索モーダル
+        badge.textContent = 'NOTE PC';
+        badge.style.background = '#2563eb';
+        titleEl.textContent = 'ノートパソコン — インターネット検索';
+        openLink.href = 'https://www.google.com/';
+        openLink.textContent = 'Google を開く ↗';
+        openLink.style.display = 'inline-flex';
+        openLink.style.background = '#2563eb';
+
+        const form = document.createElement('form');
+        form.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;';
+        const input = document.createElement('input');
+        input.type = 'search';
+        input.placeholder = '検索したいキーワードを入力（例：大王製作所、アクリルキーホルダー 等）';
+        input.autocomplete = 'off';
+        input.style.cssText = 'flex:1 1 280px;padding:12px 16px;border:2px solid #cbd5e1;border-radius:999px;font:500 15px/1.2 system-ui,-apple-system,sans-serif;color:#0f172a;outline:none;pointer-events:auto;';
+        input.addEventListener('focus', () => { input.style.borderColor = '#2563eb'; });
+        input.addEventListener('blur', () => { input.style.borderColor = '#cbd5e1'; });
+
+        const googleBtn = document.createElement('button');
+        googleBtn.type = 'submit';
+        googleBtn.textContent = 'Google 検索 ↗';
+        googleBtn.style.cssText = 'padding:12px 20px;border:none;border-radius:999px;background:#2563eb;color:#fff;font:700 14px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;pointer-events:auto;';
+
+        const yahooBtn = document.createElement('button');
+        yahooBtn.type = 'button';
+        yahooBtn.textContent = 'Yahoo! 検索 ↗';
+        yahooBtn.style.cssText = 'padding:12px 16px;border:1px solid #cbd5e1;border-radius:999px;background:#f8fafc;color:#1e293b;font:700 13px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;pointer-events:auto;';
+
+        const siteBtn = document.createElement('button');
+        siteBtn.type = 'button';
+        siteBtn.textContent = '大王HP内検索 ↗';
+        siteBtn.style.cssText = 'padding:12px 16px;border:1px solid #fecaca;border-radius:999px;background:#fef2f2;color:#b91c1c;font:700 13px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;pointer-events:auto;';
+
+        form.append(input, googleBtn, yahooBtn, siteBtn);
+
+        // クイックブックマークバー
+        const bmBar = document.createElement('div');
+        bmBar.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;';
+        const bmLbl = document.createElement('span');
+        bmLbl.textContent = 'ブックマーク:';
+        bmLbl.style.cssText = 'font:700 12px/1 system-ui,sans-serif;color:#64748b;';
+        bmBar.appendChild(bmLbl);
+        const bookmarks = [
+          ['Google', 'https://www.google.com/'],
+          ['大王製作所 HP', DAIO_HP_URL],
+          ['ネットショップ', DAIO_SHOP_URL],
+          ['製作事例', 'https://www.daiomfg.co.jp/works/'],
+          ['Yahoo! JAPAN', 'https://www.yahoo.co.jp/'],
+        ];
+        for (const [label, href] of bookmarks) {
+          const a = document.createElement('a');
+          a.href = href;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.textContent = `${label} ↗`;
+          a.style.cssText = 'padding:6px 12px;border-radius:999px;background:#f1f5f9;color:#1e293b;text-decoration:none;font:600 12.5px/1 system-ui,sans-serif;pointer-events:auto;';
+          a.addEventListener('pointerdown', stop);
+          a.addEventListener('click', stop);
+          bmBar.appendChild(a);
+        }
+
+        // 画面内クイック検索結果エリア (Wikipedia日本語API + 各種検索リンク)
+        const resultsBox = document.createElement('div');
+        resultsBox.style.cssText = 'border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;background:#f8fafc;min-height:140px;max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:10px;';
+        resultsBox.innerHTML = '<div style="font:500 13.5px/1.6 system-ui,sans-serif;color:#64748b;">キーワードを入力して「Google 検索 ↗」を押すと、新しいタブで検索結果が開きます。同時に関連情報のクイック検索結果もここに表示されます。</div>';
+
+        const runQuickLookup = async (q) => {
+          resultsBox.innerHTML = '';
+          const linksRow = document.createElement('div');
+          linksRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;';
+          const quickTargets = [
+            [`Google で「${q}」を見る ↗`, `https://www.google.com/search?q=${encodeURIComponent(q)}`, '#2563eb', '#fff'],
+            [`Yahoo! で検索 ↗`, `https://search.yahoo.co.jp/search?p=${encodeURIComponent(q)}`, '#f1f5f9', '#0f172a'],
+            [`画像検索 ↗`, `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}`, '#f1f5f9', '#0f172a'],
+          ];
+          for (const [txt, href, bg, fg] of quickTargets) {
+            const a = document.createElement('a');
+            a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+            a.textContent = txt;
+            a.style.cssText = `padding:7px 13px;border-radius:999px;background:${bg};color:${fg};text-decoration:none;font:700 12.5px/1 system-ui,sans-serif;pointer-events:auto;`;
+            a.addEventListener('pointerdown', stop);
+            a.addEventListener('click', stop);
+            linksRow.appendChild(a);
+          }
+          resultsBox.appendChild(linksRow);
+
+          const statusDiv = document.createElement('div');
+          statusDiv.textContent = '関連情報を取得中…';
+          statusDiv.style.cssText = 'font:500 13px/1.4 system-ui,sans-serif;color:#64748b;';
+          resultsBox.appendChild(statusDiv);
+          try {
+            const r = await fetch(`https://ja.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=5&srsearch=${encodeURIComponent(q)}`);
+            const data = await r.json();
+            const hits = data?.query?.search || [];
+            statusDiv.remove();
+            if (!hits.length) {
+              const empty = document.createElement('div');
+              empty.textContent = '画面内の簡易要約は見つかりませんでした。上の「Google で見る ↗」から検索結果をご覧ください。';
+              empty.style.cssText = 'font:500 13px/1.5 system-ui,sans-serif;color:#64748b;';
+              resultsBox.appendChild(empty);
+              return;
+            }
+            for (const h of hits) {
+              const item = document.createElement('a');
+              item.href = `https://ja.wikipedia.org/wiki/${encodeURIComponent(h.title)}`;
+              item.target = '_blank'; item.rel = 'noopener noreferrer';
+              item.style.cssText = 'display:block;padding:10px 12px;border-radius:10px;background:#fff;border:1px solid #e2e8f0;text-decoration:none;pointer-events:auto;';
+              const itTitle = document.createElement('div');
+              itTitle.textContent = `${h.title} ↗`;
+              itTitle.style.cssText = 'font:700 14px/1.3 system-ui,sans-serif;color:#1d4ed8;margin-bottom:4px;';
+              const itSnip = document.createElement('div');
+              itSnip.textContent = String(h.snippet || '').replace(/<[^>]+>/g, '') + '…';
+              itSnip.style.cssText = 'font:400 12.5px/1.5 system-ui,sans-serif;color:#475569;';
+              item.append(itTitle, itSnip);
+              item.addEventListener('pointerdown', stop);
+              item.addEventListener('click', stop);
+              resultsBox.appendChild(item);
+            }
+          } catch {
+            statusDiv.textContent = '上の「Google で見る ↗」ボタンからそのまま検索結果を開けます。';
+          }
+        };
+
+        const launchSearch = (engine) => {
+          const q = input.value.trim();
+          if (!q) { input.focus(); return; }
+          const url = engine === 'yahoo'
+            ? `https://search.yahoo.co.jp/search?p=${encodeURIComponent(q)}`
+            : engine === 'site'
+              ? `https://www.google.com/search?q=${encodeURIComponent('site:daiomfg.co.jp ' + q)}`
+              : `https://www.google.com/search?q=${encodeURIComponent(q)}`;
+          window.open(url, '_blank', 'noopener,noreferrer');
+          runQuickLookup(q);
+        };
+
+        form.addEventListener('submit', (ev) => { ev.preventDefault(); ev.stopPropagation(); launchSearch('google'); });
+        yahooBtn.addEventListener('click', (ev) => { ev.stopPropagation(); launchSearch('yahoo'); });
+        siteBtn.addEventListener('click', (ev) => { ev.stopPropagation(); launchSearch('site'); });
+
+        body.append(form, bmBar, resultsBox);
+        setTimeout(() => { try { input.focus(); } catch {} }, 40);
+      }
+    };
+
+    hall3FModal = {
+      overlay,
+      show: (kind) => { renderMode(kind); overlay.style.display = 'flex'; },
+      hide,
+    };
+    return hall3FModal;
+  };
+  const openHall3FModal = (obj) => {
+    try { document.exitPointerLock?.(); } catch {}
+    const kind = obj?.userData?.hall3FKind || 'hp';
+    ensureHall3FModal().show(kind);
+  };
+  const closeHall3FModal = () => { if (hall3FModal) hall3FModal.hide(); };
+  const isHall3FModalOpen = () => !!(hall3FModal && hall3FModal.overlay.style.display === 'flex');
+
   world.add(g);
+  return {
+    pickables: hall3FPickables,
+    onHit: openHall3FModal,
+    closeModal: closeHall3FModal,
+    isModalOpen: isHall3FModalOpen,
+  };
 }
 
 /* ------------------------------------------------------------------ 4F エレベーターホール & 全面青天井・青パッチワークソファ (添付写真再現) */
@@ -6503,15 +7022,82 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
     }
   }
 
-  // 4F 会議室サイネージ → サイボウズログインモーダル
+  // 4F 会議室サイネージ → サイボウズログイン & 3Dサイネージライブ投影モーダル
   const CYBOZU_URL = 'https://daiomfg.cybozu.com/login?redirect=https%3A%2F%2Fdaiomfg%2Ecybozu%2Ecom%2Fo%2Fag%2Ecgi%3F';
+  const origCybMats = cybozuPickables.map((m) => m.material);
+  let cybStream = null;
+  let cybVideo = null;
+  let cybVideoTex = null;
+  let cybVideoMat = null;
   let cybModal = null;
+
+  const stopCybozuProjection = () => {
+    if (cybStream) {
+      cybStream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+      cybStream = null;
+    }
+    if (cybVideo) {
+      try { cybVideo.pause(); cybVideo.srcObject = null; } catch {}
+      cybVideo = null;
+    }
+    if (cybVideoTex) { try { cybVideoTex.dispose(); } catch {} cybVideoTex = null; }
+    if (cybVideoMat) { try { cybVideoMat.dispose(); } catch {} cybVideoMat = null; }
+    cybozuPickables.forEach((m, idx) => {
+      if (origCybMats[idx]) m.material = origCybMats[idx];
+    });
+    if (cybModal) cybModal.syncProjBtn();
+  };
+
+  const startCybozuProjection = async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      if (cybModal) cybModal.setStatus('お使いの端末（iPad等）ではブラウザの画面共有投影に対応していないため、上のボタンから別タブで開いてご利用ください。');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { cursor: 'always' },
+        audio: false,
+      });
+      stopCybozuProjection();
+      cybStream = stream;
+      const vid = document.createElement('video');
+      vid.srcObject = stream;
+      vid.muted = true;
+      vid.playsInline = true;
+      await vid.play();
+      cybVideo = vid;
+      const vTex = new THREE.VideoTexture(vid);
+      vTex.colorSpace = THREE.SRGBColorSpace;
+      vTex.minFilter = THREE.LinearFilter;
+      vTex.magFilter = THREE.LinearFilter;
+      cybVideoTex = vTex;
+      cybVideoMat = new THREE.MeshStandardMaterial({
+        map: vTex,
+        emissive: 0xffffff,
+        emissiveMap: vTex,
+        emissiveIntensity: 0.72,
+        roughness: 0.16,
+        metalness: 0.05,
+        side: THREE.DoubleSide,
+      });
+      cybozuPickables.forEach((m) => { m.material = cybVideoMat; });
+      stream.getVideoTracks().forEach((tr) => tr.addEventListener('ended', stopCybozuProjection));
+      if (cybModal) {
+        cybModal.syncProjBtn();
+        cybModal.setStatus('3Dサイネージへライブ投影中です！サイボウズのウィンドウを操作すると3D画面にもリアルタイム反映されます。');
+        cybModal.hide();
+      }
+    } catch {
+      if (cybModal) cybModal.setStatus('画面共有がキャンセルされました。サイボウズのタブを開いた状態で再度お試しください。');
+    }
+  };
+
   const ensureCybModal = () => {
     if (cybModal) return cybModal;
     const overlay = document.createElement('div');
     overlay.style.cssText = 'position:fixed;inset:0;z-index:56;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(10,14,20,0.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:auto;';
     const card = document.createElement('div');
-    card.style.cssText = 'position:relative;width:min(92vw,440px);background:#fff;border-radius:20px;padding:26px 24px 24px;box-shadow:0 24px 64px rgba(0,0,0,0.45);display:flex;flex-direction:column;align-items:center;gap:14px;box-sizing:border-box;text-align:center;';
+    card.style.cssText = 'position:relative;width:min(94vw,520px);background:#fff;border-radius:20px;padding:26px 24px 22px;box-shadow:0 24px 64px rgba(0,0,0,0.45);display:flex;flex-direction:column;align-items:center;gap:12px;box-sizing:border-box;text-align:center;';
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button'; closeBtn.textContent = '×'; closeBtn.setAttribute('aria-label', '閉じる');
     closeBtn.style.cssText = 'position:absolute;top:10px;right:12px;width:36px;height:36px;border:none;border-radius:50%;background:rgba(20,28,38,0.08);color:#1f2933;font-size:24px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;pointer-events:auto;';
@@ -6519,31 +7105,66 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
     badge.textContent = 'CYBOZU OFFICE';
     badge.style.cssText = 'font:700 12px/1 system-ui,sans-serif;letter-spacing:0.06em;padding:6px 14px;border-radius:999px;background:#005bac;color:#fff;';
     const title = document.createElement('div');
-    title.textContent = '大王製作所 サイボウズ ログイン';
-    title.style.cssText = 'font:700 19px/1.35 system-ui,-apple-system,sans-serif;color:#0f172a;';
+    title.textContent = '大王製作所 サイボウズ（4F サイネージ）';
+    title.style.cssText = 'font:700 18.5px/1.35 system-ui,-apple-system,sans-serif;color:#0f172a;';
     const desc = document.createElement('div');
-    desc.textContent = '下のボタンから公式ログインページ（daiomfg.cybozu.com）を開き、ログインしてご利用ください。';
-    desc.style.cssText = 'font:500 13.5px/1.55 system-ui,-apple-system,sans-serif;color:#475569;';
+    desc.innerHTML = 'サイボウズのセキュリティ仕様（外部サイト埋め込み禁止）により、3D画面内で直接ログイン入力することはできません。<br><b>① 下のボタンでサイボウズを開いてログイン</b> → <b>② ライブ投影</b> で、ログイン後の画面をそのまま3Dサイネージへ映しながら操作できます。';
+    desc.style.cssText = 'font:500 13px/1.6 system-ui,-apple-system,sans-serif;color:#475569;text-align:left;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px 14px;width:100%;box-sizing:border-box;';
+
+    const btnRow = document.createElement('div');
+    btnRow.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:center;gap:10px;width:100%;margin-top:2px;';
     const link = document.createElement('a');
     link.href = CYBOZU_URL;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    link.textContent = 'サイボウズにログインする ↗';
-    link.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;padding:13px 28px;border-radius:999px;background:#0066cc;color:#fff;text-decoration:none;font:700 15px/1 system-ui,-apple-system,sans-serif;box-shadow:0 8px 20px rgba(0,102,204,0.32);pointer-events:auto;';
+    link.textContent = '① サイボウズを開いてログイン ↗';
+    link.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;padding:12px 22px;border-radius:999px;background:#0066cc;color:#fff;text-decoration:none;font:700 14px/1 system-ui,-apple-system,sans-serif;box-shadow:0 8px 20px rgba(0,102,204,0.28);pointer-events:auto;';
+
+    const projBtn = document.createElement('button');
+    projBtn.type = 'button';
+    projBtn.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;padding:12px 20px;border:none;border-radius:999px;background:#0f766e;color:#fff;font:700 14px/1 system-ui,-apple-system,sans-serif;cursor:pointer;box-shadow:0 8px 20px rgba(15,118,110,0.25);pointer-events:auto;';
+
+    const statusEl = document.createElement('div');
+    statusEl.style.cssText = 'font:500 12.5px/1.5 system-ui,sans-serif;color:#0f766e;min-height:18px;';
+
+    const syncProjBtn = () => {
+      if (cybStream) {
+        projBtn.textContent = '■ 3Dサイネージへのライブ投影を停止';
+        projBtn.style.background = '#dc2626';
+      } else {
+        projBtn.textContent = '② ログイン後画面を3Dサイネージに映す（PC）';
+        projBtn.style.background = '#0f766e';
+      }
+    };
+    syncProjBtn();
+
     const stop = (ev) => ev.stopPropagation();
     card.addEventListener('pointerdown', stop);
     card.addEventListener('click', stop);
     link.addEventListener('pointerdown', stop);
     link.addEventListener('click', stop);
+    projBtn.addEventListener('pointerdown', stop);
+    projBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (cybStream) stopCybozuProjection();
+      else startCybozuProjection();
+    });
     const hide = () => { overlay.style.display = 'none'; };
     closeBtn.addEventListener('pointerdown', stop);
     closeBtn.addEventListener('click', (ev) => { ev.stopPropagation(); hide(); });
     overlay.addEventListener('pointerdown', (ev) => { if (ev.target === overlay) ev.stopPropagation(); });
     overlay.addEventListener('click', (ev) => { if (ev.target === overlay) { ev.stopPropagation(); hide(); } });
-    card.append(closeBtn, badge, title, desc, link);
+    btnRow.append(link, projBtn);
+    card.append(closeBtn, badge, title, desc, btnRow, statusEl);
     overlay.appendChild(card);
     document.body.appendChild(overlay);
-    cybModal = { overlay, show: () => { overlay.style.display = 'flex'; }, hide };
+    cybModal = {
+      overlay,
+      show: () => { syncProjBtn(); overlay.style.display = 'flex'; },
+      hide,
+      syncProjBtn,
+      setStatus: (msg) => { statusEl.textContent = msg; },
+    };
     return cybModal;
   };
   const openCybozuModal = () => {
@@ -10346,20 +10967,20 @@ async function init() {
       continue;
     }
 
-    // === 4F 床スラブ (z=1000) の重複を完全解消し Z-fighting ちらつきをゼロ化 ===
+    // === 4F 床スラブ (z=1000) の重複を完全解消し Z-fighting ちらつきをゼロ化 (エレベーター昇降路は pushWithShaftCutout で開口維持) ===
     // 1) 東翼スラブ (x:-75..2198, y:-734..701, d:13) → 中央スラブ(x:-927..1324)と重複しない x:1324..2198, y:-548..701, d:10 へ統一
     if (n === '屋根' && Math.abs(inst.x - (-75)) < 10 && Math.abs(inst.y - (-734)) < 10 && Math.abs(inst.z - 1000) < 5) {
-      staticCubes.push({ ...inst, x: 1324, w: 874, y: -548, h: 1249, d: 10 });
+      pushWithShaftCutout({ ...inst, x: 1324, w: 874, y: -548, h: 1249, d: 10 });
       continue;
     }
-    // 2) 中央スラブ (x:-927..1324, y:-673..814) → 北端 y=-548・南端 y=724 で南スラブと面一突合せ (重複ゼロ)
+    // 2) 中央スラブ (x:-927..1324, y:-673..814) → 北端 y=-548・南端 y=724 で南スラブと面一突合せ (昇降路は開口)
     if (n === '屋根' && Math.abs(inst.x - (-927)) < 10 && Math.abs(inst.y - (-673)) < 10 && Math.abs(inst.z - 1000) < 5) {
-      staticCubes.push({ ...inst, y: -548, h: 1272, d: 10 });
+      pushWithShaftCutout({ ...inst, y: -548, h: 1272, d: 10 });
       continue;
     }
     // 3) 西スラブ (x:-2913..-860, y:-577..968) → 東端 x=-927・南端 y=724 で中央＆南スラブと面一突合せ
     if (n === '屋根' && Math.abs(inst.x - (-2913)) < 10 && Math.abs(inst.y - (-577)) < 10 && Math.abs(inst.z - 1000) < 5) {
-      staticCubes.push({ ...inst, w: 1986, h: 1301, d: 10 });
+      pushWithShaftCutout({ ...inst, w: 1986, h: 1301, d: 10 });
       continue;
     }
     // 4) 中央重複小スラブ (x:-489..458, y:-57..908) → 上記スラブで100%カバー済みのため除外してちらつき防止
@@ -11839,7 +12460,7 @@ async function init() {
 
   const toiletDoorDefs = buildToiletsAllFloors(world, floorBoxes, solids);
   doorDefs.push(...toiletDoorDefs);
-  build3FElevatorHallDetails(world, getTex, solids, doorDefs);
+  const elevHall3F = build3FElevatorHallDetails(world, getTex, solids, doorDefs);
   const southConf3F = build3FSouthConferenceRoom(world, solids);
   const elevHall4F = build4FElevatorHallDetails(world, getTex, solids, doorDefs);
   const doors = createDoors(world, doorDefs, solids);
@@ -14936,9 +15557,18 @@ async function init() {
         return true;
       }
     }
+    if (elevHall3F && elevHall3F.pickables && elevHall3F.pickables.length) {
+      const h3Hits = raycaster.intersectObjects(elevHall3F.pickables, false);
+      if (h3Hits.length && h3Hits[0].distance < 22) {
+        keys.clear();
+        elevHall3F.onHit(h3Hits[0].object);
+        return true;
+      }
+    }
     if (elevHall4F && elevHall4F.pickables && elevHall4F.pickables.length) {
       const h4Hits = raycaster.intersectObjects(elevHall4F.pickables, false);
       if (h4Hits.length && h4Hits[0].distance < 22) {
+        keys.clear();
         elevHall4F.onHit(h4Hits[0].object);
         return true;
       }
@@ -14981,16 +15611,20 @@ async function init() {
   }
 
   window.addEventListener('keydown', (e) => {
-    keys.add(e.code);
-    if (e.code === 'Escape' && (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen() || partsCatalogModal.isModalOpen() || southConf3F?.isModalOpen() || elevHall4F?.isModalOpen())) {
+    const activeTag = document.activeElement?.tagName;
+    const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || !!document.activeElement?.isContentEditable;
+    if (e.code === 'Escape' && (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen() || partsCatalogModal.isModalOpen() || southConf3F?.isModalOpen() || elevHall3F?.isModalOpen() || elevHall4F?.isModalOpen())) {
       showroomPhotoCubes.closeModal();
       clasp555LModal.closeModal();
       tripAlbumModal.closeModal();
       partsCatalogModal.closeModal();
       southConf3F?.closeModal();
+      elevHall3F?.closeModal();
       elevHall4F?.closeModal();
       return;
     }
+    if (isTyping || elevHall3F?.isModalOpen() || elevHall4F?.isModalOpen()) return;
+    keys.add(e.code);
     if (tripAlbumModal.isModalOpen()) {
       if (e.code === 'ArrowLeft') { e.preventDefault(); tripAlbumModal.stepPage(-1); return; }
       if (e.code === 'ArrowRight') { e.preventDefault(); tripAlbumModal.stepPage(1); return; }
@@ -15253,7 +15887,7 @@ async function init() {
     // すでに消えているタッチIDが残留しないよう先に同期 (iPad Safari対策)
     reconcileTouches(e.touches);
     if (e.target && e.target.closest?.('button, a, input, #hud, #help, #joystick')) return;
-    if (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen() || partsCatalogModal.isModalOpen() || southConf3F?.isModalOpen() || elevHall4F?.isModalOpen()) return;
+    if (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen() || partsCatalogModal.isModalOpen() || southConf3F?.isModalOpen() || elevHall3F?.isModalOpen() || elevHall4F?.isModalOpen()) return;
     for (const t of e.changedTouches) {
       if (t.clientX < window.innerWidth * 0.42 && joy.id === null) {
         joy.id = t.identifier;
