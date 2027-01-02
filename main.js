@@ -258,12 +258,14 @@ function hideLoading() {
 const isIOSLike =
   /iPad|iPhone|iPod/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const renderer = new THREE.WebGLRenderer({ antialias: !isIOSLike, powerPreference: 'default' });
+const renderer = new THREE.WebGLRenderer({ antialias: !isIOSLike, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isIOSLike ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.06;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // Three.js r160 では初回描画時の getProgramInfoLog(program).trim() が WebGL 文脈喪失や iOS/Safari 環境で null を返しクラッシュするため無効化
 renderer.debug.checkShaderErrors = false;
 let glContextLost = false;
@@ -281,20 +283,353 @@ const hostEl = document.getElementById('app') || document.body;
 hostEl.insertBefore(renderer.domElement, hostEl.firstChild);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9fb8d4);
-scene.fog = new THREE.FogExp2(0x9fb8d4, 0.0028);
+scene.background = new THREE.Color(0xc2997e);
+scene.fog = new THREE.FogExp2(0xd9b396, 0.0021);
 
-const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.16, 180);
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.16, 220);
 camera.rotation.order = 'YXZ';
 
-/* ------------------------------------------------------------------ ライト */
-scene.add(new THREE.HemisphereLight(0xf2f7ff, 0x706556, 1.35));
-const sun = new THREE.DirectionalLight(0xfff4df, 1.9);
-sun.position.set(18, 45, 22);
+/* ------------------------------------------------------------------ GTA6風 フォトリアル大気・雲スカイドーム + PBR環境マップ + ソフトシャドウ */
+const ATMOSPHERE_PRESETS = [
+  {
+    id: 'gta6',
+    label: '🌇 GTA6',
+    exposure: 1.08,
+    bgColor: 0xc2997e,
+    fogColor: 0xd8b193,
+    fogDensity: 0.0019,
+    sunDir: new THREE.Vector3(0.56, 0.42, 0.71).normalize(),
+    sunColor: 0xffd7a3,
+    sunIntensity: 2.35,
+    hemiSky: 0x9ec8f8,
+    hemiGround: 0x7a5c46,
+    hemiIntensity: 1.25,
+    fillColor: 0x8fb8f0,
+    fillIntensity: 0.72,
+    skyZenith: new THREE.Color(0x1e5799),
+    skyMid: new THREE.Color(0x6ea8d8),
+    skyHorizon: new THREE.Color(0xf6b989),
+    skyGround: new THREE.Color(0x4b423c),
+    cloudLight: new THREE.Color(0xffe7c6),
+    cloudShadow: new THREE.Color(0x6e7b98),
+    sunDiscColor: new THREE.Color(0xfff1cf),
+    starAmt: 0.0,
+    envTop: '#1d5698',
+    envMid: '#7cb1dc',
+    envHoriz: '#f7bc8c',
+    envBot: '#3c3633',
+    envSun: '#fff2d2',
+    moteColor: 0xffe4b8,
+    moteOpacity: 0.34,
+  },
+  {
+    id: 'day',
+    label: '☀️ 晴天',
+    exposure: 1.06,
+    bgColor: 0x8eb8e0,
+    fogColor: 0xb7d2ea,
+    fogDensity: 0.0015,
+    sunDir: new THREE.Vector3(0.38, 0.78, 0.49).normalize(),
+    sunColor: 0xfff5e4,
+    sunIntensity: 2.25,
+    hemiSky: 0xd8ecff,
+    hemiGround: 0x6f675b,
+    hemiIntensity: 1.38,
+    fillColor: 0xb4d4f8,
+    fillIntensity: 0.75,
+    skyZenith: new THREE.Color(0x1f62b5),
+    skyMid: new THREE.Color(0x6cb0e8),
+    skyHorizon: new THREE.Color(0xdbeaf7),
+    skyGround: new THREE.Color(0x5a5854),
+    cloudLight: new THREE.Color(0xffffff),
+    cloudShadow: new THREE.Color(0x8ea7c4),
+    sunDiscColor: new THREE.Color(0xfffbe8),
+    starAmt: 0.0,
+    envTop: '#2466b8',
+    envMid: '#7bb9ea',
+    envHoriz: '#dcebf8',
+    envBot: '#4c4b48',
+    envSun: '#fffbe6',
+    moteColor: 0xfff8e4,
+    moteOpacity: 0.22,
+  },
+  {
+    id: 'night',
+    label: '🌃 夜景',
+    exposure: 0.96,
+    bgColor: 0x0d1526,
+    fogColor: 0x162238,
+    fogDensity: 0.0026,
+    sunDir: new THREE.Vector3(-0.45, 0.52, 0.72).normalize(),
+    sunColor: 0x8bb6f2,
+    sunIntensity: 0.92,
+    hemiSky: 0x3b5888,
+    hemiGround: 0x26242c,
+    hemiIntensity: 0.78,
+    fillColor: 0xffa66b,
+    fillIntensity: 0.42,
+    skyZenith: new THREE.Color(0x060b18),
+    skyMid: new THREE.Color(0x122242),
+    skyHorizon: new THREE.Color(0x3a2d4c),
+    skyGround: new THREE.Color(0x11131a),
+    cloudLight: new THREE.Color(0x5c688a),
+    cloudShadow: new THREE.Color(0x141b2d),
+    sunDiscColor: new THREE.Color(0xdceaff),
+    starAmt: 1.0,
+    envTop: '#091124',
+    envMid: '#182b4d',
+    envHoriz: '#483556',
+    envBot: '#151820',
+    envSun: '#cfe2ff',
+    moteColor: 0xa8d0ff,
+    moteOpacity: 0.25,
+  },
+];
+
+let curAtmoIdx = 0;
+
+/* ------------------------------------------------------------------ ライト (ソフトシャドウ対応) */
+const hemiLight = new THREE.HemisphereLight(0x9ec8f8, 0x7a5c46, 1.25);
+scene.add(hemiLight);
+const sun = new THREE.DirectionalLight(0xffd7a3, 2.35);
+sun.position.set(28, 22, 36);
+sun.castShadow = true;
+const SHADOW_RES = isIOSLike ? 1536 : 2048;
+sun.shadow.mapSize.set(SHADOW_RES, SHADOW_RES);
+sun.shadow.camera.near = 4;
+sun.shadow.camera.far = 145;
+sun.shadow.camera.left = -44;
+sun.shadow.camera.right = 44;
+sun.shadow.camera.top = 38;
+sun.shadow.camera.bottom = -38;
+sun.shadow.bias = -0.00045;
+sun.shadow.normalBias = 0.032;
 scene.add(sun);
-const fill = new THREE.DirectionalLight(0xc8dcf8, 0.8);
-fill.position.set(-22, 16, -18);
+scene.add(sun.target);
+const fill = new THREE.DirectionalLight(0x8fb8f0, 0.72);
+fill.position.set(-24, 16, -20);
 scene.add(fill);
+
+// プロシージャル大気スカイドーム (Rayleigh/Mie 散乱 + ボリューム雲 + 太陽グロー + 星空)
+const skyUniforms = {
+  uTime: { value: 0 },
+  uSunDir: { value: ATMOSPHERE_PRESETS[0].sunDir.clone() },
+  uZenith: { value: ATMOSPHERE_PRESETS[0].skyZenith.clone() },
+  uMid: { value: ATMOSPHERE_PRESETS[0].skyMid.clone() },
+  uHorizon: { value: ATMOSPHERE_PRESETS[0].skyHorizon.clone() },
+  uGround: { value: ATMOSPHERE_PRESETS[0].skyGround.clone() },
+  uCloudLight: { value: ATMOSPHERE_PRESETS[0].cloudLight.clone() },
+  uCloudShadow: { value: ATMOSPHERE_PRESETS[0].cloudShadow.clone() },
+  uSunColor: { value: ATMOSPHERE_PRESETS[0].sunDiscColor.clone() },
+  uStarAmt: { value: 0.0 },
+};
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(185, 32, 20),
+  new THREE.ShaderMaterial({
+    uniforms: skyUniforms,
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    vertexShader: `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uSunDir;
+      uniform vec3 uZenith;
+      uniform vec3 uMid;
+      uniform vec3 uHorizon;
+      uniform vec3 uGround;
+      uniform vec3 uCloudLight;
+      uniform vec3 uCloudShadow;
+      uniform vec3 uSunColor;
+      uniform float uStarAmt;
+      varying vec3 vDir;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+      float noise2(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        mat2 m = mat2(0.8, 0.6, -0.6, 0.8);
+        for (int i = 0; i < 4; i++) {
+          v += a * noise2(p);
+          p = m * p * 2.05 + vec2(7.1, 3.7);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        vec3 d = normalize(vDir);
+        float h = d.y;
+        vec3 col;
+        if (h >= 0.0) {
+          float t1 = smoothstep(0.0, 0.24, h);
+          float t2 = smoothstep(0.18, 0.88, h);
+          col = mix(uHorizon, uMid, t1);
+          col = mix(col, uZenith, t2);
+        } else {
+          col = mix(uHorizon, uGround, smoothstep(0.0, -0.32, h));
+        }
+
+        // 太陽方向 Mie 散乱 & 太陽ディスク
+        float sunDot = max(dot(d, normalize(uSunDir)), 0.0);
+        float mie = pow(sunDot, 5.0) * 0.34 + pow(sunDot, 36.0) * 0.42;
+        float disc = smoothstep(0.9985, 0.9996, sunDot);
+        col += uSunColor * (mie + disc * 2.4) * smoothstep(-0.08, 0.08, h);
+
+        // 夜景の星空
+        if (uStarAmt > 0.01 && h > 0.05) {
+          vec2 sg = floor(d.xz / (h + 0.15) * 95.0);
+          float st = step(0.994, hash21(sg)) * smoothstep(0.06, 0.35, h);
+          col += vec3(0.85, 0.92, 1.0) * st * uStarAmt * 0.95;
+        }
+
+        // ボリューム風プロシージャル雲 (上空に流れる積雲レイヤー)
+        if (h > 0.025) {
+          vec2 uv = d.xz / (h + 0.14);
+          vec2 drift = vec2(uTime * 0.012, uTime * 0.005);
+          float c1 = fbm(uv * 1.15 + drift);
+          float c2 = fbm(uv * 2.35 - drift * 0.7 + vec2(4.2, 1.9));
+          float density = smoothstep(0.46, 0.78, c1 * 0.72 + c2 * 0.34);
+          density *= smoothstep(0.025, 0.16, h) * (1.0 - smoothstep(0.75, 0.98, h) * 0.35);
+          float rim = pow(sunDot, 4.0) * 0.55 + 0.45;
+          vec3 cloudCol = mix(uCloudShadow, uCloudLight, clamp(c2 * 0.7 + rim * 0.45, 0.0, 1.0));
+          col = mix(col, cloudCol, density * 0.82);
+        }
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  })
+);
+skyDome.frustumCulled = false;
+skyDome.renderOrder = -10;
+scene.add(skyDome);
+
+// PMREM 環境マップ生成 (金属・ガラス・車体・大理石・床のリアル反射用)
+const pmremGen = new THREE.PMREMGenerator(renderer);
+pmremGen.compileEquirectangularShader();
+let curEnvRT = null;
+function buildEnvTextureForPreset(p) {
+  const cv = document.createElement('canvas');
+  cv.width = 512;
+  cv.height = 256;
+  const g = cv.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, cv.height);
+  gr.addColorStop(0.0, p.envTop);
+  gr.addColorStop(0.34, p.envMid);
+  gr.addColorStop(0.49, p.envHoriz);
+  gr.addColorStop(0.54, p.envBot);
+  gr.addColorStop(1.0, p.envBot);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, cv.width, cv.height);
+  // 太陽ホットスポット (車体・ガラス・金属にシャープなハイライト反射を生成)
+  const sx = cv.width * 0.28;
+  const sy = cv.height * (p.id === 'day' ? 0.22 : 0.36);
+  const sg = g.createRadialGradient(sx, sy, 2, sx, sy, 78);
+  sg.addColorStop(0.0, p.envSun);
+  sg.addColorStop(0.18, p.envSun);
+  sg.addColorStop(0.45, 'rgba(255,235,200,0.35)');
+  sg.addColorStop(1.0, 'rgba(255,235,200,0)');
+  g.fillStyle = sg;
+  g.fillRect(0, 0, cv.width, cv.height);
+  // 室内ソフト照明反射バンド (オフィス・ショールーム天井の柔らかな映り込み)
+  g.fillStyle = p.id === 'night' ? 'rgba(255,220,175,0.22)' : 'rgba(255,250,240,0.20)';
+  g.fillRect(0, cv.height * 0.14, cv.width, 10);
+  g.fillRect(0, cv.height * 0.28, cv.width, 6);
+  const eqTex = new THREE.CanvasTexture(cv);
+  eqTex.mapping = THREE.EquirectangularReflectionMapping;
+  eqTex.colorSpace = THREE.SRGBColorSpace;
+  const rt = pmremGen.fromEquirectangular(eqTex);
+  eqTex.dispose();
+  return rt;
+}
+
+// 空気中の微細な光の粒子 (GTA6風の陽光ダストモート)
+const moteCount = isIOSLike ? 110 : 180;
+const moteGeo = new THREE.BufferGeometry();
+const motePos = new Float32Array(moteCount * 3);
+for (let i = 0; i < moteCount; i++) {
+  motePos[i * 3] = (Math.random() - 0.5) * 78;
+  motePos[i * 3 + 1] = -3 + Math.random() * 26;
+  motePos[i * 3 + 2] = (Math.random() - 0.5) * 68;
+}
+moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+const moteSpriteCv = document.createElement('canvas');
+moteSpriteCv.width = 32;
+moteSpriteCv.height = 32;
+{
+  const mg = moteSpriteCv.getContext('2d');
+  const mgr = mg.createRadialGradient(16, 16, 0, 16, 16, 16);
+  mgr.addColorStop(0, 'rgba(255,255,255,1)');
+  mgr.addColorStop(0.45, 'rgba(255,248,230,0.45)');
+  mgr.addColorStop(1, 'rgba(255,248,230,0)');
+  mg.fillStyle = mgr;
+  mg.fillRect(0, 0, 32, 32);
+}
+const moteMat = new THREE.PointsMaterial({
+  size: 0.14,
+  map: new THREE.CanvasTexture(moteSpriteCv),
+  transparent: true,
+  opacity: 0.34,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  color: 0xffe4b8,
+});
+const dustMotes = new THREE.Points(moteGeo, moteMat);
+dustMotes.frustumCulled = false;
+scene.add(dustMotes);
+
+function applyAtmospherePreset(idx) {
+  curAtmoIdx = ((idx % ATMOSPHERE_PRESETS.length) + ATMOSPHERE_PRESETS.length) % ATMOSPHERE_PRESETS.length;
+  const p = ATMOSPHERE_PRESETS[curAtmoIdx];
+  renderer.toneMappingExposure = p.exposure;
+  scene.background.setHex(p.bgColor);
+  scene.fog.color.setHex(p.fogColor);
+  scene.fog.density = p.fogDensity;
+  hemiLight.color.setHex(p.hemiSky);
+  hemiLight.groundColor.setHex(p.hemiGround);
+  hemiLight.intensity = p.hemiIntensity;
+  sun.color.setHex(p.sunColor);
+  sun.intensity = p.sunIntensity;
+  fill.color.setHex(p.fillColor);
+  fill.intensity = p.fillIntensity;
+  skyUniforms.uSunDir.value.copy(p.sunDir);
+  skyUniforms.uZenith.value.copy(p.skyZenith);
+  skyUniforms.uMid.value.copy(p.skyMid);
+  skyUniforms.uHorizon.value.copy(p.skyHorizon);
+  skyUniforms.uGround.value.copy(p.skyGround);
+  skyUniforms.uCloudLight.value.copy(p.cloudLight);
+  skyUniforms.uCloudShadow.value.copy(p.cloudShadow);
+  skyUniforms.uSunColor.value.copy(p.sunDiscColor);
+  skyUniforms.uStarAmt.value = p.starAmt;
+  moteMat.color.setHex(p.moteColor);
+  moteMat.opacity = p.moteOpacity;
+  const nextRT = buildEnvTextureForPreset(p);
+  if (curEnvRT) curEnvRT.dispose();
+  curEnvRT = nextRT;
+  scene.environment = curEnvRT.texture;
+}
+applyAtmospherePreset(0);
 
 /* ------------------------------------------------------------------ ワールド (GD -> Three) */
 const world = new THREE.Group();
@@ -12590,17 +12925,49 @@ async function init() {
   if (asphaltBase) {
     asphaltBase.wrapS = asphaltBase.wrapT = THREE.RepeatWrapping;
   }
-  const makeRoadMat = (rx, ry) => {
-    const map = asphaltBase && typeof asphaltBase.clone === 'function' ? asphaltBase.clone() : asphaltBase;
-    if (map) {
-      map.wrapS = map.wrapT = THREE.RepeatWrapping;
-      map.repeat.set(rx, ry);
-      map.needsUpdate = true;
+  // GTA6風 リアルアスファルト用 凹凸(bump)＆微光沢ムラ(roughness)テクスチャ
+  const asphaltBumpBase = makeCanvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#808080';
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 11000; i++) {
+      const v = 70 + ((Math.random() * 115) | 0);
+      g.fillStyle = `rgb(${v},${v},${v})`;
+      g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
     }
+  });
+  const asphaltRoughBase = makeCanvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#cfcfcf';
+    g.fillRect(0, 0, w, h);
+    // タイヤ走行跡＆微細な湿り気/摩耗パッチで太陽の斜め反射にリアルな強弱を付与
+    for (let i = 0; i < 42; i++) {
+      const v = 132 + ((Math.random() * 78) | 0);
+      const rg = g.createRadialGradient(
+        Math.random() * w, Math.random() * h, 4,
+        Math.random() * w, Math.random() * h, 28 + Math.random() * 48
+      );
+      rg.addColorStop(0, `rgba(${v},${v},${v},0.48)`);
+      rg.addColorStop(1, `rgba(${v},${v},${v},0)`);
+      g.fillStyle = rg;
+      g.fillRect(0, 0, w, h);
+    }
+  });
+  const makeRoadMat = (rx, ry) => {
+    const cloneRep = (tex) => {
+      if (!tex) return tex;
+      const c = typeof tex.clone === 'function' ? tex.clone() : tex;
+      c.wrapS = c.wrapT = THREE.RepeatWrapping;
+      c.repeat.set(rx, ry);
+      c.needsUpdate = true;
+      return c;
+    };
     return new THREE.MeshStandardMaterial({
-      map,
-      roughness: 0.9,
-      metalness: 0.02,
+      map: cloneRep(asphaltBase),
+      bumpMap: cloneRep(asphaltBumpBase),
+      bumpScale: 0.038,
+      roughnessMap: cloneRep(asphaltRoughBase),
+      roughness: 0.82,
+      metalness: 0.06,
+      envMapIntensity: 0.92,
       side: THREE.DoubleSide,
     });
   };
@@ -15421,6 +15788,16 @@ async function init() {
     const post = new THREE.Mesh(new THREE.BoxGeometry(22, 26, 200), postMat);
     post.position.set(px, GATE_Y + 4, GATE_BASE_Z + 100);
     world.add(post);
+    solids.push({
+      cx: px,
+      cy: GATE_Y + 4,
+      hw: 12,
+      hh: 14,
+      z0: GATE_BASE_Z - 10,
+      z1: GATE_BASE_Z + 205,
+      a: 0,
+      open: false,
+    });
     // 上・中・下の黄色センサーボックス
     for (const sz of [172, 100, 30]) {
       const sBox = new THREE.Mesh(new THREE.BoxGeometry(16, 18, 22), sensorYellowMat);
@@ -15882,12 +16259,28 @@ async function init() {
     const lowerFloor = { cx, cy: deckY, hw: deckW / 2, hh: deckLen / 2, a: 0, top: (LIFT_MID_Z - LIFT_TIER_GAP) / 100 };
     floorBoxes.push(deckFloor, lowerFloor);
 
+    // 昇降シャッターの動的当たり判定 (閉じている間・昇降途中は歩行・車両ともに衝突、地下格納時に自動解除)
+    const shutterSolid = {
+      cx,
+      cy: GATE_Y,
+      hw: gw / 2,
+      hh: 10,
+      z0: GATE_BASE_Z - 20,
+      z1: GATE_BASE_Z + GATE_H,
+      a: 0,
+      open: false,
+    };
+    solids.push(shutterSolid);
+
     garageControls.push({
       cx,
       cy: deckY,
       hw: deckW / 2,
       hh: deckLen / 2,
       shutterGroup,
+      shutterSolid,
+      gateBaseZ: GATE_BASE_Z,
+      gateVisualH: GATE_H,
       shutterAmt: 0,
       shutterTarget: 0,
       gateH: GATE_H + 14,
@@ -17494,8 +17887,14 @@ async function init() {
     };
     for (const g of garageControls) {
       g.shutterAmt += (g.shutterTarget - g.shutterAmt) * Math.min(1, dt * 2.5);
-      // シャッターは下に潜る
+      // シャッターは下に潜る (当たり判定も昇降に合わせてリアルタイム追従)
       g.shutterGroup.position.z = -g.shutterAmt * (g.gateH || SHUTTER_H);
+      if (g.shutterSolid) {
+        const curTopZ = g.gateBaseZ + g.gateVisualH - g.shutterAmt * (g.gateH || SHUTTER_H);
+        g.shutterSolid.z1 = curTopZ;
+        g.shutterSolid.z0 = curTopZ - g.gateVisualH - 20;
+        g.shutterSolid.open = g.shutterAmt >= 0.84;
+      }
       if (g.shutterBtnMat) {
         g.shutterBtnMat.emissiveIntensity = g.shutterTarget > 0.5 ? 0.95 : 0.25;
       }
@@ -17723,11 +18122,174 @@ async function init() {
       statusEl.textContent = P.driving && activeVehicle ? `${fl} / ${activeVehicle.name}運転中` : `${fl} / EV:${elevFloors[elevator.cab.floorIdx].name}`;
     }
 
+    // GTA6風 大気スカイドーム・流れる雲・動的ソフトシャドウ追従・陽光ダストモート更新
+    skyDome.position.copy(camera.position);
+    skyUniforms.uTime.value = now * 0.001;
+    const activeAtmo = ATMOSPHERE_PRESETS[curAtmoIdx];
+    const snapX = Math.round(camera.position.x * 0.5) * 2;
+    const snapY = Math.round(camera.position.y * 0.5) * 2;
+    const snapZ = Math.round(camera.position.z * 0.5) * 2;
+    sun.target.position.set(snapX, snapY, snapZ);
+    sun.position.set(
+      snapX + activeAtmo.sunDir.x * 66,
+      snapY + activeAtmo.sunDir.y * 66,
+      snapZ + activeAtmo.sunDir.z * 66
+    );
+    dustMotes.position.set(
+      camera.position.x * 0.65 + Math.sin(now * 0.00025) * 1.4,
+      Math.sin(now * 0.0004) * 0.35,
+      camera.position.z * 0.65 + Math.cos(now * 0.00021) * 1.4
+    );
+
     updateBgmSpatial();
     signageCSS3D.render(camera);
     if (!glContextLost) renderer.render(scene, camera);
     requestAnimationFrame(tick);
   }
+
+  /* ------------------------------------------------------------------ GTA6風 全体PBRマテリアル＆ソフトシャドウ＆車両リアリティ一括強化 */
+  (() => {
+    const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy?.() || 4, isIOSLike ? 4 : 8);
+    // 共有マイクロ質感バンプマップ (壁・木目・コンクリートに微細な実在凹凸を付与しつつ色味は完全保持)
+    const microBumpTex = makeCanvasTex(256, 256, (g, w, h) => {
+      g.fillStyle = '#808080';
+      g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 9000; i++) {
+        const v = 104 + ((Math.random() * 48) | 0);
+        g.fillStyle = `rgb(${v},${v},${v})`;
+        g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      }
+      for (let i = 0; i < 28; i++) {
+        const v = 114 + ((Math.random() * 28) | 0);
+        g.fillStyle = `rgba(${v},${v},${v},0.18)`;
+        g.fillRect(Math.random() * w, Math.random() * h, 18 + Math.random() * 44, 10 + Math.random() * 32);
+      }
+    });
+    microBumpTex.repeat.set(3, 3);
+
+    // 車両接地アンビエントオクルージョン影テクスチャ
+    const carShadowTex = makeCanvasTex(128, 128, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      const rg = g.createRadialGradient(w / 2, h / 2, 12, w / 2, h / 2, w * 0.49);
+      rg.addColorStop(0.0, 'rgba(0,0,0,0.68)');
+      rg.addColorStop(0.55, 'rgba(0,0,0,0.44)');
+      rg.addColorStop(0.82, 'rgba(0,0,0,0.16)');
+      rg.addColorStop(1.0, 'rgba(0,0,0,0)');
+      g.fillStyle = rg;
+      g.fillRect(0, 0, w, h);
+    }, false);
+
+    const upgradedMats = new Set();
+    const roadMeshSet = new Set([roadH, roadV]);
+    world.traverse((obj) => {
+      if (!obj.isMesh || !obj.material) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      const ud = obj.userData || {};
+      const isSignage = !!(ud.f5GameSignage || ud.f5YoutubeSignage || ud.f5EvYoutubeSignage || ud.hall3FKind || ud.isLaptopScreen);
+      let hasTransparent = false;
+      let isEmissiveLight = false;
+      for (const mat of mats) {
+        if (!mat) continue;
+        if (mat.transparent && (mat.opacity ?? 1) < 0.82) hasTransparent = true;
+        if (mat.isMeshBasicMaterial || (mat.emissiveIntensity && mat.emissiveIntensity >= 0.45)) isEmissiveLight = true;
+        if (upgradedMats.has(mat)) continue;
+        upgradedMats.add(mat);
+
+        if (mat.map && mat.map.isTexture) {
+          mat.map.anisotropy = Math.max(mat.map.anisotropy || 1, maxAniso);
+        }
+        if (mat.isMeshStandardMaterial || mat.isMeshPhysicalMaterial) {
+          if (mat.transparent && (mat.opacity ?? 1) < 0.78) {
+            // ガラス・ショーウィンドウ: 空や夕陽を鮮やかに反射する建築ガラス質感
+            mat.envMapIntensity = Math.max(mat.envMapIntensity || 1, 1.75);
+            if ((mat.roughness ?? 0.5) > 0.16) mat.roughness = 0.07;
+            mat.metalness = Math.max(mat.metalness || 0, 0.14);
+          } else if ((mat.metalness ?? 0) >= 0.42) {
+            // 金属・アルミ・ステンレス・エレベーター扉・手すり: シャープな環境反射
+            mat.envMapIntensity = Math.max(mat.envMapIntensity || 1, 1.48);
+            mat.roughness = Math.max(0.10, Math.min(mat.roughness ?? 0.35, 0.42));
+          } else if (!isSignage && (mat.emissiveIntensity ?? 0) < 0.35) {
+            // 壁・床・木目・大理石・外壁・家具: 現在の色味と模様を保ったまま微細凹凸＆PBR反射を付与
+            const r = mat.roughness ?? 0.7;
+            mat.envMapIntensity = Math.max(mat.envMapIntensity || 1, r <= 0.38 ? 1.15 : 0.65);
+            if (!mat.bumpMap && !mat.normalMap) {
+              mat.bumpMap = microBumpTex;
+              mat.bumpScale = r <= 0.35 ? 0.005 : 0.011;
+            }
+          }
+          mat.needsUpdate = true;
+        }
+      }
+      if (!isSignage && !isEmissiveLight) {
+        if (roadMeshSet.has(obj)) {
+          obj.receiveShadow = true;
+          obj.castShadow = false;
+        } else if (!hasTransparent) {
+          obj.receiveShadow = true;
+          obj.castShadow = true;
+        } else {
+          obj.receiveShadow = true;
+          obj.castShadow = false;
+        }
+      }
+    });
+
+    // 全6台の車両: GTA6風の自動車クリアコート塗装反射＋濃い反射ガラス＋車体下の柔らかい接地AO影を追加
+    for (const v of vehicles) {
+      if (!v.mesh) continue;
+      v.mesh.traverse((sub) => {
+        if (!sub.isMesh || !sub.material) return;
+        const m = sub.material;
+        if (m.isMeshStandardMaterial) {
+          if (m.transparent && (m.opacity ?? 1) < 0.92) {
+            m.roughness = 0.05;
+            m.metalness = 0.28;
+            m.envMapIntensity = 2.15;
+          } else if ((m.roughness ?? 0.5) < 0.48) {
+            // 車体メタリッククリアコート
+            m.roughness = Math.min(m.roughness ?? 0.25, 0.14);
+            m.metalness = Math.max(m.metalness ?? 0.4, 0.55);
+            m.envMapIntensity = 1.95;
+          }
+          m.needsUpdate = true;
+        }
+        sub.castShadow = !m.transparent;
+        sub.receiveShadow = true;
+      });
+      const aoMat = new THREE.MeshBasicMaterial({
+        map: carShadowTex,
+        transparent: true,
+        opacity: 0.82,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+      });
+      const origS = v.mesh.userData.origScale || GARAGE_CAR_SCALE;
+      const aoPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry((CAR_HL * 2.18) / origS, (CAR_HW * 2.35) / origS),
+        aoMat
+      );
+      aoPlane.position.set(0, 0, 2.0 / origS);
+      aoPlane.renderOrder = 2;
+      v.mesh.add(aoPlane);
+    }
+
+    // HUDに時間帯・雰囲気切替ボタンを追加 (🌇 GTA6 / ☀️ 晴天 / 🌃 夜景)
+    if (hudEl) {
+      const atmoBtn = document.createElement('button');
+      atmoBtn.type = 'button';
+      atmoBtn.textContent = ATMOSPHERE_PRESETS[curAtmoIdx].label;
+      atmoBtn.title = '時間帯・ライティング切替 (GTA6夕暮れ / 晴天 / 夜景)';
+      atmoBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+      atmoBtn.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+      atmoBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        applyAtmospherePreset(curAtmoIdx + 1);
+        atmoBtn.textContent = ATMOSPHERE_PRESETS[curAtmoIdx].label;
+      });
+      hudEl.appendChild(atmoBtn);
+    }
+  })();
 
   hideLoading();
   requestAnimationFrame(tick);
