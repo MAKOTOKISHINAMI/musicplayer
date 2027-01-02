@@ -6236,22 +6236,11 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
           content.appendChild(frame);
         } else if (kind === 'shop') {
           frameBox.style.borderColor = '#0f766e';
-          const wrap = document.createElement('div');
-          wrap.style.cssText = 'flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:46px 20px 20px;background:linear-gradient(160deg,#f0fdfa 0%,#e2f1ef 100%);text-align:center;';
-          const title = document.createElement('div');
-          title.textContent = '大王製作所 ネットショップ（B2B SHOP）';
-          title.style.cssText = 'font:800 22px/1.3 system-ui,sans-serif;color:#0f766e;';
-          const desc = document.createElement('div');
-          desc.textContent = '会員制オンラインストア（order.daiomfg.co.jp）は外部埋込制限のため、下のボタンから開けます。';
-          desc.style.cssText = 'font:500 14px/1.5 system-ui,sans-serif;color:#334155;';
-          const link = document.createElement('a');
-          link.href = DAIO_SHOP_URL;
-          link.target = '_blank';
-          link.rel = 'noopener noreferrer';
-          link.textContent = 'ネットショップを開く ↗';
-          link.style.cssText = 'display:inline-flex;align-items:center;padding:12px 24px;border-radius:999px;background:#0f766e;color:#fff;text-decoration:none;font:700 16px/1 system-ui,sans-serif;box-shadow:0 6px 16px rgba(15,118,110,0.28);pointer-events:auto;';
-          wrap.append(title, desc, link);
-          content.appendChild(wrap);
+          const frame = document.createElement('iframe');
+          frame.src = DAIO_SHOP_URL;
+          frame.title = '大王製作所 ネットショップ（B2B SHOP）';
+          frame.style.cssText = 'width:100%;height:100%;border:none;display:block;background:#ffffff;';
+          content.appendChild(frame);
         } else {
           // 3F 机上ノートPCディスプレイ内 ライブWeb検索ブラウザ (Safariを開かずPC画面内で完結表示)
           frameBox.style.borderColor = '#1e293b';
