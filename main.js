@@ -11,98 +11,181 @@ import {
 } from './gd.js?v=45';
 import { createDrawers, createDoors, createElevator, drawerRuns } from './interact.js?v=49';
 import { buildProps, SOLID_PROP } from './props.js?v=45';
-import { buildFloor5 } from './floor5.js?v=26';
+import { buildFloor5 } from './floor5.js?v=27';
 
-// 3Dサイネージ用 純粋2Dスクリーン矩形投影ヘルパー (Safari/iPadのmatrix3d拡大・タップ不能バグ回避)
-const _mainSigTmpW = new THREE.Vector3();
-const _mainSigTmpC = new THREE.Vector3();
-function projectSignageRect2D(world, cornersGD, centerGD, normalGD, camera, opts = {}) {
-  if (!world || !camera || !cornersGD || !centerGD) return null;
-  const maxDist = opts.maxDist || 18;
-  world.updateMatrixWorld();
-  const vw = window.innerWidth || 1, vh = window.innerHeight || 1;
-  const cW = _mainSigTmpW.copy(centerGD).applyMatrix4(world.matrixWorld);
-  if (camera.position.distanceTo(cW) > maxDist) return null;
-  if (normalGD) {
-    const dx = camera.position.x * 100 - centerGD.x;
-    const dy = camera.position.z * 100 - centerGD.y;
-    const dz = camera.position.y * 100 - centerGD.z;
-    if (dx * normalGD.x + dy * normalGD.y + dz * normalGD.z <= 5) return null;
-  }
-  const camPts = [];
-  for (let i = 0; i < 4; i++) {
-    _mainSigTmpW.copy(cornersGD[i]).applyMatrix4(world.matrixWorld);
-    _mainSigTmpC.copy(_mainSigTmpW).applyMatrix4(camera.matrixWorldInverse);
-    camPts.push(_mainSigTmpC.clone());
-  }
-  const nearZ = -0.08;
-  const clipped = [];
-  for (let i = 0; i < camPts.length; i++) {
-    const a = camPts[i];
-    const b = camPts[(i + 1) % camPts.length];
-    const aIn = a.z <= nearZ;
-    const bIn = b.z <= nearZ;
-    if (aIn) clipped.push(a);
-    if (aIn !== bIn) {
-      const t = (nearZ - a.z) / (b.z - a.z);
-      clipped.push(new THREE.Vector3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, nearZ));
+// 3D壁面固定サイネージ用 CSS3D マネージャー (Three.js CSS3DRenderer 準拠・移動/視点回転しても壁に完全固定)
+function createCSS3DManager() {
+  const WORLD_SCALE = 100; // 1m = 100px (= GD単位) で Safari サブピクセル劣化・拡大バグを回避
+  const eps = (v) => (Math.abs(v) < 1e-10 ? 0 : Number(v.toFixed(6)));
+  const items = new Set();
+  let container = null;
+  let cameraEl = null;
+  let lastFovStr = '';
+  let lastCamStr = '';
+  let lastActiveCount = 0;
+  let lastCamera = null;
+  const tmpV = new THREE.Vector3();
+  const tmpC = new THREE.Vector3();
+  const tmpToCam = new THREE.Vector3();
+
+  const ensureDom = () => {
+    if (container || typeof document === 'undefined') return;
+    container = document.createElement('div');
+    container.style.cssText = 'position:fixed;inset:0;z-index:22;overflow:hidden;pointer-events:none;display:none;perspective-origin:50% 50%;-webkit-perspective-origin:50% 50%;';
+    cameraEl = document.createElement('div');
+    cameraEl.style.cssText = 'position:absolute;inset:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;transform-origin:50% 50%;-webkit-transform-origin:50% 50%;pointer-events:none;';
+    container.appendChild(cameraEl);
+    document.body.appendChild(container);
+  };
+
+  const buildPlaneSpec = (opts) => {
+    const { centerGD, normalGD, upGD, widthGD, heightGD, domW, domH, maxDist = 20, depthOffset = 1.4 } = opts;
+    const normalW = new THREE.Vector3(normalGD.x, normalGD.z, normalGD.y).normalize();
+    const upW0 = upGD ? new THREE.Vector3(upGD.x, upGD.z, upGD.y).normalize() : new THREE.Vector3(0, 1, 0);
+    const rightW = new THREE.Vector3().crossVectors(upW0, normalW).normalize();
+    const upW = new THREE.Vector3().crossVectors(normalW, rightW).normalize();
+    const cx = centerGD.x + normalW.x * depthOffset;
+    const cy = centerGD.z + normalW.y * depthOffset;
+    const cz = centerGD.y + normalW.z * depthOffset;
+    const centerW = new THREE.Vector3(cx / WORLD_SCALE, cy / WORLD_SCALE, cz / WORLD_SCALE);
+    const hw = (widthGD / 2) / WORLD_SCALE;
+    const hh = (heightGD / 2) / WORLD_SCALE;
+    const cornersW = [
+      centerW.clone().addScaledVector(rightW, -hw).addScaledVector(upW, hh),
+      centerW.clone().addScaledVector(rightW, hw).addScaledVector(upW, hh),
+      centerW.clone().addScaledVector(rightW, hw).addScaledVector(upW, -hh),
+      centerW.clone().addScaledVector(rightW, -hw).addScaledVector(upW, -hh),
+    ];
+    const sx = widthGD / domW;
+    const sy = -heightGD / domH; // CSS +Y(下) -> Three -upW(下)
+    const objCss =
+      `matrix3d(${eps(rightW.x * sx)},${eps(rightW.y * sx)},${eps(rightW.z * sx)},0,` +
+      `${eps(upW.x * sy)},${eps(upW.y * sy)},${eps(upW.z * sy)},0,` +
+      `${eps(normalW.x)},${eps(normalW.y)},${eps(normalW.z)},0,` +
+      `${eps(cx)},${eps(cy)},${eps(cz)},1) translate(-50%,-50%)`;
+    return { centerW, normalW, cornersW, domW, domH, maxDist, objCss };
+  };
+
+  const attach = (el, opts) => {
+    ensureDom();
+    if (!cameraEl) return null;
+    const spec = buildPlaneSpec(opts);
+    el.style.position = 'absolute';
+    el.style.left = '50%';
+    el.style.top = '50%';
+    el.style.width = `${spec.domW}px`;
+    el.style.height = `${spec.domH}px`;
+    el.style.transformOrigin = '0 0';
+    el.style.webkitTransformOrigin = '0 0';
+    el.style.backfaceVisibility = 'hidden';
+    el.style.webkitBackfaceVisibility = 'hidden';
+    el.style.transform = spec.objCss;
+    el.style.display = 'none';
+    el.style.visibility = 'hidden';
+    el.style.pointerEvents = 'none';
+    cameraEl.appendChild(el);
+    const rec = { el, spec, active: false, visible: false };
+    items.add(rec);
+    return {
+      setPose(newOpts) {
+        rec.spec = buildPlaneSpec(newOpts);
+        el.style.width = `${rec.spec.domW}px`;
+        el.style.height = `${rec.spec.domH}px`;
+        el.style.transform = rec.spec.objCss;
+      },
+      show(displayMode = 'block') {
+        rec.active = true;
+        rec.visible = false;
+        el.style.display = displayMode;
+        if (lastCamera) render(lastCamera);
+      },
+      hide() {
+        rec.active = false;
+        rec.visible = false;
+        el.style.display = 'none';
+        el.style.visibility = 'hidden';
+        el.style.pointerEvents = 'none';
+      },
+      isActive() { return rec.active; },
+    };
+  };
+
+  const render = (camera) => {
+    lastCamera = camera;
+    if (!container || !cameraEl || !camera) return;
+    let activeCount = 0;
+    for (const rec of items) if (rec.active) activeCount++;
+    if (activeCount === 0) {
+      if (lastActiveCount !== 0) {
+        container.style.display = 'none';
+        lastActiveCount = 0;
+      }
+      return;
     }
-  }
-  if (clipped.length < 3) return null;
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  for (const p of clipped) {
-    p.applyMatrix4(camera.projectionMatrix);
-    const sx = (p.x * 0.5 + 0.5) * vw;
-    const sy = (-p.y * 0.5 + 0.5) * vh;
-    if (sx < minX) minX = sx;
-    if (sx > maxX) maxX = sx;
-    if (sy < minY) minY = sy;
-    if (sy > maxY) maxY = sy;
-  }
-  const pad = 4;
-  let left = Math.max(pad, Math.min(vw - pad, minX));
-  let top = Math.max(pad, Math.min(vh - pad, minY));
-  let right = Math.max(pad, Math.min(vw - pad, maxX));
-  let bottom = Math.max(pad, Math.min(vh - pad, maxY));
-  let width = right - left;
-  let height = bottom - top;
-  if (width < 28 || height < 22) return null;
-  if (opts.minW && width < opts.minW) {
-    const cx = (left + right) / 2;
-    const w = Math.min(opts.minW, vw - pad * 2);
-    left = Math.max(pad, Math.min(vw - pad - w, cx - w / 2));
-    width = w;
-  }
-  if (opts.minH && height < opts.minH) {
-    const cy = (top + bottom) / 2;
-    const h = Math.min(opts.minH, vh - pad * 2);
-    top = Math.max(pad, Math.min(vh - pad - h, cy - h / 2));
-    height = h;
-  }
-  return { left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height) };
-}
-function applySignageRect2D(frameBox, rect, cache) {
-  if (!rect) {
-    if (cache.vis !== false) {
-      frameBox.style.visibility = 'hidden';
-      frameBox.style.pointerEvents = 'none';
-      cache.vis = false;
+    if (lastActiveCount === 0) {
+      container.style.display = 'block';
     }
-    return;
-  }
-  if (cache.vis !== true) {
-    frameBox.style.visibility = 'visible';
-    frameBox.style.pointerEvents = 'auto';
-    cache.vis = true;
-  }
-  if (cache.l !== rect.left || cache.t !== rect.top || cache.w !== rect.width || cache.h !== rect.height) {
-    frameBox.style.left = `${rect.left}px`;
-    frameBox.style.top = `${rect.top}px`;
-    frameBox.style.width = `${rect.width}px`;
-    frameBox.style.height = `${rect.height}px`;
-    cache.l = rect.left; cache.t = rect.top; cache.w = rect.width; cache.h = rect.height;
-  }
+    lastActiveCount = activeCount;
+
+    const vh = window.innerHeight || 1;
+    const fovPx = 0.5 / Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * vh;
+    const fovStr = `${fovPx.toFixed(2)}px`;
+    if (fovStr !== lastFovStr) {
+      container.style.perspective = fovStr;
+      container.style.webkitPerspective = fovStr;
+      lastFovStr = fovStr;
+    }
+
+    camera.updateMatrixWorld();
+    const e = camera.matrixWorldInverse.elements;
+    const camStr =
+      `translate3d(0,0,${fovStr}) matrix3d(` +
+      `${eps(e[0])},${eps(-e[1])},${eps(e[2])},0,` +
+      `${eps(e[4])},${eps(-e[5])},${eps(e[6])},0,` +
+      `${eps(e[8])},${eps(-e[9])},${eps(e[10])},0,` +
+      `${eps(e[12] * WORLD_SCALE)},${eps(-e[13] * WORLD_SCALE)},${eps(e[14] * WORLD_SCALE)},1)`;
+    if (camStr !== lastCamStr) {
+      cameraEl.style.transform = camStr;
+      lastCamStr = camStr;
+    }
+
+    for (const rec of items) {
+      if (!rec.active) continue;
+      const { centerW, normalW, cornersW, maxDist } = rec.spec;
+      let vis = false;
+      const dist = camera.position.distanceTo(centerW);
+      if (dist <= maxDist) {
+        tmpToCam.subVectors(camera.position, centerW);
+        if (tmpToCam.dot(normalW) > 0.06) {
+          let allInFront = true;
+          let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+          for (let i = 0; i < 4; i++) {
+            tmpC.copy(cornersW[i]).applyMatrix4(camera.matrixWorldInverse);
+            if (tmpC.z >= -0.15) { allInFront = false; break; }
+            tmpV.copy(cornersW[i]).project(camera);
+            if (tmpV.x < minX) minX = tmpV.x;
+            if (tmpV.x > maxX) maxX = tmpV.x;
+            if (tmpV.y < minY) minY = tmpV.y;
+            if (tmpV.y > maxY) maxY = tmpV.y;
+          }
+          if (allInFront && maxX > -1.35 && minX < 1.35 && maxY > -1.35 && minY < 1.35) {
+            vis = true;
+          }
+        }
+      }
+      if (vis !== rec.visible) {
+        rec.visible = vis;
+        rec.el.style.visibility = vis ? 'visible' : 'hidden';
+        rec.el.style.pointerEvents = vis ? 'auto' : 'none';
+      }
+    }
+  };
+
+  return { attach, render };
 }
+
+const signageCSS3D = createCSS3DManager();
+
 function attachSignageOverlayGuards(el) {
   el.setAttribute('data-signage-overlay', '1');
   const stopOnly = (ev) => ev.stopPropagation();
@@ -115,7 +198,7 @@ function makeInlineSignageCloseBtn(onClose) {
   btn.type = 'button';
   btn.textContent = '✕ 終了';
   btn.setAttribute('aria-label', '終了');
-  btn.style.cssText = 'position:absolute;top:6px;right:6px;z-index:20;cursor:pointer;border:1px solid rgba(255,255,255,0.45);border-radius:999px;padding:5px 11px;font:700 12px/1 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(15,23,42,0.84);box-shadow:0 2px 10px rgba(0,0,0,0.45);pointer-events:auto;touch-action:manipulation;';
+  btn.style.cssText = 'position:absolute;top:8px;right:8px;z-index:20;cursor:pointer;border:1px solid rgba(255,255,255,0.5);border-radius:999px;padding:7px 14px;font:700 14px/1 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(15,23,42,0.88);box-shadow:0 2px 10px rgba(0,0,0,0.45);pointer-events:auto;touch-action:manipulation;';
   const stopOnly = (ev) => ev.stopPropagation();
   btn.addEventListener('pointerdown', stopOnly);
   btn.addEventListener('touchstart', stopOnly, { passive: true });
@@ -6080,74 +6163,68 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
     g.add(trim, disc);
   }
 
-  // 3F 会議室サイネージ & ノートPC: 別画面・拡大なし、直接サイネージ内へ純粋2D投影 (終了ボタンのみ内包・キーボード入力対応)
+  // 3F 会議室サイネージ & ノートPC: CSS3D で壁面TV・PCディスプレイへ完全固定 (移動してもついてこない / Safari別画面なし)
   const DAIO_HP_URL = 'https://www.daiomfg.co.jp/';
   const DAIO_SHOP_URL = 'https://order.daiomfg.co.jp';
   let hall3FInsert = null;
-  let hall3FLastCamera = null;
-  let hall3FTarget = null;
 
-  const setHall3FTargetFromObj = (obj, kind) => {
+  const getHall3FPose = (obj, kind) => {
     if (kind === 'laptop') {
-      const cx = -1655, cy = -18, cz = FL_TOP + 150;
-      hall3FTarget = {
-        kind,
+      // 机上ノートPCのディスプレイ蓋 (lapX=-1655, lapY=-18, lapZ=FL_TOP+126.8, rotZ=0.42, tiltX=0.30) にピッタリ固定
+      const yaw = 0.42, tilt = 0.30;
+      const cY = Math.cos(yaw), sY = Math.sin(yaw);
+      const cT = Math.cos(tilt), sT = Math.sin(tilt);
+      const locY = -18.8 - sT * 18.9;
+      const locZ = 2.8 + cT * 18.9;
+      const cx = -1655 - locY * sY;
+      const cy = -18 + locY * cY;
+      const cz = FL_TOP + 126.8 + locZ;
+      return {
         centerGD: new THREE.Vector3(cx, cy, cz),
-        normalGD: null,
-        cornersGD: [
-          new THREE.Vector3(cx - 32, cy - 28, cz + 24),
-          new THREE.Vector3(cx + 32, cy + 28, cz + 24),
-          new THREE.Vector3(cx + 32, cy + 28, cz - 24),
-          new THREE.Vector3(cx - 32, cy - 28, cz - 24),
-        ],
-        opts: { maxDist: 14, minW: 340, minH: 250 },
+        normalGD: new THREE.Vector3(-sY * cT, cY * cT, sT),
+        upGD: new THREE.Vector3(sY * sT, -cY * sT, cT),
+        widthGD: 56,
+        heightGD: 34,
+        domW: 640,
+        domH: 388,
+        maxDist: 10,
+        depthOffset: 1.0,
       };
-      return;
     }
     const pos = obj && obj.position ? obj.position : new THREE.Vector3(mrX1 - 13.0, mrCy, FL_TOP + 232);
     const gp = obj && obj.geometry && obj.geometry.parameters;
     const sw = (gp && gp.width) || 222;
     const sh = (gp && gp.height) || 129;
-    hall3FTarget = {
-      kind,
+    return {
       centerGD: pos.clone(),
       normalGD: new THREE.Vector3(-1, 0, 0),
-      cornersGD: [
-        new THREE.Vector3(pos.x, pos.y - sw / 2, pos.z + sh / 2), // Top-Left
-        new THREE.Vector3(pos.x, pos.y + sw / 2, pos.z + sh / 2), // Top-Right
-        new THREE.Vector3(pos.x, pos.y + sw / 2, pos.z - sh / 2), // Bottom-Right
-        new THREE.Vector3(pos.x, pos.y - sw / 2, pos.z - sh / 2), // Bottom-Left
-      ],
-      opts: { maxDist: 20 },
+      widthGD: sw,
+      heightGD: sh,
+      domW: 680,
+      domH: Math.round(680 * sh / sw),
+      maxDist: 20,
+      depthOffset: 1.4,
     };
   };
 
   const ensureHall3FInsert = () => {
     if (hall3FInsert || typeof document === 'undefined') return hall3FInsert;
     const frameBox = document.createElement('div');
-    frameBox.style.cssText = 'position:fixed;z-index:24;display:none;visibility:hidden;background:#ffffff;box-shadow:0 0 22px rgba(0,0,0,0.55);border:2px solid #2563eb;overflow:hidden;box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;';
+    frameBox.style.cssText = 'background:#ffffff;border:2px solid #2563eb;overflow:hidden;box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;';
     attachSignageOverlayGuards(frameBox);
 
     const content = document.createElement('div');
     content.style.cssText = 'width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;';
-    const rectCache = {};
+    const handle = signageCSS3D.attach(frameBox, getHall3FPose(null, 'hp'));
     const state = {
       active: false,
-      frameBox,
       hide() {
         state.active = false;
-        frameBox.style.display = 'none';
-        frameBox.style.visibility = 'hidden';
-        rectCache.vis = false;
+        handle?.hide();
         content.innerHTML = '';
       },
-      updateProjection(camera) {
-        if (!state.active || !camera || !hall3FTarget) return;
-        const rect = projectSignageRect2D(world, hall3FTarget.cornersGD, hall3FTarget.centerGD, hall3FTarget.normalGD, camera, hall3FTarget.opts);
-        applySignageRect2D(frameBox, rect, rectCache);
-      },
       show(obj, kind) {
-        setHall3FTargetFromObj(obj, kind);
+        handle?.setPose(getHall3FPose(obj, kind));
         content.innerHTML = '';
         let focusTarget = null;
         if (kind === 'hp') {
@@ -6160,92 +6237,69 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
         } else if (kind === 'shop') {
           frameBox.style.borderColor = '#0f766e';
           const wrap = document.createElement('div');
-          wrap.style.cssText = 'flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:38px 14px 14px;background:linear-gradient(160deg,#f0fdfa 0%,#e2f1ef 100%);text-align:center;';
+          wrap.style.cssText = 'flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:46px 20px 20px;background:linear-gradient(160deg,#f0fdfa 0%,#e2f1ef 100%);text-align:center;';
           const title = document.createElement('div');
           title.textContent = '大王製作所 ネットショップ（B2B SHOP）';
-          title.style.cssText = 'font:800 clamp(13px,2vw,18px)/1.3 system-ui,sans-serif;color:#0f766e;';
+          title.style.cssText = 'font:800 22px/1.3 system-ui,sans-serif;color:#0f766e;';
           const desc = document.createElement('div');
-          desc.textContent = 'お得意様専用 会員制オンラインストア（order.daiomfg.co.jp）';
-          desc.style.cssText = 'font:500 clamp(11px,1.5vw,13px)/1.45 system-ui,sans-serif;color:#334155;';
+          desc.textContent = '会員制オンラインストア（order.daiomfg.co.jp）は外部埋込制限のため、下のボタンから開けます。';
+          desc.style.cssText = 'font:500 14px/1.5 system-ui,sans-serif;color:#334155;';
           const link = document.createElement('a');
           link.href = DAIO_SHOP_URL;
           link.target = '_blank';
           link.rel = 'noopener noreferrer';
           link.textContent = 'ネットショップを開く ↗';
-          link.style.cssText = 'display:inline-flex;align-items:center;padding:10px 20px;border-radius:999px;background:#0f766e;color:#fff;text-decoration:none;font:700 14px/1 system-ui,sans-serif;box-shadow:0 6px 16px rgba(15,118,110,0.28);pointer-events:auto;';
+          link.style.cssText = 'display:inline-flex;align-items:center;padding:12px 24px;border-radius:999px;background:#0f766e;color:#fff;text-decoration:none;font:700 16px/1 system-ui,sans-serif;box-shadow:0 6px 16px rgba(15,118,110,0.28);pointer-events:auto;';
           wrap.append(title, desc, link);
           content.appendChild(wrap);
         } else {
-          frameBox.style.borderColor = '#2563eb';
-          const wrap = document.createElement('div');
-          wrap.style.cssText = 'flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:36px 12px 12px;background:#f8fafc;box-sizing:border-box;';
-          const form = document.createElement('form');
-          form.style.cssText = 'display:flex;gap:6px;align-items:center;';
+          // 3F 机上ノートPCディスプレイ内 ライブWeb検索ブラウザ (Safariを開かずPC画面内で完結表示)
+          frameBox.style.borderColor = '#1e293b';
+          const topForm = document.createElement('form');
+          topForm.style.cssText = 'display:flex;align-items:center;gap:6px;padding:8px 94px 8px 10px;background:#0f172a;flex-shrink:0;';
           const input = document.createElement('input');
           input.type = 'search';
           input.inputMode = 'search';
           input.enterKeyHint = 'search';
-          input.placeholder = 'キーワードを入力して検索…';
+          input.placeholder = '検索ワードを入力…';
           input.autocomplete = 'off';
-          input.style.cssText = 'flex:1;min-width:0;padding:8px 12px;border:2px solid #94a3b8;border-radius:999px;font:500 16px/1.2 system-ui,-apple-system,sans-serif;color:#0f172a;background:#fff;outline:none;pointer-events:auto;';
-          input.addEventListener('focus', () => { input.style.borderColor = '#2563eb'; });
-          input.addEventListener('blur', () => { input.style.borderColor = '#94a3b8'; });
+          input.style.cssText = 'flex:1;min-width:0;padding:7px 12px;border:2px solid #475569;border-radius:999px;font:500 16px/1.2 system-ui,-apple-system,sans-serif;color:#0f172a;background:#fff;outline:none;pointer-events:auto;';
+          input.addEventListener('focus', () => { input.style.borderColor = '#38bdf8'; });
+          input.addEventListener('blur', () => { input.style.borderColor = '#475569'; });
           const searchBtn = document.createElement('button');
           searchBtn.type = 'submit';
           searchBtn.textContent = '検索';
-          searchBtn.style.cssText = 'padding:9px 14px;border:none;border-radius:999px;background:#2563eb;color:#fff;font:700 13px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;pointer-events:auto;';
-          form.append(input, searchBtn);
+          searchBtn.style.cssText = 'padding:8px 14px;border:none;border-radius:999px;background:#2563eb;color:#fff;font:700 14px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;pointer-events:auto;';
+          const hpBtn = document.createElement('button');
+          hpBtn.type = 'button';
+          hpBtn.textContent = '大王HP';
+          hpBtn.style.cssText = 'padding:8px 11px;border:none;border-radius:999px;background:#d9483b;color:#fff;font:700 13px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;pointer-events:auto;';
+          topForm.append(input, searchBtn, hpBtn);
 
-          const resultsBox = document.createElement('div');
-          resultsBox.style.cssText = 'flex:1;min-height:90px;overflow:auto;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;background:#fff;display:flex;flex-direction:column;gap:6px;font:500 12.5px/1.5 system-ui,sans-serif;color:#475569;';
-          resultsBox.textContent = '検索欄をタップするとキーボードが表示されます。キーワード入力後に検索できます。';
+          const browserFrame = document.createElement('iframe');
+          browserFrame.title = 'ノートパソコン検索画面';
+          browserFrame.src = 'https://www.bing.com/search?q=' + encodeURIComponent('株式会社大王製作所');
+          browserFrame.style.cssText = 'flex:1;width:100%;border:none;display:block;background:#ffffff;';
+          browserFrame.setAttribute('referrerpolicy', 'no-referrer');
 
-          const runSearch = async (q) => {
-            resultsBox.innerHTML = '';
-            const row = document.createElement('div');
-            row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
-            for (const [label, href, bg, fg] of [
-              [`Googleで「${q}」 ↗`, `https://www.google.com/search?q=${encodeURIComponent(q)}`, '#2563eb', '#fff'],
-              ['Yahoo!検索 ↗', `https://search.yahoo.co.jp/search?p=${encodeURIComponent(q)}`, '#e2e8f0', '#0f172a'],
-              ['大王HP内検索 ↗', `https://www.google.com/search?q=${encodeURIComponent('site:daiomfg.co.jp ' + q)}`, '#fee2e2', '#b91c1c'],
-            ]) {
-              const a = document.createElement('a');
-              a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
-              a.textContent = label;
-              a.style.cssText = `padding:6px 10px;border-radius:999px;background:${bg};color:${fg};text-decoration:none;font:700 12px/1 system-ui,sans-serif;pointer-events:auto;`;
-              row.appendChild(a);
-            }
-            resultsBox.appendChild(row);
-            try {
-              const r = await fetch(`https://ja.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=4&srsearch=${encodeURIComponent(q)}`);
-              const data = await r.json();
-              for (const h of (data?.query?.search || [])) {
-                const a = document.createElement('a');
-                a.href = `https://ja.wikipedia.org/wiki/${encodeURIComponent(h.title)}`;
-                a.target = '_blank'; a.rel = 'noopener noreferrer';
-                a.style.cssText = 'display:block;padding:6px 8px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;text-decoration:none;pointer-events:auto;';
-                a.innerHTML = `<div style="font:700 13px/1.3 system-ui,sans-serif;color:#1d4ed8;">${h.title} ↗</div><div style="font:400 11.5px/1.4 system-ui,sans-serif;color:#475569;">${String(h.snippet || '').replace(/<[^>]+>/g, '')}…</div>`;
-                resultsBox.appendChild(a);
-              }
-            } catch {}
-          };
-
-          form.addEventListener('submit', (ev) => {
+          topForm.addEventListener('submit', (ev) => {
             ev.preventDefault();
             ev.stopPropagation();
             const q = input.value.trim();
             if (!q) { input.focus(); return; }
-            runSearch(q);
+            browserFrame.src = 'https://www.bing.com/search?q=' + encodeURIComponent(q);
+            input.blur();
+          });
+          hpBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            browserFrame.src = DAIO_HP_URL;
           });
 
-          wrap.append(form, resultsBox);
-          content.appendChild(wrap);
+          content.append(topForm, browserFrame);
           focusTarget = input;
         }
         state.active = true;
-        rectCache.vis = null; rectCache.l = rectCache.t = rectCache.w = rectCache.h = -1;
-        frameBox.style.display = 'block';
-        if (hall3FLastCamera) state.updateProjection(hall3FLastCamera);
+        handle?.show('block');
         if (focusTarget) {
           try { focusTarget.focus(); } catch {}
         }
@@ -6253,7 +6307,6 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
     };
     const closeBtn = makeInlineSignageCloseBtn(() => state.hide());
     frameBox.append(content, closeBtn);
-    document.body.appendChild(frameBox);
     hall3FInsert = state;
     return hall3FInsert;
   };
@@ -6265,16 +6318,11 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
   };
   const closeHall3FModal = () => { if (hall3FInsert) hall3FInsert.hide(); };
   const isHall3FModalOpen = () => !!(hall3FInsert && hall3FInsert.active);
-  const updateHall3FOverlay = (_dt, camera) => {
-    hall3FLastCamera = camera;
-    if (hall3FInsert && hall3FInsert.active) hall3FInsert.updateProjection(camera);
-  };
 
   world.add(g);
   return {
     pickables: hall3FPickables,
     onHit: openHall3FModal,
-    update: updateHall3FOverlay,
     closeModal: closeHall3FModal,
     isModalOpen: isHall3FModalOpen,
   };
@@ -7591,50 +7639,48 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
     }
   }
 
-  // 4F サイボウズサイネージ: 別画面・拡大なし、3Dサイネージ枠内へ純粋2D投影 (終了ボタンのみ内包)
-  // ※サイボウズ公式サーバーが X-Frame-Options: SAMEORIGIN を返すため、サイネージ枠内に専用ランチャーを表示
+  // 4F サイボウズサイネージ: CSS3D で3D壁面TVに完全固定 (移動・視点回転してもついてこない / 終了ボタンのみ内包)
+  // ※サイボウズ公式サーバー (daiomfg.cybozu.com) が X-Frame-Options: SAMEORIGIN を返すため、サイネージ枠内に専用ランチャーを表示
   const CYBOZU_URL = 'https://daiomfg.cybozu.com/login?redirect=https%3A%2F%2Fdaiomfg%2Ecybozu%2Ecom%2Fo%2Fag%2Ecgi%3F';
   const CYBOZU_HOME_URL = 'https://daiomfg.cybozu.com/o/ag.cgi?';
   let cybInsert = null;
-  let cybLastCamera = null;
-  let cybTargetCornersGD = null;
-  let cybTargetCenterGD = null;
-  const cybNormalGD = new THREE.Vector3(-1, 0, 0);
 
-  const setCybozuTargetFromMesh = (mesh) => {
+  const getCybPose = (mesh) => {
     const pos = mesh && mesh.position ? mesh.position : new THREE.Vector3(-863.2, -65, FL_TOP + 258);
     const geomP = mesh && mesh.geometry && mesh.geometry.parameters;
     const sw = (geomP && geomP.width) || 212;
     const sh = (geomP && geomP.height) || 122;
-    // 東壁(-X向き): 周回順 TL -> TR -> BR -> BL
-    cybTargetCenterGD = pos.clone();
-    cybTargetCornersGD = [
-      new THREE.Vector3(pos.x, pos.y - sw / 2, pos.z + sh / 2), // Top-Left
-      new THREE.Vector3(pos.x, pos.y + sw / 2, pos.z + sh / 2), // Top-Right
-      new THREE.Vector3(pos.x, pos.y + sw / 2, pos.z - sh / 2), // Bottom-Right
-      new THREE.Vector3(pos.x, pos.y - sw / 2, pos.z - sh / 2), // Bottom-Left
-    ];
+    return {
+      centerGD: pos.clone(),
+      normalGD: new THREE.Vector3(-1, 0, 0),
+      widthGD: sw,
+      heightGD: sh,
+      domW: 640,
+      domH: Math.round(640 * sh / sw),
+      maxDist: 20,
+      depthOffset: 1.4,
+    };
   };
 
   const ensureCybInsert = () => {
     if (cybInsert || typeof document === 'undefined') return cybInsert;
     const frameBox = document.createElement('div');
-    frameBox.style.cssText = 'position:fixed;z-index:24;display:none;visibility:hidden;background:linear-gradient(155deg,#f8fafc 0%,#e2ecf8 100%);box-shadow:0 0 22px rgba(0,0,0,0.55);border:2px solid #005bac;overflow:hidden;display:none;flex-direction:column;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;box-sizing:border-box;';
+    frameBox.style.cssText = 'background:linear-gradient(155deg,#f8fafc 0%,#e2ecf8 100%);border:2px solid #005bac;overflow:hidden;flex-direction:column;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;box-sizing:border-box;';
     attachSignageOverlayGuards(frameBox);
 
     const topBar = document.createElement('div');
-    topBar.style.cssText = 'display:flex;align-items:center;padding:8px 86px 8px 12px;background:#005bac;color:#fff;flex-shrink:0;';
-    topBar.innerHTML = '<div style="font-weight:800;font-size:clamp(12px,1.8vw,16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Cybozu Office — 大王製作所</div>';
+    topBar.style.cssText = 'display:flex;align-items:center;padding:10px 96px 10px 14px;background:#005bac;color:#fff;flex-shrink:0;';
+    topBar.innerHTML = '<div style="font-weight:800;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Cybozu Office — 大王製作所</div>';
 
     const body = document.createElement('div');
-    body.style.cssText = 'flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:10px 12px;gap:8px;text-align:center;';
+    body.style.cssText = 'flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:14px 18px;gap:12px;text-align:center;';
 
     const notice = document.createElement('div');
-    notice.style.cssText = 'background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:7px 10px;font-size:clamp(10px,1.3vw,12px);line-height:1.4;color:#334155;width:100%;box-sizing:border-box;';
-    notice.textContent = 'サイボウズのセキュリティ設定（X-Frame-Options）により外部埋込不可のため、下のボタンから直接開けます。';
+    notice.style.cssText = 'background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:10px 14px;font-size:13px;line-height:1.45;color:#334155;width:100%;box-sizing:border-box;';
+    notice.textContent = 'サイボウズ側のセキュリティ設定（X-Frame-Options: SAMEORIGIN）により他サイト画面内への直接埋込がブラウザ仕様で禁止されているため、下のボタンから公式画面を開けます。';
 
     const grid = document.createElement('div');
-    grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:7px;width:100%;';
+    grid.style.cssText = 'display:grid;grid-template-columns:repeat(2,1fr);gap:10px;width:100%;';
     const actions = [
       { label: '🔐 ログイン ↗', url: CYBOZU_URL, bg: '#005bac' },
       { label: '📅 スケジュール ↗', url: CYBOZU_HOME_URL, bg: '#0284c7' },
@@ -7647,53 +7693,38 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
       a.textContent = act.label;
-      a.style.cssText = `display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px;padding:10px 8px;background:${act.bg};color:#fff;font:700 clamp(11px,1.5vw,13px)/1.2 system-ui,sans-serif;box-shadow:0 4px 10px rgba(15,23,42,0.16);pointer-events:auto;touch-action:manipulation;`;
+      a.style.cssText = `display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px;padding:14px 10px;background:${act.bg};color:#fff;font:700 15px/1.2 system-ui,sans-serif;box-shadow:0 4px 10px rgba(15,23,42,0.16);pointer-events:auto;touch-action:manipulation;`;
       grid.appendChild(a);
     }
 
     body.append(notice, grid);
-    const rectCache = {};
+    const handle = signageCSS3D.attach(frameBox, getCybPose(null));
     const state = {
       active: false,
       start(hitMesh) {
         try { document.exitPointerLock?.(); } catch {}
-        setCybozuTargetFromMesh(hitMesh);
+        handle?.setPose(getCybPose(hitMesh));
         state.active = true;
-        rectCache.vis = null; rectCache.l = rectCache.t = rectCache.w = rectCache.h = -1;
-        frameBox.style.display = 'flex';
-        if (cybLastCamera) state.updateProjection(cybLastCamera);
+        handle?.show('flex');
       },
       stop() {
         state.active = false;
-        frameBox.style.display = 'none';
-        frameBox.style.visibility = 'hidden';
-        rectCache.vis = false;
-      },
-      updateProjection(camera) {
-        if (!state.active || !camera || !cybTargetCornersGD || !cybTargetCenterGD) return;
-        const rect = projectSignageRect2D(world, cybTargetCornersGD, cybTargetCenterGD, cybNormalGD, camera, { maxDist: 20 });
-        applySignageRect2D(frameBox, rect, rectCache);
+        handle?.hide();
       },
     };
     const closeBtn = makeInlineSignageCloseBtn(() => state.stop());
     frameBox.append(topBar, body, closeBtn);
-    document.body.appendChild(frameBox);
     cybInsert = state;
     return cybInsert;
   };
   const openCybozuModal = (hitMesh) => { ensureCybInsert()?.start(hitMesh); };
   const closeCybozuModal = () => { if (cybInsert) cybInsert.stop(); };
   const isCybozuModalOpen = () => !!(cybInsert && cybInsert.active);
-  const updateCybozuOverlay = (_dt, camera) => {
-    cybLastCamera = camera;
-    if (cybInsert && cybInsert.active) cybInsert.updateProjection(camera);
-  };
 
   world.add(g);
   return {
     pickables: cybozuPickables,
     onHit: openCybozuModal,
-    update: updateCybozuOverlay,
     closeModal: closeCybozuModal,
     isModalOpen: isCybozuModalOpen,
   };
@@ -8217,100 +8248,61 @@ function build3FSouthConferenceRoom(world, solids) {
     setTimeout(() => { setInterval(() => { pickRandomProduct(); }, 9000); }, 4500);
   })();
 
-  // タップ/クリック時: 別画面・拡大なし、3Dサイネージ枠内へ純粋2D投影 (終了ボタンのみ内包)
+  // タップ/クリック時: CSS3D で3D壁面TVに完全固定・公式ページをそのままサイネージ内表示 (移動してもついてこない)
   let confInsert = null;
-  let confLastCamera = null;
-  let confTarget = null;
   let activeKind = 'works';
-  const confNormalGD = new THREE.Vector3(1, 0, 0);
 
-  const setConfTargetFromObj = (obj) => {
+  const getConfPose = (obj) => {
     const pos = obj && obj.position ? obj.position : new THREE.Vector3(X0 + 13.6, 1872, tvZ);
     const gp = obj && obj.geometry && obj.geometry.parameters;
     const sw = (gp && gp.width) || (tvW - 12);
     const sh = (gp && gp.height) || (tvH - 12);
-    confTarget = {
+    return {
       centerGD: pos.clone(),
-      cornersGD: [
-        new THREE.Vector3(pos.x, pos.y + sw / 2, pos.z + sh / 2), // Top-Left (+X向き)
-        new THREE.Vector3(pos.x, pos.y - sw / 2, pos.z + sh / 2), // Top-Right
-        new THREE.Vector3(pos.x, pos.y - sw / 2, pos.z - sh / 2), // Bottom-Right
-        new THREE.Vector3(pos.x, pos.y + sw / 2, pos.z - sh / 2), // Bottom-Left
-      ],
+      normalGD: new THREE.Vector3(1, 0, 0),
+      widthGD: sw,
+      heightGD: sh,
+      domW: 720,
+      domH: Math.round(720 * sh / sw),
+      maxDist: 24,
+      depthOffset: 1.4,
     };
   };
 
   const ensureConfInsert = () => {
     if (confInsert || typeof document === 'undefined') return confInsert;
     const frameBox = document.createElement('div');
-    frameBox.style.cssText = 'position:fixed;z-index:24;display:none;visibility:hidden;background:#ffffff;box-shadow:0 0 22px rgba(0,0,0,0.55);border:2px solid #144c8a;overflow:hidden;flex-direction:column;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;box-sizing:border-box;';
+    frameBox.style.cssText = 'background:#ffffff;border:2px solid #144c8a;overflow:hidden;box-sizing:border-box;';
     attachSignageOverlayGuards(frameBox);
 
-    const inner = document.createElement('div');
-    inner.style.cssText = 'flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:34px 10px 10px;text-align:center;';
-    const badgeEl = document.createElement('div');
-    badgeEl.style.cssText = 'font:700 11px/1 system-ui,sans-serif;padding:4px 10px;border-radius:999px;background:#144c8a;color:#fff;';
-    const imgWrap = document.createElement('div');
-    imgWrap.style.cssText = 'width:100%;max-height:48%;aspect-ratio:16/10;border-radius:8px;overflow:hidden;background:#f2f4f7;display:flex;align-items:center;justify-content:center;flex-shrink:0;';
-    const imgEl = document.createElement('img');
-    imgEl.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block;';
-    imgWrap.appendChild(imgEl);
-    const titleEl = document.createElement('div');
-    titleEl.style.cssText = 'font:700 clamp(11px,1.5vw,14px)/1.3 system-ui,-apple-system,sans-serif;color:#1b1f24;';
-    const subEl = document.createElement('div');
-    subEl.style.cssText = 'font:500 clamp(10px,1.2vw,12px)/1.3 system-ui,sans-serif;color:#475569;';
-    const linkEl = document.createElement('a');
-    linkEl.target = '_blank'; linkEl.rel = 'noopener noreferrer';
-    linkEl.textContent = '公式ページを開く ↗';
-    linkEl.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;padding:7px 14px;border-radius:999px;background:#1b5fa8;color:#fff;text-decoration:none;font:700 12px/1 system-ui,sans-serif;pointer-events:auto;';
-    inner.append(badgeEl, imgWrap, titleEl, subEl, linkEl);
-
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width:100%;height:100%;border:none;display:block;background:#ffffff;';
     const syncContent = () => {
       if (activeKind === 'works') {
         const it = signageState.currentWork;
         frameBox.style.borderColor = '#d97706';
-        badgeEl.textContent = `製作事例 ・ ${it.badge || 'WORKS'}`;
-        badgeEl.style.background = '#d97706';
-        imgEl.src = it.img ? (signageState.hasServerApi ? `/api/daio/img?path=${encodeURIComponent(it.img)}` : `https://www.daiomfg.co.jp${it.img}`) : '';
-        imgEl.alt = it.title || '';
-        subEl.textContent = it.client || '';
-        titleEl.textContent = it.title || '';
-        linkEl.href = it.url || 'https://www.daiomfg.co.jp/works/';
+        iframe.src = it.url || 'https://www.daiomfg.co.jp/works/interview96.html';
       } else {
         const it = signageState.currentProduct;
         frameBox.style.borderColor = '#144c8a';
-        badgeEl.textContent = `${it.category || '商品'} ・ view/${it.id}`;
-        badgeEl.style.background = '#144c8a';
-        imgEl.src = it.img ? (signageState.hasServerApi ? `/api/daio/img?path=${encodeURIComponent(it.img)}` : `https://www.daiomfg.co.jp${it.img}`) : '';
-        imgEl.alt = it.title || '';
-        subEl.textContent = it.desc || '';
-        titleEl.textContent = it.title || '';
-        linkEl.href = it.url || 'https://www.daiomfg.co.jp/products/detail/view/1359';
+        iframe.src = it.url || 'https://www.daiomfg.co.jp/products/detail/view/1359';
       }
     };
 
-    const rectCache = {};
+    const handle = signageCSS3D.attach(frameBox, getConfPose(null));
     const state = {
       active: false,
       show(obj, kind) {
         activeKind = kind;
-        setConfTargetFromObj(obj);
+        handle?.setPose(getConfPose(obj));
         syncContent();
         state.active = true;
-        rectCache.vis = null; rectCache.l = rectCache.t = rectCache.w = rectCache.h = -1;
-        frameBox.style.display = 'flex';
-        if (confLastCamera) state.updateProjection(confLastCamera);
+        handle?.show('block');
       },
       hide() {
         state.active = false;
-        frameBox.style.display = 'none';
-        frameBox.style.visibility = 'hidden';
-        rectCache.vis = false;
-      },
-      updateProjection(camera) {
-        if (!state.active || !camera || !confTarget) return;
-        const rect = projectSignageRect2D(world, confTarget.cornersGD, confTarget.centerGD, confNormalGD, camera, { maxDist: 22 });
-        applySignageRect2D(frameBox, rect, rectCache);
+        handle?.hide();
+        iframe.src = 'about:blank';
       },
     };
 
@@ -8318,7 +8310,7 @@ function build3FSouthConferenceRoom(world, solids) {
     randBtn.type = 'button';
     randBtn.textContent = '🎲';
     randBtn.title = 'ランダム切替';
-    randBtn.style.cssText = 'position:absolute;top:6px;right:74px;z-index:20;cursor:pointer;border:1px solid rgba(255,255,255,0.45);border-radius:999px;padding:5px 9px;font:700 12px/1 system-ui,sans-serif;color:#fff;background:rgba(37,99,235,0.88);box-shadow:0 2px 8px rgba(0,0,0,0.4);pointer-events:auto;touch-action:manipulation;';
+    randBtn.style.cssText = 'position:absolute;top:8px;right:88px;z-index:20;cursor:pointer;border:1px solid rgba(255,255,255,0.5);border-radius:999px;padding:7px 11px;font:700 14px/1 system-ui,sans-serif;color:#fff;background:rgba(37,99,235,0.88);box-shadow:0 2px 8px rgba(0,0,0,0.4);pointer-events:auto;touch-action:manipulation;';
     const stopOnly = (ev) => ev.stopPropagation();
     randBtn.addEventListener('pointerdown', stopOnly);
     randBtn.addEventListener('touchstart', stopOnly, { passive: true });
@@ -8329,8 +8321,7 @@ function build3FSouthConferenceRoom(world, solids) {
       syncContent();
     });
     const closeBtn = makeInlineSignageCloseBtn(() => state.hide());
-    frameBox.append(inner, randBtn, closeBtn);
-    document.body.appendChild(frameBox);
+    frameBox.append(iframe, randBtn, closeBtn);
     confInsert = state;
     return confInsert;
   };
@@ -8340,10 +8331,6 @@ function build3FSouthConferenceRoom(world, solids) {
   };
   const closeConfModal = () => { if (confInsert) confInsert.hide(); };
   const isConfModalOpen = () => !!(confInsert && confInsert.active);
-  const updateConfOverlay = (_dt, camera) => {
-    confLastCamera = camera;
-    if (confInsert && confInsert.active) confInsert.updateProjection(camera);
-  };
   // 中央シルバーマウント柱 + 2段クリアガラス棚 + カメラ/STB (大型TV下端に干渉しない高さへ調整)
   const shelfGlassMat = new THREE.MeshStandardMaterial({ color: 0xcbe2de, transparent: true, opacity: 0.44, roughness: 0.10, metalness: 0.35, side: THREE.DoubleSide });
   addBox(12, 28, 124, X0 + 12, 1650, FL + 124, silverMat);
@@ -8523,7 +8510,6 @@ function build3FSouthConferenceRoom(world, solids) {
   return {
     pickables: signagePickables,
     onHit: onConfSignHit,
-    update: updateConfOverlay,
     closeModal: closeConfModal,
     isModalOpen: isConfModalOpen,
   };
@@ -13504,6 +13490,7 @@ async function init() {
     extTrimWhiteMat,
     roughBlackMat: roughBlackMatX,
     extSoffitMat,
+    css3d: signageCSS3D,
   });
 
   // ===== 1F〜3F 吹き抜け室内側の木目茶色統一 (proc:woodwall で既存wood壁と完全同色・同スケール) =====
@@ -17265,6 +17252,7 @@ async function init() {
     }
 
     updateBgmSpatial();
+    signageCSS3D.render(camera);
     if (!glContextLost) renderer.render(scene, camera);
     requestAnimationFrame(tick);
   }
