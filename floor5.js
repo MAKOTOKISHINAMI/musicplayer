@@ -1449,168 +1449,167 @@ export function buildFloor5(ctx) {
     titleImg.src = 'assets/signage_5f/ultimate_kingdom_title.jpg';
   }
 
-  // 4頂点スクリーン座標 -> CSS matrix3d 射影変換 (サイネージ上へ直接 iframe をインサート表示)
-  const computeMatrix3d = (w, h, p0, p1, p2, p3) => {
-    const src = [[0, 0], [w, 0], [0, h], [w, h]];
-    const dst = [p0, p1, p2, p3];
-    const A = [], b = [];
-    for (let i = 0; i < 4; i++) {
-      const [x, y] = src[i], [u, v] = dst[i];
-      A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
-      A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
+  // 3Dサイネージ4頂点 (周回順: TL, TR, BR, BL) -> Safari/iPadでも拡大・崩れゼロの純粋2Dスクリーン矩形投影
+  const _sigTmpW = new THREE.Vector3();
+  const _sigTmpC = new THREE.Vector3();
+  const projectSignageRect2D = (cornersGD, centerGD, normalGD, camera, maxDist = 18) => {
+    if (!camera || !cornersGD || !centerGD) return null;
+    world.updateMatrixWorld();
+    const vw = window.innerWidth || 1, vh = window.innerHeight || 1;
+    const cW = _sigTmpW.copy(centerGD).applyMatrix4(world.matrixWorld);
+    if (camera.position.distanceTo(cW) > maxDist) return null;
+    if (normalGD) {
+      const dx = camera.position.x * 100 - centerGD.x;
+      const dy = camera.position.z * 100 - centerGD.y;
+      const dz = camera.position.y * 100 - centerGD.z;
+      if (dx * normalGD.x + dy * normalGD.y + dz * normalGD.z <= 5) return null;
     }
-    const n = 8;
-    for (let i = 0; i < n; i++) {
-      let maxR = i;
-      for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[maxR][i])) maxR = r;
-      [A[i], A[maxR]] = [A[maxR], A[i]];
-      [b[i], b[maxR]] = [b[maxR], b[i]];
-      const piv = A[i][i];
-      if (Math.abs(piv) < 1e-12) return null;
-      for (let r = i + 1; r < n; r++) {
-        const f = A[r][i] / piv;
-        for (let c = i; c < n; c++) A[r][c] -= f * A[i][c];
-        b[r] -= f * b[i];
+    const camPts = [];
+    for (let i = 0; i < 4; i++) {
+      _sigTmpW.copy(cornersGD[i]).applyMatrix4(world.matrixWorld);
+      _sigTmpC.copy(_sigTmpW).applyMatrix4(camera.matrixWorldInverse);
+      camPts.push(_sigTmpC.clone());
+    }
+    // 近平面 (z <= -0.08) でポリゴンクリップ (大画面TVに近づいて横を向いても破綻しない)
+    const nearZ = -0.08;
+    const clipped = [];
+    for (let i = 0; i < camPts.length; i++) {
+      const a = camPts[i];
+      const b = camPts[(i + 1) % camPts.length];
+      const aIn = a.z <= nearZ;
+      const bIn = b.z <= nearZ;
+      if (aIn) clipped.push(a);
+      if (aIn !== bIn) {
+        const t = (nearZ - a.z) / (b.z - a.z);
+        clipped.push(new THREE.Vector3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, nearZ));
       }
     }
-    const sol = new Array(n).fill(0);
-    for (let i = n - 1; i >= 0; i--) {
-      let s = b[i];
-      for (let c = i + 1; c < n; c++) s -= A[i][c] * sol[c];
-      sol[i] = s / A[i][i];
+    if (clipped.length < 3) return null;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const p of clipped) {
+      p.applyMatrix4(camera.projectionMatrix);
+      const sx = (p.x * 0.5 + 0.5) * vw;
+      const sy = (-p.y * 0.5 + 0.5) * vh;
+      if (sx < minX) minX = sx;
+      if (sx > maxX) maxX = sx;
+      if (sy < minY) minY = sy;
+      if (sy > maxY) maxY = sy;
     }
-    const [a, b1, c, d, e, f, g1, h1] = sol;
-    return `matrix3d(${a},${d},0,${g1},${b1},${e},0,${h1},0,0,1,0,${c},${f},0,1)`;
+    const pad = 4;
+    const left = Math.max(pad, Math.min(vw - pad, minX));
+    const top = Math.max(pad, Math.min(vh - pad, minY));
+    const right = Math.max(pad, Math.min(vw - pad, maxX));
+    const bottom = Math.max(pad, Math.min(vh - pad, maxY));
+    const width = right - left;
+    const height = bottom - top;
+    if (width < 36 || height < 28) return null;
+    return { left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height) };
+  };
+  const applySignageRect = (frameBox, rect, cache) => {
+    if (!rect) {
+      if (cache.vis !== false) {
+        frameBox.style.visibility = 'hidden';
+        frameBox.style.pointerEvents = 'none';
+        cache.vis = false;
+      }
+      return;
+    }
+    if (cache.vis !== true) {
+      frameBox.style.visibility = 'visible';
+      frameBox.style.pointerEvents = 'auto';
+      cache.vis = true;
+    }
+    if (cache.l !== rect.left || cache.t !== rect.top || cache.w !== rect.width || cache.h !== rect.height) {
+      frameBox.style.left = `${rect.left}px`;
+      frameBox.style.top = `${rect.top}px`;
+      frameBox.style.width = `${rect.width}px`;
+      frameBox.style.height = `${rect.height}px`;
+      cache.l = rect.left; cache.t = rect.top; cache.w = rect.width; cache.h = rect.height;
+    }
+  };
+  const makeInlineCloseBtn = (onClose) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = '✕ 終了';
+    btn.setAttribute('aria-label', '終了');
+    btn.style.cssText = 'position:absolute;top:6px;right:6px;z-index:20;cursor:pointer;border:1px solid rgba(255,255,255,0.45);border-radius:999px;padding:5px 11px;font:700 12px/1 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(15,23,42,0.84);box-shadow:0 2px 10px rgba(0,0,0,0.45);pointer-events:auto;touch-action:manipulation;';
+    const stopOnly = (ev) => ev.stopPropagation();
+    btn.addEventListener('pointerdown', stopOnly);
+    btn.addEventListener('touchstart', stopOnly, { passive: true });
+    btn.addEventListener('click', (ev) => { ev.stopPropagation(); onClose(); });
+    return btn;
+  };
+  const stopBubbleInside = (el) => {
+    el.setAttribute('data-signage-overlay', '1');
+    const stopOnly = (ev) => ev.stopPropagation();
+    el.addEventListener('pointerdown', stopOnly);
+    el.addEventListener('touchstart', stopOnly, { passive: true });
+    el.addEventListener('click', stopOnly);
   };
 
-  // 5F ゲームサイネージのインサート起動コントローラ (タップで 3D サイネージ画面上にそのままゲームを埋め込み起動)
+  // 5F ゲームサイネージの直接インサート起動コントローラ (サイネージ内表示一択・終了ボタンのみ内包)
+  const gameTvCenterGD = new THREE.Vector3(-2859.6, tv5Y, tv5Z);
+  const gameTvNormalGD = new THREE.Vector3(1, 0, 0);
   const gameTvCornersGD = [
     new THREE.Vector3(-2859.6, tv5Y + tv5ScreenW / 2, tv5Z + tv5ScreenH / 2), // Top-Left
     new THREE.Vector3(-2859.6, tv5Y - tv5ScreenW / 2, tv5Z + tv5ScreenH / 2), // Top-Right
-    new THREE.Vector3(-2859.6, tv5Y + tv5ScreenW / 2, tv5Z - tv5ScreenH / 2), // Bottom-Left
     new THREE.Vector3(-2859.6, tv5Y - tv5ScreenW / 2, tv5Z - tv5ScreenH / 2), // Bottom-Right
+    new THREE.Vector3(-2859.6, tv5Y + tv5ScreenW / 2, tv5Z - tv5ScreenH / 2), // Bottom-Left
   ];
-  const gameTvTmpW = new THREE.Vector3();
-  const gameTvTmpC = new THREE.Vector3();
-  const GAME_VW = 960, GAME_VH = 540;
   let gameInsert = null;
+  let lastCamera5F = null;
   const ensureGameInsert = () => {
     if (gameInsert || typeof document === 'undefined') return gameInsert;
-    const host = document.createElement('div');
-    host.style.cssText = 'position:fixed;inset:0;z-index:22;pointer-events:none;display:none;overflow:hidden;';
-
     const frameBox = document.createElement('div');
-    frameBox.style.cssText = `position:absolute;left:0;top:0;width:${GAME_VW}px;height:${GAME_VH}px;transform-origin:0 0;background:#05060a;pointer-events:auto;box-shadow:0 0 24px rgba(0,0,0,0.6);border:2px solid rgba(250,204,21,0.55);overflow:hidden;`;
+    frameBox.style.cssText = 'position:fixed;z-index:22;display:none;visibility:hidden;background:#05060a;box-shadow:0 0 20px rgba(0,0,0,0.55);border:2px solid rgba(250,204,21,0.6);overflow:hidden;box-sizing:border-box;';
+    stopBubbleInside(frameBox);
+
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'width:100%;height:100%;border:none;display:block;background:#05060a;';
     iframe.setAttribute('allow', 'fullscreen; gamepad; autoplay; clipboard-read; clipboard-write');
     iframe.setAttribute('allowfullscreen', 'true');
-    frameBox.appendChild(iframe);
-
-    const bar = document.createElement('div');
-    bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(11,18,32,0.92);border:1px solid rgba(250,204,21,0.45);box-shadow:0 10px 30px rgba(0,0,0,0.55);pointer-events:auto;color:#f8fafc;font:700 13px system-ui,-apple-system,sans-serif;flex-wrap:wrap;justify-content:center;max-width:94vw;';
-    const lbl = document.createElement('span');
-    lbl.textContent = '🎮 アルティメットキングダム（サイネージ上で起動中）';
-    lbl.style.color = '#fde68a';
-    const mkBtn = (text, bg) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = text;
-      b.style.cssText = `cursor:pointer;border:none;border-radius:999px;padding:6px 12px;font:700 12px system-ui,sans-serif;color:#fff;background:${bg};`;
-      return b;
-    };
-    const expandBtn = mkBtn('拡大表示', '#2563eb');
-    const openTabBtn = mkBtn('別タブで開く ↗', '#0284c7');
-    const closeBtn = mkBtn('終了 (Esc)', '#475569');
-    bar.append(lbl, expandBtn, openTabBtn, closeBtn);
-    host.append(frameBox, bar);
-    document.body.appendChild(host);
-
+    const rectCache = {};
     const state = {
       active: false,
-      expanded: false,
-      host,
       frameBox,
       iframe,
-      applyExpandedStyle() {
-        if (state.expanded) {
-          host.style.background = 'rgba(6,10,20,0.82)';
-          host.style.pointerEvents = 'auto';
-          frameBox.style.left = '50%';
-          frameBox.style.top = '48%';
-          frameBox.style.width = 'min(960px,94vw)';
-          frameBox.style.height = 'min(580px,78vh)';
-          frameBox.style.transform = 'translate(-50%,-50%)';
-          frameBox.style.borderRadius = '12px';
-          frameBox.style.visibility = 'visible';
-          expandBtn.textContent = 'サイネージ表示へ戻す';
-        } else {
-          host.style.background = 'transparent';
-          host.style.pointerEvents = 'none';
-          frameBox.style.left = '0';
-          frameBox.style.top = '0';
-          frameBox.style.width = `${GAME_VW}px`;
-          frameBox.style.height = `${GAME_VH}px`;
-          frameBox.style.borderRadius = '0';
-          expandBtn.textContent = '拡大表示';
-        }
-      },
       start() {
         try { document.exitPointerLock?.(); } catch {}
         if (!state.active) {
           iframe.src = GAME5F_EMBED_URL;
           state.active = true;
         }
-        state.expanded = false;
-        state.applyExpandedStyle();
-        host.style.display = 'block';
+        rectCache.vis = null; rectCache.l = rectCache.t = rectCache.w = rectCache.h = -1;
+        frameBox.style.display = 'block';
+        if (lastCamera5F) state.updateProjection(lastCamera5F);
       },
       stop() {
         state.active = false;
-        state.expanded = false;
-        host.style.display = 'none';
+        frameBox.style.display = 'none';
+        frameBox.style.visibility = 'hidden';
+        rectCache.vis = false;
         iframe.src = 'about:blank';
       },
       updateProjection(camera) {
-        if (!state.active || state.expanded || !camera) return;
-        world.updateMatrixWorld();
-        const vw = window.innerWidth || 1, vh = window.innerHeight || 1;
-        // カメラが 5F TV の正面(+X側)かつ 14m 以内にいるか判定
-        const camDist = Math.hypot(camera.position.x - (-28.596), camera.position.z - (tv5Y / 100), camera.position.y - (tv5Z / 100));
-        if (camera.position.x <= -28.55 || camDist > 14) {
-          frameBox.style.visibility = 'hidden';
-          return;
-        }
-        const pts = [];
-        for (let i = 0; i < 4; i++) {
-          gameTvTmpW.copy(gameTvCornersGD[i]).applyMatrix4(world.matrixWorld);
-          gameTvTmpC.copy(gameTvTmpW).applyMatrix4(camera.matrixWorldInverse);
-          if (gameTvTmpC.z >= -0.05) {
-            frameBox.style.visibility = 'hidden';
-            return;
-          }
-          gameTvTmpW.project(camera);
-          pts.push([(gameTvTmpW.x * 0.5 + 0.5) * vw, (-gameTvTmpW.y * 0.5 + 0.5) * vh]);
-        }
-        const m3d = computeMatrix3d(GAME_VW, GAME_VH, pts[0], pts[1], pts[2], pts[3]);
-        if (!m3d) {
-          frameBox.style.visibility = 'hidden';
-          return;
-        }
-        frameBox.style.visibility = 'visible';
-        frameBox.style.transform = m3d;
+        if (!state.active || !camera) return;
+        const rect = projectSignageRect2D(gameTvCornersGD, gameTvCenterGD, gameTvNormalGD, camera, 18);
+        applySignageRect(frameBox, rect, rectCache);
       },
     };
-    expandBtn.onclick = () => { state.expanded = !state.expanded; state.applyExpandedStyle(); };
-    openTabBtn.onclick = () => window.open(GAME5F_URL, '_blank', 'noopener');
-    closeBtn.onclick = () => state.stop();
-    host.addEventListener('click', (e) => { if (state.expanded && e.target === host) state.stop(); });
+    const closeBtn = makeInlineCloseBtn(() => state.stop());
+    frameBox.append(iframe, closeBtn);
+    document.body.appendChild(frameBox);
     gameInsert = state;
     return gameInsert;
   };
-  const openGameModal = () => { ensureGameInsert()?.start(); };
+  const openGameModal = () => {
+    closeYtModal();
+    closeEvYtModal();
+    ensureGameInsert()?.start();
+  };
   const closeGameModal = () => { if (gameInsert) gameInsert.stop(); };
   const isGameModalOpen = () => !!(gameInsert && gameInsert.active);
+  void GAME5F_URL;
   // ガラス棚 & Switch本体(赤青ジョイコン) — 拡大TV直下へ中央合わせ
   addBox(24, 62, 3, -2862, tv5Y, Z0 + 206, glassMat);
   addBox(8, 22, 14, -2862, tv5Y, Z0 + 214, blackMetalMat);
@@ -1952,124 +1951,77 @@ export function buildFloor5(ctx) {
   }
   drawEvYtCard(evYtCurIdx);
 
-  // 5F EV横 YouTube サイネージ内 3D インサート再生コントローラ (北向き視線 -Y: 左=-X, 右=+X, 上=+Z, 下=-Z)
+  // 5F EV横 YouTube サイネージ内 直接再生コントローラ (純粋2D投影・終了ボタンのみ内包)
+  const evYtCenterGD = new THREE.Vector3(evYtX, evYtY, evYtZ);
+  const evYtNormalGD = new THREE.Vector3(0, 1, 0);
   const evYtCornersGD = [
     new THREE.Vector3(evYtX - evYtW / 2, evYtY, evYtZ + evYtH / 2), // Top-Left
     new THREE.Vector3(evYtX + evYtW / 2, evYtY, evYtZ + evYtH / 2), // Top-Right
-    new THREE.Vector3(evYtX - evYtW / 2, evYtY, evYtZ - evYtH / 2), // Bottom-Left
     new THREE.Vector3(evYtX + evYtW / 2, evYtY, evYtZ - evYtH / 2), // Bottom-Right
+    new THREE.Vector3(evYtX - evYtW / 2, evYtY, evYtZ - evYtH / 2), // Bottom-Left
   ];
-  const EV_YT_VW = 480, EV_YT_VH = 680;
   let evYtInsert = null;
   const ensureEvYtInsert = () => {
     if (evYtInsert || typeof document === 'undefined') return evYtInsert;
-    const host = document.createElement('div');
-    host.style.cssText = 'position:fixed;inset:0;z-index:22;pointer-events:none;display:none;overflow:hidden;';
     const frameBox = document.createElement('div');
-    frameBox.style.cssText = `position:absolute;left:0;top:0;width:${EV_YT_VW}px;height:${EV_YT_VH}px;transform-origin:0 0;background:#05070c;pointer-events:auto;box-shadow:0 0 20px rgba(0,0,0,0.6);border:2px solid rgba(244,63,94,0.65);overflow:hidden;display:flex;flex-direction:column;`;
+    frameBox.style.cssText = 'position:fixed;z-index:22;display:none;visibility:hidden;background:#05070c;box-shadow:0 0 20px rgba(0,0,0,0.55);border:2px solid rgba(244,63,94,0.65);overflow:hidden;box-sizing:border-box;';
+    stopBubbleInside(frameBox);
+
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'width:100%;height:100%;border:none;display:block;background:#000;';
     iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen');
     iframe.setAttribute('allowfullscreen', 'true');
     iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-    frameBox.appendChild(iframe);
 
-    const bar = document.createElement('div');
-    bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(11,18,32,0.92);border:1px solid rgba(244,63,94,0.5);box-shadow:0 10px 30px rgba(0,0,0,0.55);pointer-events:auto;color:#f8fafc;font:700 13px system-ui,-apple-system,sans-serif;flex-wrap:wrap;justify-content:center;max-width:94vw;';
-    const lbl = document.createElement('span');
-    lbl.style.color = '#fda4af';
-    const mkBtn = (text, bg) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = text;
-      b.style.cssText = `cursor:pointer;border:none;border-radius:999px;padding:6px 12px;font:700 12px system-ui,sans-serif;color:#fff;background:${bg};`;
-      return b;
-    };
-    const nextBtn = mkBtn('🎲 次の動画', '#7c3aed');
-    const expandBtn = mkBtn('拡大表示', '#2563eb');
-    const openTabBtn = mkBtn('YouTubeで開く ↗', '#dc2626');
-    const closeBtn = mkBtn('終了 (Esc)', '#475569');
-    bar.append(lbl, nextBtn, expandBtn, openTabBtn, closeBtn);
-    host.append(frameBox, bar);
-    document.body.appendChild(host);
-
+    const rectCache = {};
     const state = {
       active: false,
-      expanded: false,
       loadVideo(idx) {
         const vid = EV5_YT_VIDEOS[idx];
-        lbl.textContent = `▶ ${vid.title}（サイネージ再生中）`;
         iframe.src = `https://www.youtube.com/embed/${vid.id}?autoplay=1&playsinline=1&rel=0`;
-      },
-      applyExpandedStyle() {
-        if (state.expanded) {
-          host.style.background = 'rgba(6,10,20,0.82)';
-          host.style.pointerEvents = 'auto';
-          frameBox.style.left = '50%';
-          frameBox.style.top = '48%';
-          frameBox.style.width = 'min(960px,94vw)';
-          frameBox.style.height = 'min(560px,76vh)';
-          frameBox.style.transform = 'translate(-50%,-50%)';
-          frameBox.style.borderRadius = '12px';
-          frameBox.style.visibility = 'visible';
-          expandBtn.textContent = 'サイネージ表示へ戻す';
-        } else {
-          host.style.background = 'transparent';
-          host.style.pointerEvents = 'none';
-          frameBox.style.left = '0';
-          frameBox.style.top = '0';
-          frameBox.style.width = `${EV_YT_VW}px`;
-          frameBox.style.height = `${EV_YT_VH}px`;
-          frameBox.style.borderRadius = '0';
-          expandBtn.textContent = '拡大表示';
-        }
       },
       start() {
         try { document.exitPointerLock?.(); } catch {}
         state.active = true;
-        state.expanded = false;
         state.loadVideo(evYtCurIdx);
-        state.applyExpandedStyle();
-        host.style.display = 'block';
+        rectCache.vis = null; rectCache.l = rectCache.t = rectCache.w = rectCache.h = -1;
+        frameBox.style.display = 'block';
+        if (lastCamera5F) state.updateProjection(lastCamera5F);
       },
       stop() {
         state.active = false;
-        state.expanded = false;
-        host.style.display = 'none';
+        frameBox.style.display = 'none';
+        frameBox.style.visibility = 'hidden';
+        rectCache.vis = false;
         iframe.src = 'about:blank';
       },
       updateProjection(camera) {
-        if (!state.active || state.expanded || !camera) return;
-        world.updateMatrixWorld();
-        const vw = window.innerWidth || 1, vh = window.innerHeight || 1;
-        const camDist = Math.hypot(camera.position.x - (evYtX / 100), camera.position.z - (evYtY / 100), camera.position.y - (evYtZ / 100));
-        if (camera.position.z <= evYtY / 100 + 0.05 || camDist > 12) {
-          frameBox.style.visibility = 'hidden';
-          return;
-        }
-        const pts = [];
-        for (let i = 0; i < 4; i++) {
-          gameTvTmpW.copy(evYtCornersGD[i]).applyMatrix4(world.matrixWorld);
-          gameTvTmpC.copy(gameTvTmpW).applyMatrix4(camera.matrixWorldInverse);
-          if (gameTvTmpC.z >= -0.05) { frameBox.style.visibility = 'hidden'; return; }
-          gameTvTmpW.project(camera);
-          pts.push([(gameTvTmpW.x * 0.5 + 0.5) * vw, (-gameTvTmpW.y * 0.5 + 0.5) * vh]);
-        }
-        const m3d = computeMatrix3d(EV_YT_VW, EV_YT_VH, pts[0], pts[1], pts[2], pts[3]);
-        if (!m3d) { frameBox.style.visibility = 'hidden'; return; }
-        frameBox.style.visibility = 'visible';
-        frameBox.style.transform = m3d;
+        if (!state.active || !camera) return;
+        const rect = projectSignageRect2D(evYtCornersGD, evYtCenterGD, evYtNormalGD, camera, 15);
+        applySignageRect(frameBox, rect, rectCache);
       },
     };
-    nextBtn.onclick = () => state.loadVideo(pickNextEvYtRandom());
-    expandBtn.onclick = () => { state.expanded = !state.expanded; state.applyExpandedStyle(); };
-    openTabBtn.onclick = () => window.open(EV5_YT_VIDEOS[evYtCurIdx].url, '_blank', 'noopener');
-    closeBtn.onclick = () => state.stop();
-    host.addEventListener('click', (e) => { if (state.expanded && e.target === host) state.stop(); });
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.textContent = '🎲';
+    nextBtn.title = '次の動画';
+    nextBtn.setAttribute('aria-label', '次の動画');
+    nextBtn.style.cssText = 'position:absolute;top:6px;right:74px;z-index:20;cursor:pointer;border:1px solid rgba(255,255,255,0.45);border-radius:999px;padding:5px 9px;font:700 12px/1 system-ui,sans-serif;color:#fff;background:rgba(124,58,237,0.86);box-shadow:0 2px 8px rgba(0,0,0,0.4);pointer-events:auto;touch-action:manipulation;';
+    const stopOnly = (ev) => ev.stopPropagation();
+    nextBtn.addEventListener('pointerdown', stopOnly);
+    nextBtn.addEventListener('touchstart', stopOnly, { passive: true });
+    nextBtn.addEventListener('click', (ev) => { ev.stopPropagation(); state.loadVideo(pickNextEvYtRandom()); });
+    const closeBtn = makeInlineCloseBtn(() => state.stop());
+    frameBox.append(iframe, nextBtn, closeBtn);
+    document.body.appendChild(frameBox);
     evYtInsert = state;
     return evYtInsert;
   };
-  const openEvYtModal = () => { ensureEvYtInsert()?.start(); };
+  const openEvYtModal = () => {
+    closeGameModal();
+    closeYtModal();
+    ensureEvYtInsert()?.start();
+  };
   const closeEvYtModal = () => { if (evYtInsert) evYtInsert.stop(); };
   const isEvYtModalOpen = () => !!(evYtInsert && evYtInsert.active);
 
@@ -2336,12 +2288,12 @@ export function buildFloor5(ctx) {
   addBox(220, 140, 4, -2550, 920, Z0 + 9, new THREE.MeshStandardMaterial({ color: 0x222933, roughness: 0.9 }));
   addBox(220, 140, 4, -3150, 1040, Z0 + 9, new THREE.MeshStandardMaterial({ color: 0x222933, roughness: 0.9 }));
   addBox(48, 220, 90, -3520, 860, Z0 + 45, blackMetalMat);
-  // 5F トレーニングルーム西壁サイネージ (YouTube: https://youtu.be/VqhG-txgk4U / 高め配置 Z0+285・自発光・サイネージ内再生)
+  // 5F トレーニングルーム西壁サイネージ (YouTube: https://youtu.be/VqhG-txgk4U / 2倍サイズ・西壁中央上部・自発光・サイネージ内直接再生)
   const YT5F_ID = 'VqhG-txgk4U';
   const YT5F_WATCH_URL = 'https://youtu.be/VqhG-txgk4U?si=4zN3Z8bL-l6g3K91';
   const YT5F_EMBED_URL = `https://www.youtube.com/embed/${YT5F_ID}?autoplay=1&playsinline=1&rel=0`;
-  const yt5X = -3541.5, yt5Y = 1140, yt5Z = Z0 + 285, yt5W = 252, yt5H = 146;
-  addBox(10, 266, 162, -3548, yt5Y, yt5Z, blackMetalMat);
+  const yt5X = -3541.5, yt5Y = (trY0 + trY1) / 2, yt5Z = Z0 + 291, yt5W = 504, yt5H = 292;
+  addBox(10, yt5W + 18, yt5H + 18, -3548, yt5Y, yt5Z, blackMetalMat);
   const ytTvCv = document.createElement('canvas');
   ytTvCv.width = 960;
   ytTvCv.height = 540;
@@ -2421,122 +2373,68 @@ export function buildFloor5(ctx) {
     tImg.src = `assets/signage_5f/yt_${YT5F_ID}.jpg`;
   }
 
-  // 5F トレーニングルーム YouTube サイネージ内 3D インサート再生コントローラ
+  // 5F トレーニングルーム YouTube サイネージ内 直接再生コントローラ (純粋2D投影・終了ボタンのみ内包)
+  const ytTvCenterGD = new THREE.Vector3(yt5X, yt5Y, yt5Z);
+  const ytTvNormalGD = new THREE.Vector3(1, 0, 0);
   const ytTvCornersGD = [
     new THREE.Vector3(yt5X, yt5Y + yt5W / 2, yt5Z + yt5H / 2), // Top-Left
     new THREE.Vector3(yt5X, yt5Y - yt5W / 2, yt5Z + yt5H / 2), // Top-Right
-    new THREE.Vector3(yt5X, yt5Y + yt5W / 2, yt5Z - yt5H / 2), // Bottom-Left
     new THREE.Vector3(yt5X, yt5Y - yt5W / 2, yt5Z - yt5H / 2), // Bottom-Right
+    new THREE.Vector3(yt5X, yt5Y + yt5W / 2, yt5Z - yt5H / 2), // Bottom-Left
   ];
-  const YT_VW = 960, YT_VH = 540;
   let ytInsert = null;
   const ensureYtInsert = () => {
     if (ytInsert || typeof document === 'undefined') return ytInsert;
-    const host = document.createElement('div');
-    host.style.cssText = 'position:fixed;inset:0;z-index:22;pointer-events:none;display:none;overflow:hidden;';
     const frameBox = document.createElement('div');
-    frameBox.style.cssText = `position:absolute;left:0;top:0;width:${YT_VW}px;height:${YT_VH}px;transform-origin:0 0;background:#000;pointer-events:auto;box-shadow:0 0 24px rgba(0,0,0,0.65);border:2px solid rgba(239,68,68,0.65);overflow:hidden;`;
+    frameBox.style.cssText = 'position:fixed;z-index:22;display:none;visibility:hidden;background:#000;box-shadow:0 0 22px rgba(0,0,0,0.6);border:2px solid rgba(239,68,68,0.65);overflow:hidden;box-sizing:border-box;';
+    stopBubbleInside(frameBox);
+
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'width:100%;height:100%;border:none;display:block;background:#000;';
     iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen');
     iframe.setAttribute('allowfullscreen', 'true');
     iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-    frameBox.appendChild(iframe);
 
-    const bar = document.createElement('div');
-    bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(11,18,32,0.92);border:1px solid rgba(239,68,68,0.5);box-shadow:0 10px 30px rgba(0,0,0,0.55);pointer-events:auto;color:#f8fafc;font:700 13px system-ui,-apple-system,sans-serif;flex-wrap:wrap;justify-content:center;max-width:94vw;';
-    const lbl = document.createElement('span');
-    lbl.textContent = '▶ 大王製作所「新社屋案内」（サイネージ内で再生中）';
-    lbl.style.color = '#fca5a5';
-    const mkBtn = (text, bg) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = text;
-      b.style.cssText = `cursor:pointer;border:none;border-radius:999px;padding:6px 12px;font:700 12px system-ui,sans-serif;color:#fff;background:${bg};`;
-      return b;
-    };
-    const expandBtn = mkBtn('拡大表示', '#2563eb');
-    const openTabBtn = mkBtn('YouTubeで開く ↗', '#dc2626');
-    const closeBtn = mkBtn('終了 (Esc)', '#475569');
-    bar.append(lbl, expandBtn, openTabBtn, closeBtn);
-    host.append(frameBox, bar);
-    document.body.appendChild(host);
-
+    const rectCache = {};
     const state = {
       active: false,
-      expanded: false,
-      applyExpandedStyle() {
-        if (state.expanded) {
-          host.style.background = 'rgba(6,10,20,0.82)';
-          host.style.pointerEvents = 'auto';
-          frameBox.style.left = '50%';
-          frameBox.style.top = '48%';
-          frameBox.style.width = 'min(960px,94vw)';
-          frameBox.style.height = 'min(560px,76vh)';
-          frameBox.style.transform = 'translate(-50%,-50%)';
-          frameBox.style.borderRadius = '12px';
-          frameBox.style.visibility = 'visible';
-          expandBtn.textContent = 'サイネージ表示へ戻す';
-        } else {
-          host.style.background = 'transparent';
-          host.style.pointerEvents = 'none';
-          frameBox.style.left = '0';
-          frameBox.style.top = '0';
-          frameBox.style.width = `${YT_VW}px`;
-          frameBox.style.height = `${YT_VH}px`;
-          frameBox.style.borderRadius = '0';
-          expandBtn.textContent = '拡大表示';
-        }
-      },
       start() {
         try { document.exitPointerLock?.(); } catch {}
         if (!state.active) {
           iframe.src = YT5F_EMBED_URL;
           state.active = true;
         }
-        state.expanded = false;
-        state.applyExpandedStyle();
-        host.style.display = 'block';
+        rectCache.vis = null; rectCache.l = rectCache.t = rectCache.w = rectCache.h = -1;
+        frameBox.style.display = 'block';
+        if (lastCamera5F) state.updateProjection(lastCamera5F);
       },
       stop() {
         state.active = false;
-        state.expanded = false;
-        host.style.display = 'none';
+        frameBox.style.display = 'none';
+        frameBox.style.visibility = 'hidden';
+        rectCache.vis = false;
         iframe.src = 'about:blank';
       },
       updateProjection(camera) {
-        if (!state.active || state.expanded || !camera) return;
-        world.updateMatrixWorld();
-        const vw = window.innerWidth || 1, vh = window.innerHeight || 1;
-        const camDist = Math.hypot(camera.position.x - (yt5X / 100), camera.position.z - (yt5Y / 100), camera.position.y - (yt5Z / 100));
-        if (camera.position.x <= yt5X / 100 + 0.05 || camDist > 14) {
-          frameBox.style.visibility = 'hidden';
-          return;
-        }
-        const pts = [];
-        for (let i = 0; i < 4; i++) {
-          gameTvTmpW.copy(ytTvCornersGD[i]).applyMatrix4(world.matrixWorld);
-          gameTvTmpC.copy(gameTvTmpW).applyMatrix4(camera.matrixWorldInverse);
-          if (gameTvTmpC.z >= -0.05) { frameBox.style.visibility = 'hidden'; return; }
-          gameTvTmpW.project(camera);
-          pts.push([(gameTvTmpW.x * 0.5 + 0.5) * vw, (-gameTvTmpW.y * 0.5 + 0.5) * vh]);
-        }
-        const m3d = computeMatrix3d(YT_VW, YT_VH, pts[0], pts[1], pts[2], pts[3]);
-        if (!m3d) { frameBox.style.visibility = 'hidden'; return; }
-        frameBox.style.visibility = 'visible';
-        frameBox.style.transform = m3d;
+        if (!state.active || !camera) return;
+        const rect = projectSignageRect2D(ytTvCornersGD, ytTvCenterGD, ytTvNormalGD, camera, 22);
+        applySignageRect(frameBox, rect, rectCache);
       },
     };
-    expandBtn.onclick = () => { state.expanded = !state.expanded; state.applyExpandedStyle(); };
-    openTabBtn.onclick = () => window.open(YT5F_WATCH_URL, '_blank', 'noopener');
-    closeBtn.onclick = () => state.stop();
-    host.addEventListener('click', (e) => { if (state.expanded && e.target === host) state.stop(); });
+    const closeBtn = makeInlineCloseBtn(() => state.stop());
+    frameBox.append(iframe, closeBtn);
+    document.body.appendChild(frameBox);
     ytInsert = state;
     return ytInsert;
   };
-  const openYtModal = () => { ensureYtInsert()?.start(); };
+  const openYtModal = () => {
+    closeGameModal();
+    closeEvYtModal();
+    ensureYtInsert()?.start();
+  };
   const closeYtModal = () => { if (ytInsert) ytInsert.stop(); };
   const isYtModalOpen = () => !!(ytInsert && ytInsert.active);
+  void YT5F_WATCH_URL;
 
   // =========================================================================
   // 7) 真っ直ぐ繋がる南テラス窓壁 (y=1220, x:-2220..200: トレーニングルーム〜太くした白壁カベ)
@@ -2795,6 +2693,7 @@ export function buildFloor5(ctx) {
       if (ctrl) ctrl.toggle();
     },
     update(dt, camera) {
+      lastCamera5F = camera;
       for (const d of animDoors) d.update(dt);
       if (gameInsert && gameInsert.active) {
         gameInsert.updateProjection(camera);
@@ -2814,6 +2713,7 @@ export function buildFloor5(ctx) {
       }
     },
     isModalOpen: () => isGameModalOpen() || isYtModalOpen() || isEvYtModalOpen(),
+    isGameActive: () => isGameModalOpen(),
     closeModal: () => { closeGameModal(); closeYtModal(); closeEvYtModal(); },
   };
 }

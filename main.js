@@ -11,7 +11,117 @@ import {
 } from './gd.js?v=45';
 import { createDrawers, createDoors, createElevator, drawerRuns } from './interact.js?v=49';
 import { buildProps, SOLID_PROP } from './props.js?v=45';
-import { buildFloor5 } from './floor5.js?v=25';
+import { buildFloor5 } from './floor5.js?v=26';
+
+// 3Dサイネージ用 純粋2Dスクリーン矩形投影ヘルパー (Safari/iPadのmatrix3d拡大・タップ不能バグ回避)
+const _mainSigTmpW = new THREE.Vector3();
+const _mainSigTmpC = new THREE.Vector3();
+function projectSignageRect2D(world, cornersGD, centerGD, normalGD, camera, opts = {}) {
+  if (!world || !camera || !cornersGD || !centerGD) return null;
+  const maxDist = opts.maxDist || 18;
+  world.updateMatrixWorld();
+  const vw = window.innerWidth || 1, vh = window.innerHeight || 1;
+  const cW = _mainSigTmpW.copy(centerGD).applyMatrix4(world.matrixWorld);
+  if (camera.position.distanceTo(cW) > maxDist) return null;
+  if (normalGD) {
+    const dx = camera.position.x * 100 - centerGD.x;
+    const dy = camera.position.z * 100 - centerGD.y;
+    const dz = camera.position.y * 100 - centerGD.z;
+    if (dx * normalGD.x + dy * normalGD.y + dz * normalGD.z <= 5) return null;
+  }
+  const camPts = [];
+  for (let i = 0; i < 4; i++) {
+    _mainSigTmpW.copy(cornersGD[i]).applyMatrix4(world.matrixWorld);
+    _mainSigTmpC.copy(_mainSigTmpW).applyMatrix4(camera.matrixWorldInverse);
+    camPts.push(_mainSigTmpC.clone());
+  }
+  const nearZ = -0.08;
+  const clipped = [];
+  for (let i = 0; i < camPts.length; i++) {
+    const a = camPts[i];
+    const b = camPts[(i + 1) % camPts.length];
+    const aIn = a.z <= nearZ;
+    const bIn = b.z <= nearZ;
+    if (aIn) clipped.push(a);
+    if (aIn !== bIn) {
+      const t = (nearZ - a.z) / (b.z - a.z);
+      clipped.push(new THREE.Vector3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, nearZ));
+    }
+  }
+  if (clipped.length < 3) return null;
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const p of clipped) {
+    p.applyMatrix4(camera.projectionMatrix);
+    const sx = (p.x * 0.5 + 0.5) * vw;
+    const sy = (-p.y * 0.5 + 0.5) * vh;
+    if (sx < minX) minX = sx;
+    if (sx > maxX) maxX = sx;
+    if (sy < minY) minY = sy;
+    if (sy > maxY) maxY = sy;
+  }
+  const pad = 4;
+  let left = Math.max(pad, Math.min(vw - pad, minX));
+  let top = Math.max(pad, Math.min(vh - pad, minY));
+  let right = Math.max(pad, Math.min(vw - pad, maxX));
+  let bottom = Math.max(pad, Math.min(vh - pad, maxY));
+  let width = right - left;
+  let height = bottom - top;
+  if (width < 28 || height < 22) return null;
+  if (opts.minW && width < opts.minW) {
+    const cx = (left + right) / 2;
+    const w = Math.min(opts.minW, vw - pad * 2);
+    left = Math.max(pad, Math.min(vw - pad - w, cx - w / 2));
+    width = w;
+  }
+  if (opts.minH && height < opts.minH) {
+    const cy = (top + bottom) / 2;
+    const h = Math.min(opts.minH, vh - pad * 2);
+    top = Math.max(pad, Math.min(vh - pad - h, cy - h / 2));
+    height = h;
+  }
+  return { left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height) };
+}
+function applySignageRect2D(frameBox, rect, cache) {
+  if (!rect) {
+    if (cache.vis !== false) {
+      frameBox.style.visibility = 'hidden';
+      frameBox.style.pointerEvents = 'none';
+      cache.vis = false;
+    }
+    return;
+  }
+  if (cache.vis !== true) {
+    frameBox.style.visibility = 'visible';
+    frameBox.style.pointerEvents = 'auto';
+    cache.vis = true;
+  }
+  if (cache.l !== rect.left || cache.t !== rect.top || cache.w !== rect.width || cache.h !== rect.height) {
+    frameBox.style.left = `${rect.left}px`;
+    frameBox.style.top = `${rect.top}px`;
+    frameBox.style.width = `${rect.width}px`;
+    frameBox.style.height = `${rect.height}px`;
+    cache.l = rect.left; cache.t = rect.top; cache.w = rect.width; cache.h = rect.height;
+  }
+}
+function attachSignageOverlayGuards(el) {
+  el.setAttribute('data-signage-overlay', '1');
+  const stopOnly = (ev) => ev.stopPropagation();
+  el.addEventListener('pointerdown', stopOnly);
+  el.addEventListener('touchstart', stopOnly, { passive: true });
+  el.addEventListener('click', stopOnly);
+}
+function makeInlineSignageCloseBtn(onClose) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.textContent = '✕ 終了';
+  btn.setAttribute('aria-label', '終了');
+  btn.style.cssText = 'position:absolute;top:6px;right:6px;z-index:20;cursor:pointer;border:1px solid rgba(255,255,255,0.45);border-radius:999px;padding:5px 11px;font:700 12px/1 system-ui,-apple-system,sans-serif;color:#fff;background:rgba(15,23,42,0.84);box-shadow:0 2px 10px rgba(0,0,0,0.45);pointer-events:auto;touch-action:manipulation;';
+  const stopOnly = (ev) => ev.stopPropagation();
+  btn.addEventListener('pointerdown', stopOnly);
+  btn.addEventListener('touchstart', stopOnly, { passive: true });
+  btn.addEventListener('click', (ev) => { ev.stopPropagation(); onClose(); });
+  return btn;
+}
 
 const GROUND_1F = -490;
 const FLOOR_2F = 60;
@@ -5970,271 +6080,201 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
     g.add(trim, disc);
   }
 
-  // 3F 会議室インタラクティブモーダル (1台目: 公式HP / 2台目: ネットショップ / 机上ノートPC: Web検索)
+  // 3F 会議室サイネージ & ノートPC: 別画面・拡大なし、直接サイネージ内へ純粋2D投影 (終了ボタンのみ内包・キーボード入力対応)
   const DAIO_HP_URL = 'https://www.daiomfg.co.jp/';
   const DAIO_SHOP_URL = 'https://order.daiomfg.co.jp';
-  let hall3FModal = null;
-  const ensureHall3FModal = () => {
-    if (hall3FModal) return hall3FModal;
-    const overlay = document.createElement('div');
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:56;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(10,14,20,0.80);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:auto;';
-    const card = document.createElement('div');
-    card.style.cssText = 'position:relative;width:min(96vw,860px);max-height:92vh;background:#ffffff;border-radius:18px;padding:18px 20px 20px;box-shadow:0 24px 64px rgba(0,0,0,0.48);display:flex;flex-direction:column;gap:12px;box-sizing:border-box;overflow:hidden;';
-    const hdr = document.createElement('div');
-    hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;';
-    const hdrLeft = document.createElement('div');
-    hdrLeft.style.cssText = 'display:flex;align-items:center;gap:10px;min-width:0;';
-    const badge = document.createElement('span');
-    badge.style.cssText = 'font:700 11px/1 system-ui,sans-serif;padding:5px 10px;border-radius:999px;background:#d9483b;color:#fff;white-space:nowrap;';
-    const titleEl = document.createElement('div');
-    titleEl.style.cssText = 'font:700 16px/1.3 system-ui,-apple-system,sans-serif;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
-    hdrLeft.append(badge, titleEl);
-    const hdrRight = document.createElement('div');
-    hdrRight.style.cssText = 'display:flex;align-items:center;gap:8px;flex-shrink:0;';
-    const openLink = document.createElement('a');
-    openLink.target = '_blank';
-    openLink.rel = 'noopener noreferrer';
-    openLink.style.cssText = 'display:inline-flex;align-items:center;padding:8px 14px;border-radius:999px;background:#2563eb;color:#fff;text-decoration:none;font:700 13px/1 system-ui,sans-serif;white-space:nowrap;pointer-events:auto;';
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button'; closeBtn.textContent = '×'; closeBtn.setAttribute('aria-label', '閉じる');
-    closeBtn.style.cssText = 'width:34px;height:34px;border:none;border-radius:50%;background:rgba(15,23,42,0.08);color:#1f2933;font-size:22px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;pointer-events:auto;';
-    hdrRight.append(openLink, closeBtn);
-    hdr.append(hdrLeft, hdrRight);
+  let hall3FInsert = null;
+  let hall3FLastCamera = null;
+  let hall3FTarget = null;
 
-    const body = document.createElement('div');
-    body.style.cssText = 'flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px;';
-
-    const stop = (ev) => ev.stopPropagation();
-    card.addEventListener('pointerdown', stop);
-    card.addEventListener('click', stop);
-    openLink.addEventListener('pointerdown', stop);
-    openLink.addEventListener('click', stop);
-    const hide = () => {
-      overlay.style.display = 'none';
-      body.innerHTML = '';
+  const setHall3FTargetFromObj = (obj, kind) => {
+    if (kind === 'laptop') {
+      const cx = -1655, cy = -18, cz = FL_TOP + 150;
+      hall3FTarget = {
+        kind,
+        centerGD: new THREE.Vector3(cx, cy, cz),
+        normalGD: null,
+        cornersGD: [
+          new THREE.Vector3(cx - 32, cy - 28, cz + 24),
+          new THREE.Vector3(cx + 32, cy + 28, cz + 24),
+          new THREE.Vector3(cx + 32, cy + 28, cz - 24),
+          new THREE.Vector3(cx - 32, cy - 28, cz - 24),
+        ],
+        opts: { maxDist: 14, minW: 340, minH: 250 },
+      };
+      return;
+    }
+    const pos = obj && obj.position ? obj.position : new THREE.Vector3(mrX1 - 13.0, mrCy, FL_TOP + 232);
+    const gp = obj && obj.geometry && obj.geometry.parameters;
+    const sw = (gp && gp.width) || 222;
+    const sh = (gp && gp.height) || 129;
+    hall3FTarget = {
+      kind,
+      centerGD: pos.clone(),
+      normalGD: new THREE.Vector3(-1, 0, 0),
+      cornersGD: [
+        new THREE.Vector3(pos.x, pos.y - sw / 2, pos.z + sh / 2), // Top-Left
+        new THREE.Vector3(pos.x, pos.y + sw / 2, pos.z + sh / 2), // Top-Right
+        new THREE.Vector3(pos.x, pos.y + sw / 2, pos.z - sh / 2), // Bottom-Right
+        new THREE.Vector3(pos.x, pos.y - sw / 2, pos.z - sh / 2), // Bottom-Left
+      ],
+      opts: { maxDist: 20 },
     };
-    closeBtn.addEventListener('pointerdown', stop);
-    closeBtn.addEventListener('click', (ev) => { ev.stopPropagation(); hide(); });
-    overlay.addEventListener('pointerdown', (ev) => { if (ev.target === overlay) ev.stopPropagation(); });
-    overlay.addEventListener('click', (ev) => { if (ev.target === overlay) { ev.stopPropagation(); hide(); } });
-
-    card.append(hdr, body);
-    overlay.appendChild(card);
-    document.body.appendChild(overlay);
-
-    const renderMode = (kind) => {
-      body.innerHTML = '';
-      if (kind === 'hp') {
-        badge.textContent = 'OFFICIAL HP';
-        badge.style.background = '#d9483b';
-        titleEl.textContent = '株式会社 大王製作所 公式ホームページ';
-        openLink.href = DAIO_HP_URL;
-        openLink.textContent = '別タブで開く ↗';
-        openLink.style.display = 'inline-flex';
-        openLink.style.background = '#d9483b';
-        const frame = document.createElement('iframe');
-        frame.src = DAIO_HP_URL;
-        frame.title = '株式会社大王製作所 公式ホームページ';
-        frame.style.cssText = 'width:100%;height:min(68vh,560px);border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc;';
-        const note = document.createElement('div');
-        note.textContent = '画面内で閲覧できない場合は、右上の「別タブで開く ↗」から公式サイトを開いてください。';
-        note.style.cssText = 'font:500 12.5px/1.4 system-ui,sans-serif;color:#64748b;text-align:center;';
-        body.append(frame, note);
-      } else if (kind === 'shop') {
-        badge.textContent = 'NET SHOP';
-        badge.style.background = '#0f766e';
-        titleEl.textContent = '大王製作所 ネットショップ（B2B SHOP）';
-        openLink.href = DAIO_SHOP_URL;
-        openLink.textContent = 'ネットショップを開く ↗';
-        openLink.style.display = 'inline-flex';
-        openLink.style.background = '#0f766e';
-        const imgBox = document.createElement('div');
-        imgBox.style.cssText = 'display:flex;justify-content:center;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px;';
-        const prevImg = document.createElement('img');
-        prevImg.alt = '大王製作所 ネットショップ';
-        prevImg.style.cssText = 'max-width:100%;max-height:52vh;object-fit:contain;border-radius:8px;';
-        load3FAssetImg('assets/signage_3f/shop_logo_b2b.png', (loaded) => { prevImg.src = loaded.src; });
-        imgBox.appendChild(prevImg);
-        const ctaWrap = document.createElement('div');
-        ctaWrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px;padding:4px 0;';
-        const desc = document.createElement('div');
-        desc.textContent = 'お得意様専用 会員制オンラインストア（order.daiomfg.co.jp）を新しいタブで開きます。';
-        desc.style.cssText = 'font:500 13.5px/1.5 system-ui,sans-serif;color:#475569;text-align:center;';
-        const bigLink = document.createElement('a');
-        bigLink.href = DAIO_SHOP_URL;
-        bigLink.target = '_blank';
-        bigLink.rel = 'noopener noreferrer';
-        bigLink.textContent = '大王製作所 ネットショップへ移動する ↗';
-        bigLink.style.cssText = 'display:inline-flex;align-items:center;padding:12px 26px;border-radius:999px;background:#0f766e;color:#fff;text-decoration:none;font:700 15px/1 system-ui,sans-serif;box-shadow:0 8px 20px rgba(15,118,110,0.28);pointer-events:auto;';
-        bigLink.addEventListener('pointerdown', stop);
-        bigLink.addEventListener('click', stop);
-        ctaWrap.append(desc, bigLink);
-        body.append(imgBox, ctaWrap);
-      } else {
-        // ノートPC Web検索モーダル
-        badge.textContent = 'NOTE PC';
-        badge.style.background = '#2563eb';
-        titleEl.textContent = 'ノートパソコン — インターネット検索';
-        openLink.href = 'https://www.google.com/';
-        openLink.textContent = 'Google を開く ↗';
-        openLink.style.display = 'inline-flex';
-        openLink.style.background = '#2563eb';
-
-        const form = document.createElement('form');
-        form.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;';
-        const input = document.createElement('input');
-        input.type = 'search';
-        input.placeholder = '検索したいキーワードを入力（例：大王製作所、アクリルキーホルダー 等）';
-        input.autocomplete = 'off';
-        input.style.cssText = 'flex:1 1 280px;padding:12px 16px;border:2px solid #cbd5e1;border-radius:999px;font:500 15px/1.2 system-ui,-apple-system,sans-serif;color:#0f172a;outline:none;pointer-events:auto;';
-        input.addEventListener('focus', () => { input.style.borderColor = '#2563eb'; });
-        input.addEventListener('blur', () => { input.style.borderColor = '#cbd5e1'; });
-
-        const googleBtn = document.createElement('button');
-        googleBtn.type = 'submit';
-        googleBtn.textContent = 'Google 検索 ↗';
-        googleBtn.style.cssText = 'padding:12px 20px;border:none;border-radius:999px;background:#2563eb;color:#fff;font:700 14px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;pointer-events:auto;';
-
-        const yahooBtn = document.createElement('button');
-        yahooBtn.type = 'button';
-        yahooBtn.textContent = 'Yahoo! 検索 ↗';
-        yahooBtn.style.cssText = 'padding:12px 16px;border:1px solid #cbd5e1;border-radius:999px;background:#f8fafc;color:#1e293b;font:700 13px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;pointer-events:auto;';
-
-        const siteBtn = document.createElement('button');
-        siteBtn.type = 'button';
-        siteBtn.textContent = '大王HP内検索 ↗';
-        siteBtn.style.cssText = 'padding:12px 16px;border:1px solid #fecaca;border-radius:999px;background:#fef2f2;color:#b91c1c;font:700 13px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;pointer-events:auto;';
-
-        form.append(input, googleBtn, yahooBtn, siteBtn);
-
-        // クイックブックマークバー
-        const bmBar = document.createElement('div');
-        bmBar.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;';
-        const bmLbl = document.createElement('span');
-        bmLbl.textContent = 'ブックマーク:';
-        bmLbl.style.cssText = 'font:700 12px/1 system-ui,sans-serif;color:#64748b;';
-        bmBar.appendChild(bmLbl);
-        const bookmarks = [
-          ['Google', 'https://www.google.com/'],
-          ['大王製作所 HP', DAIO_HP_URL],
-          ['ネットショップ', DAIO_SHOP_URL],
-          ['製作事例', 'https://www.daiomfg.co.jp/works/'],
-          ['Yahoo! JAPAN', 'https://www.yahoo.co.jp/'],
-        ];
-        for (const [label, href] of bookmarks) {
-          const a = document.createElement('a');
-          a.href = href;
-          a.target = '_blank';
-          a.rel = 'noopener noreferrer';
-          a.textContent = `${label} ↗`;
-          a.style.cssText = 'padding:6px 12px;border-radius:999px;background:#f1f5f9;color:#1e293b;text-decoration:none;font:600 12.5px/1 system-ui,sans-serif;pointer-events:auto;';
-          a.addEventListener('pointerdown', stop);
-          a.addEventListener('click', stop);
-          bmBar.appendChild(a);
-        }
-
-        // 画面内クイック検索結果エリア (Wikipedia日本語API + 各種検索リンク)
-        const resultsBox = document.createElement('div');
-        resultsBox.style.cssText = 'border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;background:#f8fafc;min-height:140px;max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:10px;';
-        resultsBox.innerHTML = '<div style="font:500 13.5px/1.6 system-ui,sans-serif;color:#64748b;">キーワードを入力して「Google 検索 ↗」を押すと、新しいタブで検索結果が開きます。同時に関連情報のクイック検索結果もここに表示されます。</div>';
-
-        const runQuickLookup = async (q) => {
-          resultsBox.innerHTML = '';
-          const linksRow = document.createElement('div');
-          linksRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;';
-          const quickTargets = [
-            [`Google で「${q}」を見る ↗`, `https://www.google.com/search?q=${encodeURIComponent(q)}`, '#2563eb', '#fff'],
-            [`Yahoo! で検索 ↗`, `https://search.yahoo.co.jp/search?p=${encodeURIComponent(q)}`, '#f1f5f9', '#0f172a'],
-            [`画像検索 ↗`, `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}`, '#f1f5f9', '#0f172a'],
-          ];
-          for (const [txt, href, bg, fg] of quickTargets) {
-            const a = document.createElement('a');
-            a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
-            a.textContent = txt;
-            a.style.cssText = `padding:7px 13px;border-radius:999px;background:${bg};color:${fg};text-decoration:none;font:700 12.5px/1 system-ui,sans-serif;pointer-events:auto;`;
-            a.addEventListener('pointerdown', stop);
-            a.addEventListener('click', stop);
-            linksRow.appendChild(a);
-          }
-          resultsBox.appendChild(linksRow);
-
-          const statusDiv = document.createElement('div');
-          statusDiv.textContent = '関連情報を取得中…';
-          statusDiv.style.cssText = 'font:500 13px/1.4 system-ui,sans-serif;color:#64748b;';
-          resultsBox.appendChild(statusDiv);
-          try {
-            const r = await fetch(`https://ja.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=5&srsearch=${encodeURIComponent(q)}`);
-            const data = await r.json();
-            const hits = data?.query?.search || [];
-            statusDiv.remove();
-            if (!hits.length) {
-              const empty = document.createElement('div');
-              empty.textContent = '画面内の簡易要約は見つかりませんでした。上の「Google で見る ↗」から検索結果をご覧ください。';
-              empty.style.cssText = 'font:500 13px/1.5 system-ui,sans-serif;color:#64748b;';
-              resultsBox.appendChild(empty);
-              return;
-            }
-            for (const h of hits) {
-              const item = document.createElement('a');
-              item.href = `https://ja.wikipedia.org/wiki/${encodeURIComponent(h.title)}`;
-              item.target = '_blank'; item.rel = 'noopener noreferrer';
-              item.style.cssText = 'display:block;padding:10px 12px;border-radius:10px;background:#fff;border:1px solid #e2e8f0;text-decoration:none;pointer-events:auto;';
-              const itTitle = document.createElement('div');
-              itTitle.textContent = `${h.title} ↗`;
-              itTitle.style.cssText = 'font:700 14px/1.3 system-ui,sans-serif;color:#1d4ed8;margin-bottom:4px;';
-              const itSnip = document.createElement('div');
-              itSnip.textContent = String(h.snippet || '').replace(/<[^>]+>/g, '') + '…';
-              itSnip.style.cssText = 'font:400 12.5px/1.5 system-ui,sans-serif;color:#475569;';
-              item.append(itTitle, itSnip);
-              item.addEventListener('pointerdown', stop);
-              item.addEventListener('click', stop);
-              resultsBox.appendChild(item);
-            }
-          } catch {
-            statusDiv.textContent = '上の「Google で見る ↗」ボタンからそのまま検索結果を開けます。';
-          }
-        };
-
-        const launchSearch = (engine) => {
-          const q = input.value.trim();
-          if (!q) { input.focus(); return; }
-          const url = engine === 'yahoo'
-            ? `https://search.yahoo.co.jp/search?p=${encodeURIComponent(q)}`
-            : engine === 'site'
-              ? `https://www.google.com/search?q=${encodeURIComponent('site:daiomfg.co.jp ' + q)}`
-              : `https://www.google.com/search?q=${encodeURIComponent(q)}`;
-          window.open(url, '_blank', 'noopener,noreferrer');
-          runQuickLookup(q);
-        };
-
-        form.addEventListener('submit', (ev) => { ev.preventDefault(); ev.stopPropagation(); launchSearch('google'); });
-        yahooBtn.addEventListener('click', (ev) => { ev.stopPropagation(); launchSearch('yahoo'); });
-        siteBtn.addEventListener('click', (ev) => { ev.stopPropagation(); launchSearch('site'); });
-
-        body.append(form, bmBar, resultsBox);
-        setTimeout(() => { try { input.focus(); } catch {} }, 40);
-      }
-    };
-
-    hall3FModal = {
-      overlay,
-      show: (kind) => { renderMode(kind); overlay.style.display = 'flex'; },
-      hide,
-    };
-    return hall3FModal;
   };
+
+  const ensureHall3FInsert = () => {
+    if (hall3FInsert || typeof document === 'undefined') return hall3FInsert;
+    const frameBox = document.createElement('div');
+    frameBox.style.cssText = 'position:fixed;z-index:24;display:none;visibility:hidden;background:#ffffff;box-shadow:0 0 22px rgba(0,0,0,0.55);border:2px solid #2563eb;overflow:hidden;box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;';
+    attachSignageOverlayGuards(frameBox);
+
+    const content = document.createElement('div');
+    content.style.cssText = 'width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;';
+    const rectCache = {};
+    const state = {
+      active: false,
+      frameBox,
+      hide() {
+        state.active = false;
+        frameBox.style.display = 'none';
+        frameBox.style.visibility = 'hidden';
+        rectCache.vis = false;
+        content.innerHTML = '';
+      },
+      updateProjection(camera) {
+        if (!state.active || !camera || !hall3FTarget) return;
+        const rect = projectSignageRect2D(world, hall3FTarget.cornersGD, hall3FTarget.centerGD, hall3FTarget.normalGD, camera, hall3FTarget.opts);
+        applySignageRect2D(frameBox, rect, rectCache);
+      },
+      show(obj, kind) {
+        setHall3FTargetFromObj(obj, kind);
+        content.innerHTML = '';
+        let focusTarget = null;
+        if (kind === 'hp') {
+          frameBox.style.borderColor = '#d9483b';
+          const frame = document.createElement('iframe');
+          frame.src = DAIO_HP_URL;
+          frame.title = '株式会社大王製作所 公式ホームページ';
+          frame.style.cssText = 'width:100%;height:100%;border:none;display:block;background:#ffffff;';
+          content.appendChild(frame);
+        } else if (kind === 'shop') {
+          frameBox.style.borderColor = '#0f766e';
+          const wrap = document.createElement('div');
+          wrap.style.cssText = 'flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:38px 14px 14px;background:linear-gradient(160deg,#f0fdfa 0%,#e2f1ef 100%);text-align:center;';
+          const title = document.createElement('div');
+          title.textContent = '大王製作所 ネットショップ（B2B SHOP）';
+          title.style.cssText = 'font:800 clamp(13px,2vw,18px)/1.3 system-ui,sans-serif;color:#0f766e;';
+          const desc = document.createElement('div');
+          desc.textContent = 'お得意様専用 会員制オンラインストア（order.daiomfg.co.jp）';
+          desc.style.cssText = 'font:500 clamp(11px,1.5vw,13px)/1.45 system-ui,sans-serif;color:#334155;';
+          const link = document.createElement('a');
+          link.href = DAIO_SHOP_URL;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = 'ネットショップを開く ↗';
+          link.style.cssText = 'display:inline-flex;align-items:center;padding:10px 20px;border-radius:999px;background:#0f766e;color:#fff;text-decoration:none;font:700 14px/1 system-ui,sans-serif;box-shadow:0 6px 16px rgba(15,118,110,0.28);pointer-events:auto;';
+          wrap.append(title, desc, link);
+          content.appendChild(wrap);
+        } else {
+          frameBox.style.borderColor = '#2563eb';
+          const wrap = document.createElement('div');
+          wrap.style.cssText = 'flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:36px 12px 12px;background:#f8fafc;box-sizing:border-box;';
+          const form = document.createElement('form');
+          form.style.cssText = 'display:flex;gap:6px;align-items:center;';
+          const input = document.createElement('input');
+          input.type = 'search';
+          input.inputMode = 'search';
+          input.enterKeyHint = 'search';
+          input.placeholder = 'キーワードを入力して検索…';
+          input.autocomplete = 'off';
+          input.style.cssText = 'flex:1;min-width:0;padding:8px 12px;border:2px solid #94a3b8;border-radius:999px;font:500 16px/1.2 system-ui,-apple-system,sans-serif;color:#0f172a;background:#fff;outline:none;pointer-events:auto;';
+          input.addEventListener('focus', () => { input.style.borderColor = '#2563eb'; });
+          input.addEventListener('blur', () => { input.style.borderColor = '#94a3b8'; });
+          const searchBtn = document.createElement('button');
+          searchBtn.type = 'submit';
+          searchBtn.textContent = '検索';
+          searchBtn.style.cssText = 'padding:9px 14px;border:none;border-radius:999px;background:#2563eb;color:#fff;font:700 13px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;pointer-events:auto;';
+          form.append(input, searchBtn);
+
+          const resultsBox = document.createElement('div');
+          resultsBox.style.cssText = 'flex:1;min-height:90px;overflow:auto;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;background:#fff;display:flex;flex-direction:column;gap:6px;font:500 12.5px/1.5 system-ui,sans-serif;color:#475569;';
+          resultsBox.textContent = '検索欄をタップするとキーボードが表示されます。キーワード入力後に検索できます。';
+
+          const runSearch = async (q) => {
+            resultsBox.innerHTML = '';
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
+            for (const [label, href, bg, fg] of [
+              [`Googleで「${q}」 ↗`, `https://www.google.com/search?q=${encodeURIComponent(q)}`, '#2563eb', '#fff'],
+              ['Yahoo!検索 ↗', `https://search.yahoo.co.jp/search?p=${encodeURIComponent(q)}`, '#e2e8f0', '#0f172a'],
+              ['大王HP内検索 ↗', `https://www.google.com/search?q=${encodeURIComponent('site:daiomfg.co.jp ' + q)}`, '#fee2e2', '#b91c1c'],
+            ]) {
+              const a = document.createElement('a');
+              a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+              a.textContent = label;
+              a.style.cssText = `padding:6px 10px;border-radius:999px;background:${bg};color:${fg};text-decoration:none;font:700 12px/1 system-ui,sans-serif;pointer-events:auto;`;
+              row.appendChild(a);
+            }
+            resultsBox.appendChild(row);
+            try {
+              const r = await fetch(`https://ja.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=4&srsearch=${encodeURIComponent(q)}`);
+              const data = await r.json();
+              for (const h of (data?.query?.search || [])) {
+                const a = document.createElement('a');
+                a.href = `https://ja.wikipedia.org/wiki/${encodeURIComponent(h.title)}`;
+                a.target = '_blank'; a.rel = 'noopener noreferrer';
+                a.style.cssText = 'display:block;padding:6px 8px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;text-decoration:none;pointer-events:auto;';
+                a.innerHTML = `<div style="font:700 13px/1.3 system-ui,sans-serif;color:#1d4ed8;">${h.title} ↗</div><div style="font:400 11.5px/1.4 system-ui,sans-serif;color:#475569;">${String(h.snippet || '').replace(/<[^>]+>/g, '')}…</div>`;
+                resultsBox.appendChild(a);
+              }
+            } catch {}
+          };
+
+          form.addEventListener('submit', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const q = input.value.trim();
+            if (!q) { input.focus(); return; }
+            runSearch(q);
+          });
+
+          wrap.append(form, resultsBox);
+          content.appendChild(wrap);
+          focusTarget = input;
+        }
+        state.active = true;
+        rectCache.vis = null; rectCache.l = rectCache.t = rectCache.w = rectCache.h = -1;
+        frameBox.style.display = 'block';
+        if (hall3FLastCamera) state.updateProjection(hall3FLastCamera);
+        if (focusTarget) {
+          try { focusTarget.focus(); } catch {}
+        }
+      },
+    };
+    const closeBtn = makeInlineSignageCloseBtn(() => state.hide());
+    frameBox.append(content, closeBtn);
+    document.body.appendChild(frameBox);
+    hall3FInsert = state;
+    return hall3FInsert;
+  };
+
   const openHall3FModal = (obj) => {
     try { document.exitPointerLock?.(); } catch {}
     const kind = obj?.userData?.hall3FKind || 'hp';
-    ensureHall3FModal().show(kind);
+    ensureHall3FInsert()?.show(obj, kind);
   };
-  const closeHall3FModal = () => { if (hall3FModal) hall3FModal.hide(); };
-  const isHall3FModalOpen = () => !!(hall3FModal && hall3FModal.overlay.style.display === 'flex');
+  const closeHall3FModal = () => { if (hall3FInsert) hall3FInsert.hide(); };
+  const isHall3FModalOpen = () => !!(hall3FInsert && hall3FInsert.active);
+  const updateHall3FOverlay = (_dt, camera) => {
+    hall3FLastCamera = camera;
+    if (hall3FInsert && hall3FInsert.active) hall3FInsert.updateProjection(camera);
+  };
 
   world.add(g);
   return {
     pickables: hall3FPickables,
     onHit: openHall3FModal,
+    update: updateHall3FOverlay,
     closeModal: closeHall3FModal,
     isModalOpen: isHall3FModalOpen,
   };
@@ -7551,210 +7591,103 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
     }
   }
 
-  // 4F 会議室サイネージ → サイボウズログイン & 3Dサイネージライブ投影モーダル
-  // 4F サイボウズサイネージ: 画面共有ではなく 3D サイネージ画面上へ直接インサート表示 (matrix3d 射影)
-  // ※サイボウズ公式サーバーが X-Frame-Options: SAMEORIGIN を返すため、サイネージ枠内に専用ランチャーを表示し、ワンタップでサイボウズ公式画面を起動
+  // 4F サイボウズサイネージ: 別画面・拡大なし、3Dサイネージ枠内へ純粋2D投影 (終了ボタンのみ内包)
+  // ※サイボウズ公式サーバーが X-Frame-Options: SAMEORIGIN を返すため、サイネージ枠内に専用ランチャーを表示
   const CYBOZU_URL = 'https://daiomfg.cybozu.com/login?redirect=https%3A%2F%2Fdaiomfg%2Ecybozu%2Ecom%2Fo%2Fag%2Ecgi%3F';
   const CYBOZU_HOME_URL = 'https://daiomfg.cybozu.com/o/ag.cgi?';
-  const solveCybMatrix3d = (w, h, p0, p1, p2, p3) => {
-    const src = [[0, 0], [w, 0], [0, h], [w, h]];
-    const dst = [p0, p1, p2, p3];
-    const A = [], b = [];
-    for (let i = 0; i < 4; i++) {
-      const [x, y] = src[i], [u, v] = dst[i];
-      A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
-      A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
-    }
-    const n = 8;
-    for (let i = 0; i < n; i++) {
-      let maxR = i;
-      for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[maxR][i])) maxR = r;
-      [A[i], A[maxR]] = [A[maxR], A[i]];
-      [b[i], b[maxR]] = [b[maxR], b[i]];
-      const piv = A[i][i];
-      if (Math.abs(piv) < 1e-12) return null;
-      for (let r = i + 1; r < n; r++) {
-        const f = A[r][i] / piv;
-        for (let c = i; c < n; c++) A[r][c] -= f * A[i][c];
-        b[r] -= f * b[i];
-      }
-    }
-    const sol = new Array(n).fill(0);
-    for (let i = n - 1; i >= 0; i--) {
-      let s = b[i];
-      for (let c = i + 1; c < n; c++) s -= A[i][c] * sol[c];
-      sol[i] = s / A[i][i];
-    }
-    const [a, b1, c, d, e, f, g1, h1] = sol;
-    return `matrix3d(${a},${d},0,${g1},${b1},${e},0,${h1},0,0,1,0,${c},${f},0,1)`;
-  };
-
-  const CYB_VW = 960, CYB_VH = 540;
-  const cybTmpW = new THREE.Vector3();
-  const cybTmpC = new THREE.Vector3();
   let cybInsert = null;
+  let cybLastCamera = null;
   let cybTargetCornersGD = null;
   let cybTargetCenterGD = null;
+  const cybNormalGD = new THREE.Vector3(-1, 0, 0);
 
   const setCybozuTargetFromMesh = (mesh) => {
-    const pos = mesh ? mesh.position : new THREE.Vector3(-863.2, -65, FL_TOP + 258);
+    const pos = mesh && mesh.position ? mesh.position : new THREE.Vector3(-863.2, -65, FL_TOP + 258);
     const geomP = mesh && mesh.geometry && mesh.geometry.parameters;
     const sw = (geomP && geomP.width) || 212;
     const sh = (geomP && geomP.height) || 122;
-    // 東壁 x=-863.2 (西向き -X を東向き +X 視線で見る): 左=-Y, 右=+Y, 上=+Z, 下=-Z
+    // 東壁(-X向き): 周回順 TL -> TR -> BR -> BL
     cybTargetCenterGD = pos.clone();
     cybTargetCornersGD = [
       new THREE.Vector3(pos.x, pos.y - sw / 2, pos.z + sh / 2), // Top-Left
       new THREE.Vector3(pos.x, pos.y + sw / 2, pos.z + sh / 2), // Top-Right
-      new THREE.Vector3(pos.x, pos.y - sw / 2, pos.z - sh / 2), // Bottom-Left
       new THREE.Vector3(pos.x, pos.y + sw / 2, pos.z - sh / 2), // Bottom-Right
+      new THREE.Vector3(pos.x, pos.y - sw / 2, pos.z - sh / 2), // Bottom-Left
     ];
-  };
-
-  const openCybozuPopup = (url) => {
-    const w = Math.min(1120, Math.max(760, Math.round(window.innerWidth * 0.86)));
-    const h = Math.min(760, Math.max(540, Math.round(window.innerHeight * 0.86)));
-    const left = Math.round((window.screen.width - w) / 2);
-    const top = Math.round((window.screen.height - h) / 2);
-    window.open(url, 'daio_cybozu_office', `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`);
   };
 
   const ensureCybInsert = () => {
     if (cybInsert || typeof document === 'undefined') return cybInsert;
-    const host = document.createElement('div');
-    host.style.cssText = 'position:fixed;inset:0;z-index:24;pointer-events:none;display:none;overflow:hidden;';
-
     const frameBox = document.createElement('div');
-    frameBox.style.cssText = `position:absolute;left:0;top:0;width:${CYB_VW}px;height:${CYB_VH}px;transform-origin:0 0;background:linear-gradient(155deg,#f8fafc 0%,#e2ecf8 100%);pointer-events:auto;box-shadow:0 0 28px rgba(0,0,0,0.6);border:3px solid #005bac;overflow:hidden;display:flex;flex-direction:column;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;box-sizing:border-box;`;
+    frameBox.style.cssText = 'position:fixed;z-index:24;display:none;visibility:hidden;background:linear-gradient(155deg,#f8fafc 0%,#e2ecf8 100%);box-shadow:0 0 22px rgba(0,0,0,0.55);border:2px solid #005bac;overflow:hidden;display:none;flex-direction:column;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;box-sizing:border-box;';
+    attachSignageOverlayGuards(frameBox);
 
     const topBar = document.createElement('div');
-    topBar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:16px 24px;background:#005bac;color:#fff;';
-    topBar.innerHTML = '<div style="font-weight:800;font-size:24px;letter-spacing:0.03em;">Cybozu Office — 大王製作所 社内ポータル</div><div style="font-size:15px;opacity:0.9;">daiomfg.cybozu.com</div>';
+    topBar.style.cssText = 'display:flex;align-items:center;padding:8px 86px 8px 12px;background:#005bac;color:#fff;flex-shrink:0;';
+    topBar.innerHTML = '<div style="font-weight:800;font-size:clamp(12px,1.8vw,16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Cybozu Office — 大王製作所</div>';
 
     const body = document.createElement('div');
-    body.style.cssText = 'flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px 36px;gap:18px;text-align:center;';
+    body.style.cssText = 'flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:10px 12px;gap:8px;text-align:center;';
 
     const notice = document.createElement('div');
-    notice.style.cssText = 'background:#ffffff;border:1px solid #cbd5e1;border-radius:14px;padding:14px 20px;font-size:16px;line-height:1.55;color:#334155;max-width:820px;box-shadow:0 4px 12px rgba(15,23,42,0.06);';
-    notice.innerHTML = '<b>サイネージ内クイックランチャー</b><br>サイボウズ側セキュリティ設定（<code>X-Frame-Options: SAMEORIGIN</code>）により外部サイト内への直接ログイン埋め込みが禁止されているため、下のボタンから専用ウィンドウで直接サイボウズを操作できます。';
+    notice.style.cssText = 'background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:7px 10px;font-size:clamp(10px,1.3vw,12px);line-height:1.4;color:#334155;width:100%;box-sizing:border-box;';
+    notice.textContent = 'サイボウズのセキュリティ設定（X-Frame-Options）により外部埋込不可のため、下のボタンから直接開けます。';
 
     const grid = document.createElement('div');
-    grid.style.cssText = 'display:grid;grid-template-columns:repeat(2,minmax(260px,1fr));gap:16px;width:100%;max-width:740px;';
+    grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:7px;width:100%;';
     const actions = [
-      { label: '🔐 サイボウズにログイン ↗', sub: '公式ログイン画面を開く', url: CYBOZU_URL, bg: '#005bac' },
-      { label: '📅 スケジュール・トップ ↗', sub: 'ログイン済みトップを開く', url: CYBOZU_HOME_URL, bg: '#0284c7' },
-      { label: '📋 掲示板・社内連絡 ↗', sub: '掲示板ページへ移動', url: `${CYBOZU_HOME_URL}page=BulletinIndex`, bg: '#0f766e' },
-      { label: '💬 メッセージ・通知 ↗', sub: 'メッセージ一覧を開く', url: `${CYBOZU_HOME_URL}page=MessageIndex`, bg: '#4f46e5' },
+      { label: '🔐 ログイン ↗', url: CYBOZU_URL, bg: '#005bac' },
+      { label: '📅 スケジュール ↗', url: CYBOZU_HOME_URL, bg: '#0284c7' },
+      { label: '📋 掲示板 ↗', url: `${CYBOZU_HOME_URL}page=BulletinIndex`, bg: '#0f766e' },
+      { label: '💬 メッセージ ↗', url: `${CYBOZU_HOME_URL}page=MessageIndex`, bg: '#4f46e5' },
     ];
     for (const act of actions) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.style.cssText = `cursor:pointer;border:none;border-radius:14px;padding:18px 20px;background:${act.bg};color:#fff;text-align:left;box-shadow:0 8px 20px rgba(15,23,42,0.18);display:flex;flex-direction:column;gap:4px;`;
-      btn.innerHTML = `<span style="font-size:20px;font-weight:800;">${act.label}</span><span style="font-size:13px;opacity:0.88;">${act.sub}</span>`;
-      btn.onclick = (ev) => { ev.stopPropagation(); openCybozuPopup(act.url); };
-      grid.appendChild(btn);
+      const a = document.createElement('a');
+      a.href = act.url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = act.label;
+      a.style.cssText = `display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px;padding:10px 8px;background:${act.bg};color:#fff;font:700 clamp(11px,1.5vw,13px)/1.2 system-ui,sans-serif;box-shadow:0 4px 10px rgba(15,23,42,0.16);pointer-events:auto;touch-action:manipulation;`;
+      grid.appendChild(a);
     }
 
     body.append(notice, grid);
-    frameBox.append(topBar, body);
-
-    const bar = document.createElement('div');
-    bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(11,18,32,0.92);border:1px solid rgba(56,189,248,0.5);box-shadow:0 10px 30px rgba(0,0,0,0.55);pointer-events:auto;color:#f8fafc;font:700 13px system-ui,-apple-system,sans-serif;flex-wrap:wrap;justify-content:center;max-width:94vw;';
-    const lbl = document.createElement('span');
-    lbl.textContent = '💼 サイボウズ サイネージ操作中';
-    lbl.style.color = '#7dd3fc';
-    const mkBarBtn = (text, bg) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = text;
-      b.style.cssText = `cursor:pointer;border:none;border-radius:999px;padding:6px 12px;font:700 12px system-ui,sans-serif;color:#fff;background:${bg};`;
-      return b;
-    };
-    const expandBtn = mkBarBtn('拡大表示', '#2563eb');
-    const loginBarBtn = mkBarBtn('ログインを開く ↗', '#0284c7');
-    const closeBtn = mkBarBtn('終了 (Esc)', '#475569');
-    bar.append(lbl, expandBtn, loginBarBtn, closeBtn);
-    host.append(frameBox, bar);
-    document.body.appendChild(host);
-
+    const rectCache = {};
     const state = {
       active: false,
-      expanded: false,
-      applyExpandedStyle() {
-        if (state.expanded) {
-          host.style.background = 'rgba(6,10,20,0.82)';
-          host.style.pointerEvents = 'auto';
-          frameBox.style.left = '50%';
-          frameBox.style.top = '48%';
-          frameBox.style.width = 'min(900px,94vw)';
-          frameBox.style.height = 'min(520px,76vh)';
-          frameBox.style.transform = 'translate(-50%,-50%)';
-          frameBox.style.borderRadius = '16px';
-          frameBox.style.visibility = 'visible';
-          expandBtn.textContent = 'サイネージ表示へ戻す';
-        } else {
-          host.style.background = 'transparent';
-          host.style.pointerEvents = 'none';
-          frameBox.style.left = '0';
-          frameBox.style.top = '0';
-          frameBox.style.width = `${CYB_VW}px`;
-          frameBox.style.height = `${CYB_VH}px`;
-          frameBox.style.borderRadius = '0';
-          expandBtn.textContent = '拡大表示';
-        }
-      },
       start(hitMesh) {
         try { document.exitPointerLock?.(); } catch {}
         setCybozuTargetFromMesh(hitMesh);
         state.active = true;
-        state.expanded = false;
-        state.applyExpandedStyle();
-        host.style.display = 'block';
+        rectCache.vis = null; rectCache.l = rectCache.t = rectCache.w = rectCache.h = -1;
+        frameBox.style.display = 'flex';
+        if (cybLastCamera) state.updateProjection(cybLastCamera);
       },
       stop() {
         state.active = false;
-        state.expanded = false;
-        host.style.display = 'none';
+        frameBox.style.display = 'none';
+        frameBox.style.visibility = 'hidden';
+        rectCache.vis = false;
       },
       updateProjection(camera) {
-        if (!state.active || state.expanded || !camera || !cybTargetCornersGD || !cybTargetCenterGD) return;
-        world.updateMatrixWorld();
-        const vw = window.innerWidth || 1, vh = window.innerHeight || 1;
-        const camDist = Math.hypot(
-          camera.position.x - cybTargetCenterGD.x / 100,
-          camera.position.z - cybTargetCenterGD.y / 100,
-          camera.position.y - cybTargetCenterGD.z / 100
-        );
-        // 東壁(-863.2)の前(-X側)かつ 14m 以内のみ表示
-        if (camera.position.x >= cybTargetCenterGD.x / 100 - 0.05 || camDist > 14) {
-          frameBox.style.visibility = 'hidden';
-          return;
-        }
-        const pts = [];
-        for (let i = 0; i < 4; i++) {
-          cybTmpW.copy(cybTargetCornersGD[i]).applyMatrix4(world.matrixWorld);
-          cybTmpC.copy(cybTmpW).applyMatrix4(camera.matrixWorldInverse);
-          if (cybTmpC.z >= -0.05) { frameBox.style.visibility = 'hidden'; return; }
-          cybTmpW.project(camera);
-          pts.push([(cybTmpW.x * 0.5 + 0.5) * vw, (-cybTmpW.y * 0.5 + 0.5) * vh]);
-        }
-        const m3d = solveCybMatrix3d(CYB_VW, CYB_VH, pts[0], pts[1], pts[2], pts[3]);
-        if (!m3d) { frameBox.style.visibility = 'hidden'; return; }
-        frameBox.style.visibility = 'visible';
-        frameBox.style.transform = m3d;
+        if (!state.active || !camera || !cybTargetCornersGD || !cybTargetCenterGD) return;
+        const rect = projectSignageRect2D(world, cybTargetCornersGD, cybTargetCenterGD, cybNormalGD, camera, { maxDist: 20 });
+        applySignageRect2D(frameBox, rect, rectCache);
       },
     };
-    expandBtn.onclick = () => { state.expanded = !state.expanded; state.applyExpandedStyle(); };
-    loginBarBtn.onclick = () => openCybozuPopup(CYBOZU_URL);
-    closeBtn.onclick = () => state.stop();
-    host.addEventListener('click', (e) => { if (state.expanded && e.target === host) state.stop(); });
+    const closeBtn = makeInlineSignageCloseBtn(() => state.stop());
+    frameBox.append(topBar, body, closeBtn);
+    document.body.appendChild(frameBox);
     cybInsert = state;
     return cybInsert;
   };
   const openCybozuModal = (hitMesh) => { ensureCybInsert()?.start(hitMesh); };
   const closeCybozuModal = () => { if (cybInsert) cybInsert.stop(); };
   const isCybozuModalOpen = () => !!(cybInsert && cybInsert.active);
-  const updateCybozuOverlay = (_dt, camera) => { if (cybInsert && cybInsert.active) cybInsert.updateProjection(camera); };
+  const updateCybozuOverlay = (_dt, camera) => {
+    cybLastCamera = camera;
+    if (cybInsert && cybInsert.active) cybInsert.updateProjection(camera);
+  };
 
   world.add(g);
   return {
@@ -8284,45 +8217,58 @@ function build3FSouthConferenceRoom(world, solids) {
     setTimeout(() => { setInterval(() => { pickRandomProduct(); }, 9000); }, 4500);
   })();
 
-  // タップ/クリック時の詳細モーダル (写真拡大 + ランダム切替ボタン + 公式ページリンク)
-  let confModal = null;
+  // タップ/クリック時: 別画面・拡大なし、3Dサイネージ枠内へ純粋2D投影 (終了ボタンのみ内包)
+  let confInsert = null;
+  let confLastCamera = null;
+  let confTarget = null;
   let activeKind = 'works';
-  const ensureConfModal = () => {
-    if (confModal) return confModal;
-    const overlay = document.createElement('div');
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:56;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(10,14,20,0.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:auto;';
-    const card = document.createElement('div');
-    card.style.cssText = 'position:relative;width:min(92vw,520px);max-height:92vh;background:#fff;border-radius:20px;padding:18px 20px 22px;box-shadow:0 24px 64px rgba(0,0,0,0.45);display:flex;flex-direction:column;align-items:center;gap:10px;box-sizing:border-box;';
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button'; closeBtn.textContent = '×'; closeBtn.setAttribute('aria-label', '閉じる');
-    closeBtn.style.cssText = 'position:absolute;top:10px;right:12px;width:36px;height:36px;border:none;border-radius:50%;background:rgba(20,28,38,0.1);color:#1f2933;font-size:24px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;pointer-events:auto;';
+  const confNormalGD = new THREE.Vector3(1, 0, 0);
+
+  const setConfTargetFromObj = (obj) => {
+    const pos = obj && obj.position ? obj.position : new THREE.Vector3(X0 + 13.6, 1872, tvZ);
+    const gp = obj && obj.geometry && obj.geometry.parameters;
+    const sw = (gp && gp.width) || (tvW - 12);
+    const sh = (gp && gp.height) || (tvH - 12);
+    confTarget = {
+      centerGD: pos.clone(),
+      cornersGD: [
+        new THREE.Vector3(pos.x, pos.y + sw / 2, pos.z + sh / 2), // Top-Left (+X向き)
+        new THREE.Vector3(pos.x, pos.y - sw / 2, pos.z + sh / 2), // Top-Right
+        new THREE.Vector3(pos.x, pos.y - sw / 2, pos.z - sh / 2), // Bottom-Right
+        new THREE.Vector3(pos.x, pos.y + sw / 2, pos.z - sh / 2), // Bottom-Left
+      ],
+    };
+  };
+
+  const ensureConfInsert = () => {
+    if (confInsert || typeof document === 'undefined') return confInsert;
+    const frameBox = document.createElement('div');
+    frameBox.style.cssText = 'position:fixed;z-index:24;display:none;visibility:hidden;background:#ffffff;box-shadow:0 0 22px rgba(0,0,0,0.55);border:2px solid #144c8a;overflow:hidden;flex-direction:column;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;box-sizing:border-box;';
+    attachSignageOverlayGuards(frameBox);
+
+    const inner = document.createElement('div');
+    inner.style.cssText = 'flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:34px 10px 10px;text-align:center;';
     const badgeEl = document.createElement('div');
-    badgeEl.style.cssText = 'font:700 12px/1 system-ui,sans-serif;padding:5px 12px;border-radius:999px;background:#144c8a;color:#fff;margin-top:2px;';
+    badgeEl.style.cssText = 'font:700 11px/1 system-ui,sans-serif;padding:4px 10px;border-radius:999px;background:#144c8a;color:#fff;';
     const imgWrap = document.createElement('div');
-    imgWrap.style.cssText = 'width:100%;aspect-ratio:16/10;max-height:46vh;border-radius:14px;overflow:hidden;background:#f2f4f7;display:flex;align-items:center;justify-content:center;';
+    imgWrap.style.cssText = 'width:100%;max-height:48%;aspect-ratio:16/10;border-radius:8px;overflow:hidden;background:#f2f4f7;display:flex;align-items:center;justify-content:center;flex-shrink:0;';
     const imgEl = document.createElement('img');
     imgEl.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block;';
     imgWrap.appendChild(imgEl);
-    const subEl = document.createElement('div');
-    subEl.style.cssText = 'font:600 13px/1.3 system-ui,sans-serif;color:#1b5fa8;text-align:center;';
     const titleEl = document.createElement('div');
-    titleEl.style.cssText = 'font:700 16px/1.4 system-ui,-apple-system,sans-serif;color:#1b1f24;text-align:center;';
-    const btnRow = document.createElement('div');
-    btnRow.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:4px;';
-    const randBtn = document.createElement('button');
-    randBtn.type = 'button';
-    randBtn.textContent = '別をランダム表示';
-    randBtn.style.cssText = 'border:1px solid #cbd5e1;border-radius:999px;padding:10px 18px;background:#f1f5f9;color:#1e293b;font:600 13px/1 system-ui,sans-serif;cursor:pointer;pointer-events:auto;';
+    titleEl.style.cssText = 'font:700 clamp(11px,1.5vw,14px)/1.3 system-ui,-apple-system,sans-serif;color:#1b1f24;';
+    const subEl = document.createElement('div');
+    subEl.style.cssText = 'font:500 clamp(10px,1.2vw,12px)/1.3 system-ui,sans-serif;color:#475569;';
     const linkEl = document.createElement('a');
     linkEl.target = '_blank'; linkEl.rel = 'noopener noreferrer';
     linkEl.textContent = '公式ページを開く ↗';
-    linkEl.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;padding:10px 20px;border-radius:999px;background:#1b5fa8;color:#fff;text-decoration:none;font:600 13px/1 system-ui,sans-serif;box-shadow:0 6px 16px rgba(27,95,168,0.28);pointer-events:auto;';
-    btnRow.append(randBtn, linkEl);
+    linkEl.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;padding:7px 14px;border-radius:999px;background:#1b5fa8;color:#fff;text-decoration:none;font:700 12px/1 system-ui,sans-serif;pointer-events:auto;';
+    inner.append(badgeEl, imgWrap, titleEl, subEl, linkEl);
 
-    const stop = (ev) => ev.stopPropagation();
     const syncContent = () => {
       if (activeKind === 'works') {
         const it = signageState.currentWork;
+        frameBox.style.borderColor = '#d97706';
         badgeEl.textContent = `製作事例 ・ ${it.badge || 'WORKS'}`;
         badgeEl.style.background = '#d97706';
         imgEl.src = it.img ? (signageState.hasServerApi ? `/api/daio/img?path=${encodeURIComponent(it.img)}` : `https://www.daiomfg.co.jp${it.img}`) : '';
@@ -8330,9 +8276,9 @@ function build3FSouthConferenceRoom(world, solids) {
         subEl.textContent = it.client || '';
         titleEl.textContent = it.title || '';
         linkEl.href = it.url || 'https://www.daiomfg.co.jp/works/';
-        randBtn.textContent = '別の製作事例をランダム表示';
       } else {
         const it = signageState.currentProduct;
+        frameBox.style.borderColor = '#144c8a';
         badgeEl.textContent = `${it.category || '商品'} ・ view/${it.id}`;
         badgeEl.style.background = '#144c8a';
         imgEl.src = it.img ? (signageState.hasServerApi ? `/api/daio/img?path=${encodeURIComponent(it.img)}` : `https://www.daiomfg.co.jp${it.img}`) : '';
@@ -8340,43 +8286,64 @@ function build3FSouthConferenceRoom(world, solids) {
         subEl.textContent = it.desc || '';
         titleEl.textContent = it.title || '';
         linkEl.href = it.url || 'https://www.daiomfg.co.jp/products/detail/view/1359';
-        randBtn.textContent = '別の商品をランダム表示';
       }
     };
 
-    randBtn.addEventListener('pointerdown', stop);
+    const rectCache = {};
+    const state = {
+      active: false,
+      show(obj, kind) {
+        activeKind = kind;
+        setConfTargetFromObj(obj);
+        syncContent();
+        state.active = true;
+        rectCache.vis = null; rectCache.l = rectCache.t = rectCache.w = rectCache.h = -1;
+        frameBox.style.display = 'flex';
+        if (confLastCamera) state.updateProjection(confLastCamera);
+      },
+      hide() {
+        state.active = false;
+        frameBox.style.display = 'none';
+        frameBox.style.visibility = 'hidden';
+        rectCache.vis = false;
+      },
+      updateProjection(camera) {
+        if (!state.active || !camera || !confTarget) return;
+        const rect = projectSignageRect2D(world, confTarget.cornersGD, confTarget.centerGD, confNormalGD, camera, { maxDist: 22 });
+        applySignageRect2D(frameBox, rect, rectCache);
+      },
+    };
+
+    const randBtn = document.createElement('button');
+    randBtn.type = 'button';
+    randBtn.textContent = '🎲';
+    randBtn.title = 'ランダム切替';
+    randBtn.style.cssText = 'position:absolute;top:6px;right:74px;z-index:20;cursor:pointer;border:1px solid rgba(255,255,255,0.45);border-radius:999px;padding:5px 9px;font:700 12px/1 system-ui,sans-serif;color:#fff;background:rgba(37,99,235,0.88);box-shadow:0 2px 8px rgba(0,0,0,0.4);pointer-events:auto;touch-action:manipulation;';
+    const stopOnly = (ev) => ev.stopPropagation();
+    randBtn.addEventListener('pointerdown', stopOnly);
+    randBtn.addEventListener('touchstart', stopOnly, { passive: true });
     randBtn.addEventListener('click', async (ev) => {
       ev.stopPropagation();
       if (activeKind === 'works') await pickRandomWork();
       else await pickRandomProduct();
       syncContent();
     });
-    card.addEventListener('pointerdown', stop);
-    card.addEventListener('click', stop);
-    linkEl.addEventListener('pointerdown', stop);
-    linkEl.addEventListener('click', stop);
-    const hide = () => { overlay.style.display = 'none'; };
-    closeBtn.addEventListener('pointerdown', stop);
-    closeBtn.addEventListener('click', (ev) => { ev.stopPropagation(); hide(); });
-    overlay.addEventListener('pointerdown', (ev) => { if (ev.target === overlay) ev.stopPropagation(); });
-    overlay.addEventListener('click', (ev) => { if (ev.target === overlay) { ev.stopPropagation(); hide(); } });
-
-    card.append(closeBtn, badgeEl, imgWrap, titleEl, subEl, btnRow);
-    overlay.appendChild(card);
-    document.body.appendChild(overlay);
-    confModal = {
-      overlay,
-      show: (kind) => { activeKind = kind; syncContent(); overlay.style.display = 'flex'; },
-      hide,
-    };
-    return confModal;
+    const closeBtn = makeInlineSignageCloseBtn(() => state.hide());
+    frameBox.append(inner, randBtn, closeBtn);
+    document.body.appendChild(frameBox);
+    confInsert = state;
+    return confInsert;
   };
   const onConfSignHit = (obj) => {
     try { document.exitPointerLock?.(); } catch {}
-    ensureConfModal().show(obj?.userData?.confSignageKind || 'works');
+    ensureConfInsert()?.show(obj, obj?.userData?.confSignageKind || 'works');
   };
-  const closeConfModal = () => { if (confModal) confModal.hide(); };
-  const isConfModalOpen = () => !!(confModal && confModal.overlay.style.display === 'flex');
+  const closeConfModal = () => { if (confInsert) confInsert.hide(); };
+  const isConfModalOpen = () => !!(confInsert && confInsert.active);
+  const updateConfOverlay = (_dt, camera) => {
+    confLastCamera = camera;
+    if (confInsert && confInsert.active) confInsert.updateProjection(camera);
+  };
   // 中央シルバーマウント柱 + 2段クリアガラス棚 + カメラ/STB (大型TV下端に干渉しない高さへ調整)
   const shelfGlassMat = new THREE.MeshStandardMaterial({ color: 0xcbe2de, transparent: true, opacity: 0.44, roughness: 0.10, metalness: 0.35, side: THREE.DoubleSide });
   addBox(12, 28, 124, X0 + 12, 1650, FL + 124, silverMat);
@@ -8556,6 +8523,7 @@ function build3FSouthConferenceRoom(world, solids) {
   return {
     pickables: signagePickables,
     onHit: onConfSignHit,
+    update: updateConfOverlay,
     closeModal: closeConfModal,
     isModalOpen: isConfModalOpen,
   };
@@ -14418,45 +14386,124 @@ async function init() {
   world.add(eastPink);
   addExtClad(14, 4720, 0.8, 3069, 1260, ROAD_Z + 5.1, whiteLineMat);
 
-  // 南東角の電柱・標識ポール (IMG_4540 / IMG_4539)
+  // 南東角の電柱・標識ポール (IMG_4540 / IMG_4539) — 車でぶつけると根元付近で折れて倒れる構造
+  const breakablePoles = [];
   const concPoleMat = new THREE.MeshStandardMaterial({ color: 0x7b7d79, roughness: 0.9, metalness: 0.04 });
+  const concCrackMat = new THREE.MeshStandardMaterial({ color: 0x565854, roughness: 0.95, metalness: 0.05 });
   const poleBandMat = new THREE.MeshStandardMaterial({ color: 0xbec0bc, roughness: 0.78, metalness: 0.06 });
   const signPoleMat = new THREE.MeshStandardMaterial({ color: 0xe6e8e8, roughness: 0.42, metalness: 0.35 });
   const addUtilityPole = (px, py) => {
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(16, 22, 1320, 14), concPoleMat);
-    p.rotation.x = Math.PI / 2;
-    p.position.set(px, py, ROAD_Z + 664);
-    world.add(p);
+    const breakH = 108;
+    const totalH = 1320;
+    const topH = totalH - breakH;
+    // 地面に残る切り株 (下部)
+    const stump = new THREE.Mesh(new THREE.CylinderGeometry(21.4, 22.4, breakH, 14), concPoleMat);
+    stump.rotation.x = Math.PI / 2;
+    stump.position.set(px, py, ROAD_Z + 4 + breakH / 2);
+    world.add(stump);
+    const stumpCrack = new THREE.Mesh(new THREE.DodecahedronGeometry(19, 0), concCrackMat);
+    stumpCrack.scale.set(1, 1, 0.45);
+    stumpCrack.position.set(px, py, ROAD_Z + 4 + breakH);
+    stumpCrack.visible = false;
+    world.add(stumpCrack);
+
+    // 折れて倒れる上部ピボット (pivot.rotation.z = 倒れる方向角, tiltGrp.rotation.y = 0 -> PI/2)
+    const pivot = new THREE.Group();
+    pivot.position.set(px, py, ROAD_Z + 4 + breakH);
+    const tiltGrp = new THREE.Group();
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(16, 21.4, topH, 14), concPoleMat);
+    upper.rotation.x = Math.PI / 2;
+    upper.position.set(0, 0, topH / 2);
+    tiltGrp.add(upper);
     const band = new THREE.Mesh(new THREE.CylinderGeometry(21.4, 21.8, 120, 14), poleBandMat);
     band.rotation.x = Math.PI / 2;
-    band.position.set(px, py, ROAD_Z + 185);
-    world.add(band);
-    solids.push({ cx: px, cy: py, hw: 24, hh: 24, a: 0, z0: ROAD_Z, z1: 300, open: false });
+    band.position.set(0, 0, 185 - breakH);
+    tiltGrp.add(band);
+    const upperCrack = new THREE.Mesh(new THREE.DodecahedronGeometry(18.5, 0), concCrackMat);
+    upperCrack.scale.set(1, 1, 0.45);
+    upperCrack.position.set(0, 0, 0);
+    upperCrack.visible = false;
+    tiltGrp.add(upperCrack);
+    pivot.add(tiltGrp);
+    world.add(pivot);
+
+    const solid = { cx: px, cy: py, hw: 24, hh: 24, a: 0, z0: ROAD_Z, z1: 300, open: false };
+    solids.push(solid);
+    breakablePoles.push({
+      name: '電柱',
+      x: px,
+      y: py,
+      z: ROAD_Z + 4 + breakH,
+      radius: 28,
+      pivot,
+      tiltGrp,
+      stumpCrack,
+      upperCrack,
+      solid,
+      broken: false,
+      fallAngle: 0,
+      fallVel: 0,
+      maxFall: Math.PI / 2 - 0.04,
+      bounced: false,
+      debrisColor: 0x9ca3af,
+    });
   };
   addUtilityPole(2458, 2420); // 青丸: 東側ピンク帯の電柱 (IMG_4539)
-  // 赤丸: 南東角の止まれ標識ポール (IMG_4540)
-  const sPost = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.5, 420, 10), signPoleMat);
-  sPost.rotation.x = Math.PI / 2;
-  sPost.position.set(2248, 2890, ROAD_Z + 214);
-  world.add(sPost);
-  const stopSignTex = makeGarageCanvasTex(128, 128, (ctx, w, h) => {
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = '#c83430';
-    ctx.beginPath(); ctx.moveTo(8, 16); ctx.lineTo(w - 8, 16); ctx.lineTo(w / 2, h - 10); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6; ctx.stroke();
-    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('止まれ', w / 2, 54);
-  });
-  const stopSignGrp = new THREE.Group();
-  const stopSignFace = new THREE.Mesh(
-    new THREE.PlaneGeometry(76, 70),
-    new THREE.MeshStandardMaterial({ map: stopSignTex, transparent: true, roughness: 0.42, side: THREE.DoubleSide })
-  );
-  stopSignFace.rotation.x = Math.PI / 2;
-  stopSignGrp.add(stopSignFace);
-  stopSignGrp.rotation.z = Math.PI / 2;
-  stopSignGrp.position.set(2242, 2890, ROAD_Z + 392);
-  world.add(stopSignGrp);
+  // 赤丸: 南東角の止まれ標識ポール (IMG_4540) — こちらも車でぶつかると折れて倒れる
+  {
+    const spX = 2248, spY = 2890, spBreakH = 72, spTotalH = 420, spTopH = spTotalH - spBreakH;
+    const sStump = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.8, spBreakH, 10), signPoleMat);
+    sStump.rotation.x = Math.PI / 2;
+    sStump.position.set(spX, spY, ROAD_Z + 4 + spBreakH / 2);
+    world.add(sStump);
+    const sPivot = new THREE.Group();
+    sPivot.position.set(spX, spY, ROAD_Z + 4 + spBreakH);
+    const sTilt = new THREE.Group();
+    const sUpper = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.5, spTopH, 10), signPoleMat);
+    sUpper.rotation.x = Math.PI / 2;
+    sUpper.position.set(0, 0, spTopH / 2);
+    sTilt.add(sUpper);
+    const stopSignTex = makeGarageCanvasTex(128, 128, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#c83430';
+      ctx.beginPath(); ctx.moveTo(8, 16); ctx.lineTo(w - 8, 16); ctx.lineTo(w / 2, h - 10); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6; ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('止まれ', w / 2, 54);
+    });
+    const stopSignGrp = new THREE.Group();
+    const stopSignFace = new THREE.Mesh(
+      new THREE.PlaneGeometry(76, 70),
+      new THREE.MeshStandardMaterial({ map: stopSignTex, transparent: true, roughness: 0.42, side: THREE.DoubleSide })
+    );
+    stopSignFace.rotation.x = Math.PI / 2;
+    stopSignGrp.add(stopSignFace);
+    stopSignGrp.rotation.z = Math.PI / 2;
+    stopSignGrp.position.set(-6, 0, 392 - spBreakH);
+    sTilt.add(stopSignGrp);
+    sPivot.add(sTilt);
+    world.add(sPivot);
+    const sSolid = { cx: spX, cy: spY, hw: 12, hh: 12, a: 0, z0: ROAD_Z, z1: ROAD_Z + 420, open: false };
+    solids.push(sSolid);
+    breakablePoles.push({
+      name: '標識ポール',
+      x: spX,
+      y: spY,
+      z: ROAD_Z + 4 + spBreakH,
+      radius: 16,
+      pivot: sPivot,
+      tiltGrp: sTilt,
+      stumpCrack: null,
+      upperCrack: null,
+      solid: sSolid,
+      broken: false,
+      fallAngle: 0,
+      fallVel: 0,
+      maxFall: Math.PI / 2 - 0.03,
+      bounced: false,
+      debrisColor: 0xe5e7eb,
+    });
+  }
   // 東側ALC外壁沿いの長方形プランター・花壇 (写真赤丸位置: x=2302.4外壁脇〜側溝際 y=405, 540)
   const planterMat = new THREE.MeshStandardMaterial({ color: 0x26282a, roughness: 0.78 });
   const leafMat = new THREE.MeshStandardMaterial({ color: 0x3b6036, roughness: 0.85 });
@@ -16190,9 +16237,16 @@ async function init() {
       bridgeSignages.onHit(bridgeSignHits[0].object);
       return false;
     }
+    const closeAllInlineSignages = () => {
+      southConf3F?.closeModal?.();
+      elevHall3F?.closeModal?.();
+      elevHall4F?.closeModal?.();
+      floor5?.closeModal?.();
+    };
     if (southConf3F && southConf3F.pickables && southConf3F.pickables.length) {
       const confHits = raycaster.intersectObjects(southConf3F.pickables, false);
       if (confHits.length && confHits[0].distance < 22) {
+        closeAllInlineSignages();
         southConf3F.onHit(confHits[0].object);
         return true;
       }
@@ -16201,6 +16255,7 @@ async function init() {
       const h3Hits = raycaster.intersectObjects(elevHall3F.pickables, false);
       if (h3Hits.length && h3Hits[0].distance < 22) {
         keys.clear();
+        closeAllInlineSignages();
         elevHall3F.onHit(h3Hits[0].object);
         return true;
       }
@@ -16209,6 +16264,7 @@ async function init() {
       const h4Hits = raycaster.intersectObjects(elevHall4F.pickables, false);
       if (h4Hits.length && h4Hits[0].distance < 22) {
         keys.clear();
+        closeAllInlineSignages();
         elevHall4F.onHit(h4Hits[0].object);
         return true;
       }
@@ -16239,7 +16295,11 @@ async function init() {
     }
     const f5Hits = raycaster.intersectObjects(floor5.pickables, false);
     if (f5Hits.length && f5Hits[0].distance < 14) {
-      floor5.onHit(f5Hits[0].object);
+      const hitObj = f5Hits[0].object;
+      if (hitObj?.userData?.f5GameSignage || hitObj?.userData?.f5YoutubeSignage || hitObj?.userData?.f5EvYoutubeSignage) {
+        closeAllInlineSignages();
+      }
+      floor5.onHit(hitObj);
       return true;
     }
     const doorHits = raycaster.intersectObjects(doors.pickables, false);
@@ -16264,7 +16324,7 @@ async function init() {
       floor5?.closeModal();
       return;
     }
-    if (isTyping || elevHall3F?.isModalOpen() || elevHall4F?.isModalOpen() || floor5?.isModalOpen()) return;
+    if (isTyping || floor5?.isGameActive?.()) return;
     keys.add(e.code);
     if (tripAlbumModal.isModalOpen()) {
       if (e.code === 'ArrowLeft') { e.preventDefault(); tripAlbumModal.stepPage(-1); return; }
@@ -16410,6 +16470,8 @@ async function init() {
         copyCurrentCoords();
       });
       window.addEventListener('keydown', (e) => {
+        const tag = document.activeElement?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) return;
         if (e.code === 'KeyP' && !e.metaKey && !e.ctrlKey && !e.altKey) {
           copyCurrentCoords();
         }
@@ -16527,8 +16589,9 @@ async function init() {
   window.addEventListener('touchstart', (e) => {
     // すでに消えているタッチIDが残留しないよう先に同期 (iPad Safari対策)
     reconcileTouches(e.touches);
-    if (e.target && e.target.closest?.('button, a, input, #hud, #help, #joystick')) return;
-    if (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen() || partsCatalogModal.isModalOpen() || southConf3F?.isModalOpen() || elevHall3F?.isModalOpen() || elevHall4F?.isModalOpen() || floor5?.isModalOpen()) return;
+    // サイネージ枠内・入力欄・UIボタン上のタッチはそのまま通す (枠外ドラッグの視点回転・移動はサイネージ再生中も常に許可!)
+    if (e.target && e.target.closest?.('button, a, input, textarea, select, iframe, [data-signage-overlay], #hud, #help, #joystick')) return;
+    if (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen() || partsCatalogModal.isModalOpen()) return;
     for (const t of e.changedTouches) {
       if (t.clientX < window.innerWidth * 0.42 && joy.id === null) {
         joy.id = t.identifier;
@@ -16604,6 +16667,232 @@ async function init() {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
+  /* ------------------------------------------------------------------ 車両修理・電柱復元ボタン & 衝突/凹み/電柱折れシステム */
+  const CAR_HL = 375;
+  const CAR_HW = 158;
+  const crashParticles = [];
+  const crashParticleGeo = new THREE.BoxGeometry(10, 10, 10);
+  const dentMarkGeo = new THREE.BoxGeometry(22, 46, 20);
+  const dentMarkMat = new THREE.MeshStandardMaterial({ color: 0x1b1f26, roughness: 0.92, metalness: 0.32 });
+  let crashShake = 0;
+  let crashAudioCtx = null;
+
+  const playCrashSound = (intensity = 0.7, isPole = false) => {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!crashAudioCtx) crashAudioCtx = new AC();
+      if (crashAudioCtx.state === 'suspended') crashAudioCtx.resume().catch(() => {});
+      const ctxA = crashAudioCtx;
+      const t0 = ctxA.currentTime;
+      const vol = Math.min(0.45, Math.max(0.08, intensity * 0.38));
+
+      // 低音ドン (金属衝突)
+      const osc = ctxA.createOscillator();
+      const g1 = ctxA.createGain();
+      osc.type = isPole ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(isPole ? 150 : 115, t0);
+      osc.frequency.exponentialRampToValueAtTime(34, t0 + (isPole ? 0.34 : 0.24));
+      g1.gain.setValueAtTime(vol, t0);
+      g1.gain.exponentialRampToValueAtTime(0.001, t0 + (isPole ? 0.38 : 0.28));
+      osc.connect(g1).connect(ctxA.destination);
+      osc.start(t0);
+      osc.stop(t0 + (isPole ? 0.4 : 0.3));
+
+      // ガシャッ/バキッ (ノイズ衝撃音)
+      const dur = isPole ? 0.32 : 0.18;
+      const buf = ctxA.createBuffer(1, Math.floor(ctxA.sampleRate * dur), ctxA.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < ch.length; i++) {
+        ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / ch.length, isPole ? 1.4 : 2.1);
+      }
+      const noise = ctxA.createBufferSource();
+      noise.buffer = buf;
+      const flt = ctxA.createBiquadFilter();
+      flt.type = 'bandpass';
+      flt.frequency.setValueAtTime(isPole ? 950 : 620, t0);
+      const g2 = ctxA.createGain();
+      g2.gain.setValueAtTime(vol * 1.1, t0);
+      g2.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      noise.connect(flt).connect(g2).connect(ctxA.destination);
+      noise.start(t0);
+    } catch {
+      // ignore audio errors
+    }
+  };
+
+  const spawnCrashParticles = (wx, wy, wz, colorHex, count = 14) => {
+    const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.65, metalness: 0.25 });
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(crashParticleGeo, mat);
+      const sc = 0.55 + Math.random() * 1.15;
+      m.scale.set(sc, sc * 0.8, sc * 0.6);
+      m.position.set(wx + (Math.random() - 0.5) * 32, wy + (Math.random() - 0.5) * 32, wz + Math.random() * 28);
+      world.add(m);
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 120 + Math.random() * 260;
+      crashParticles.push({
+        mesh: m,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        vz: 140 + Math.random() * 280,
+        rx: (Math.random() - 0.5) * 12,
+        ry: (Math.random() - 0.5) * 12,
+        life: 0.75 + Math.random() * 0.5,
+      });
+    }
+  };
+
+  const repairBtn = document.createElement('button');
+  repairBtn.textContent = '🔧 修理・復元';
+  repairBtn.style.cssText =
+    'position:fixed;z-index:8;right:16px;bottom:202px;display:none;pointer-events:auto;font:600 13px system-ui;color:#fff;background:rgba(15,118,110,.92);border:1px solid #fff6;border-radius:12px;padding:9px 13px;cursor:pointer;';
+  document.body.appendChild(repairBtn);
+
+  const syncVehicleScale = (v) => {
+    if (!v || !v.mesh) return;
+    const origS = v.mesh.userData.origScale || GARAGE_CAR_SCALE;
+    const cf = v.mesh.userData.crushFactor ?? 1;
+    const dent = v.dentTotal || 0;
+    const sx = origS * (1 - dent * 0.24);
+    const sy = origS * (1 + dent * 0.08);
+    const sz = origS * cf * (1 - dent * 0.05);
+    v.mesh.scale.set(sx, sy, sz);
+  };
+
+  const applyCarDent = (v, impactSpeed, hitFrontSign = 1, hitSideSign = 0, hitWorldX = null, hitWorldY = null) => {
+    if (!v || !v.mesh || impactSpeed < 50) return;
+    const strength = Math.min(0.42, (impactSpeed - 35) / 680);
+    v.dentTotal = Math.min(1, (v.dentTotal || 0) + strength);
+    v.joltPitch = (v.joltPitch || 0) - hitFrontSign * Math.min(0.11, strength * 0.26);
+    v.joltRoll = (v.joltRoll || 0) + (hitSideSign || (Math.random() > 0.5 ? 1 : -1)) * Math.min(0.09, strength * 0.22);
+    syncVehicleScale(v);
+
+    // 車体の衝撃箇所へ凹み・擦り傷メッシュを追加 (最大10箇所)
+    if (!v.dentMarks) v.dentMarks = [];
+    if (v.dentMarks.length < 10) {
+      const dm = new THREE.Mesh(dentMarkGeo, dentMarkMat);
+      const lx = hitFrontSign >= 0 ? 198 - (v.dentMarks.length % 3) * 14 : -198 + (v.dentMarks.length % 3) * 14;
+      const ly = hitSideSign !== 0 ? hitSideSign * 78 : (Math.random() - 0.5) * 115;
+      const lz = 44 + Math.random() * 34;
+      dm.position.set(lx, ly, lz);
+      dm.rotation.set((Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.5);
+      dm.scale.set(0.6 + strength * 1.4, 0.7 + strength * 1.5, 0.7 + strength * 1.2);
+      v.mesh.add(dm);
+      v.dentMarks.push(dm);
+    }
+
+    const px = hitWorldX !== null ? hitWorldX : v.x + Math.cos(v.yaw) * hitFrontSign * (CAR_HL * 0.85);
+    const py = hitWorldY !== null ? hitWorldY : v.y + Math.sin(v.yaw) * hitFrontSign * (CAR_HL * 0.85);
+    spawnCrashParticles(px, py, v.z + 95, 0xfbbf24, 10);
+    spawnCrashParticles(px, py, v.z + 85, 0x475569, 6);
+    crashShake = Math.min(1, crashShake + Math.min(0.85, impactSpeed / 420));
+    repairBtn.style.display = 'block';
+  };
+
+  const resetAllDamageAndPoles = () => {
+    for (const v of vehicles) {
+      v.dentTotal = 0;
+      v.joltPitch = 0;
+      v.joltRoll = 0;
+      v.vx = 0;
+      v.vy = 0;
+      v.vyaw = 0;
+      if (v.mesh) {
+        v.mesh.userData.crushFactor = 1;
+        v.mesh.rotation.x = 0;
+        v.mesh.rotation.y = 0;
+        if (v.dentMarks) {
+          for (const dm of v.dentMarks) v.mesh.remove(dm);
+          v.dentMarks.length = 0;
+        }
+        syncVehicleScale(v);
+      }
+    }
+    for (const pole of breakablePoles) {
+      pole.broken = false;
+      pole.fallAngle = 0;
+      pole.fallVel = 0;
+      pole.bounced = false;
+      pole.solid.open = false;
+      pole.pivot.rotation.z = 0;
+      pole.tiltGrp.rotation.y = 0;
+      if (pole.stumpCrack) pole.stumpCrack.visible = false;
+      if (pole.upperCrack) pole.upperCrack.visible = false;
+    }
+    repairBtn.style.display = 'none';
+  };
+  repairBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+  repairBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    resetAllDamageAndPoles();
+  });
+
+  const carHitsSolidAt = (x, y, yaw, z) => {
+    if (!P.clip) return false;
+    const z0 = z + 28, z1 = z + 235;
+    const ca = Math.cos(yaw), sa = Math.sin(yaw);
+    const pts = [
+      [CAR_HL, CAR_HW], [CAR_HL, -CAR_HW], [-CAR_HL, CAR_HW], [-CAR_HL, -CAR_HW],
+      [CAR_HL, 0], [-CAR_HL, 0], [0, CAR_HW], [0, -CAR_HW],
+    ];
+    for (const [lx, ly] of pts) {
+      const wx = x + lx * ca - ly * sa;
+      const wy = y + lx * sa + ly * ca;
+      for (const s of solids) {
+        if (s.open) continue;
+        if (z1 <= s.z0 || z0 >= s.z1) continue;
+        const rx = wx - s.cx;
+        const ry = wy - s.cy;
+        if (s.a) {
+          const sca = Math.cos(-s.a), ssa = Math.sin(-s.a);
+          const slx = Math.abs(rx * sca - ry * ssa);
+          const sly = Math.abs(rx * ssa + ry * sca);
+          if (slx < s.hw + 8 && sly < s.hh + 8) return true;
+        } else if (Math.abs(rx) < s.hw + 8 && Math.abs(ry) < s.hh + 8) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  const checkBreakablePolesHit = (v, nx, ny, impactSpeed) => {
+    if (impactSpeed < 45) return false;
+    let brokeAny = false;
+    const ca = Math.cos(v.yaw), sa = Math.sin(v.yaw);
+    for (const pole of breakablePoles) {
+      if (pole.broken) continue;
+      if (Math.abs(v.z - ROAD_Z) > 160) continue;
+      // 車のローカル座標系でポールの位置を判定 (前後長 CAR_HL + radius, 左右幅 CAR_HW + radius)
+      const dx = pole.x - nx;
+      const dy = pole.y - ny;
+      const localX = dx * ca + dy * sa;
+      const localY = -dx * sa + dy * ca;
+      if (Math.abs(localX) < CAR_HL + pole.radius + 14 && Math.abs(localY) < CAR_HW + pole.radius + 14) {
+        pole.broken = true;
+        pole.solid.open = true;
+        pole.fallAngle = 0.04;
+        pole.fallVel = Math.max(2.1, Math.min(4.8, impactSpeed / 120));
+        pole.bounced = false;
+        // 車の進行・衝突方向へ電柱が折れて倒れる
+        const moveX = (v.vx || Math.cos(v.yaw) * v.speed);
+        const moveY = (v.vy || Math.sin(v.yaw) * v.speed);
+        const fallDirX = Math.hypot(moveX, moveY) > 25 ? moveX : dx;
+        const fallDirY = Math.hypot(moveX, moveY) > 25 ? moveY : dy;
+        pole.pivot.rotation.z = Math.atan2(fallDirY, fallDirX);
+        if (pole.stumpCrack) pole.stumpCrack.visible = true;
+        if (pole.upperCrack) pole.upperCrack.visible = true;
+        spawnCrashParticles(pole.x, pole.y, pole.z, pole.debrisColor, 20);
+        spawnCrashParticles(pole.x, pole.y, pole.z + 20, 0xfef08a, 10);
+        applyCarDent(v, Math.max(impactSpeed, 220), localX >= 0 ? 1 : -1, Math.sign(localY), pole.x, pole.y);
+        playCrashSound(Math.min(1, impactSpeed / 320 + 0.35), true);
+        brokeAny = true;
+      }
+    }
+    return brokeAny;
+  };
+
   /* ------------------------------------------------------------------ 衝突判定 / 歩行面 */
   function blocked(x, y, z0, z1) {
     if (!P.clip) return false;
@@ -16620,6 +16909,19 @@ async function init() {
         if (lx < s.hw + PLAYER_R && ly < s.hh + PLAYER_R) return true;
       } else if (Math.abs(rx) < s.hw + PLAYER_R && Math.abs(ry) < s.hh + PLAYER_R) {
         return true;
+      }
+    }
+    // 歩行中の車両当たり判定
+    if (!P.driving) {
+      for (const v of vehicles) {
+        if (z1 <= v.z + 10 || z0 >= v.z + 260) continue;
+        const rx = x - v.x;
+        const ry = y - v.y;
+        const ca = Math.cos(-v.yaw);
+        const sa = Math.sin(-v.yaw);
+        const lx = Math.abs(rx * ca - ry * sa);
+        const ly = Math.abs(rx * sa + ry * ca);
+        if (lx < CAR_HL + PLAYER_R - 25 && ly < CAR_HW + PLAYER_R - 8) return true;
       }
     }
     return false;
@@ -16651,6 +16953,8 @@ async function init() {
     doors.update(dt, P, elevator);
     balconyDoor.update(dt);
     floor5.update(dt, camera);
+    southConf3F?.update?.(dt, camera);
+    elevHall3F?.update?.(dt, camera);
     elevHall4F?.update?.(dt, camera);
     // 乗り場LED表示 & 呼び出しボタン発光更新
     const curCab = elevator.cab;
@@ -16662,6 +16966,52 @@ async function init() {
       m.emissiveIntensity = called ? 1.2 : 0;
     });
 
+    // 折れた電柱・標識ポールの倒壊アニメーション & 破片パーティクル更新
+    for (const pole of breakablePoles) {
+      if (!pole.broken) continue;
+      if (pole.fallAngle < pole.maxFall || Math.abs(pole.fallVel) > 0.02) {
+        pole.fallVel += 6.8 * dt;
+        pole.fallAngle += pole.fallVel * dt;
+        if (pole.fallAngle >= pole.maxFall) {
+          pole.fallAngle = pole.maxFall;
+          if (!pole.bounced) {
+            pole.bounced = true;
+            pole.fallVel = -pole.fallVel * 0.22;
+            const tipDist = pole.name === '電柱' ? 900 : 280;
+            const fx = pole.x + Math.cos(pole.pivot.rotation.z) * tipDist;
+            const fy = pole.y + Math.sin(pole.pivot.rotation.z) * tipDist;
+            spawnCrashParticles(fx, fy, ROAD_Z + 18, pole.debrisColor, 10);
+            playCrashSound(0.45, false);
+          } else {
+            pole.fallVel = 0;
+          }
+        }
+        pole.tiltGrp.rotation.y = pole.fallAngle;
+      }
+    }
+    for (let i = crashParticles.length - 1; i >= 0; i--) {
+      const pt = crashParticles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        world.remove(pt.mesh);
+        crashParticles.splice(i, 1);
+        continue;
+      }
+      pt.vz -= 980 * dt;
+      pt.mesh.position.x += pt.vx * dt;
+      pt.mesh.position.y += pt.vy * dt;
+      pt.mesh.position.z += pt.vz * dt;
+      if (pt.mesh.position.z < ROAD_Z + 8) {
+        pt.mesh.position.z = ROAD_Z + 8;
+        pt.vz = -pt.vz * 0.35;
+        pt.vx *= 0.72;
+        pt.vy *= 0.72;
+      }
+      pt.mesh.rotation.x += pt.rx * dt;
+      pt.mesh.rotation.y += pt.ry * dt;
+    }
+    crashShake = Math.max(0, crashShake - dt * 3.4);
+
     // 駐車場ゲート(下に潜る)・2段昇降台・天井接触凹み判定・3基回転灯・U字溝雨水流れ
     if (gutterWaterTex) gutterWaterTex.offset.x -= dt * 0.14;
     const beaconPulse = 0.7 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.0052));
@@ -16669,15 +17019,19 @@ async function init() {
     const applyCarCrush = (car, carBaseZ) => {
       if (!car || !car.userData.fullH) return;
       const fullH = car.userData.fullH;
-      const origS = car.userData.origScale || GARAGE_CAR_SCALE;
       const topZ = carBaseZ + fullH;
       if (topZ > GARAGE_CEIL_Z) {
         const allowed = Math.max(fullH * 0.30, GARAGE_CEIL_Z - carBaseZ);
         const f = allowed / fullH;
         car.userData.crushFactor = Math.min(car.userData.crushFactor ?? 1, f);
+        repairBtn.style.display = 'block';
       }
-      const cf = car.userData.crushFactor ?? 1;
-      car.scale.set(origS, origS, origS * cf);
+      const vObj = vehicles.find((vv) => vv.mesh === car);
+      if (vObj) syncVehicleScale(vObj);
+      else {
+        const origS = car.userData.origScale || GARAGE_CAR_SCALE;
+        car.scale.set(origS, origS, origS * (car.userData.crushFactor ?? 1));
+      }
     };
     for (const g of garageControls) {
       g.shutterAmt += (g.shutterTarget - g.shutterAmt) * Math.min(1, dt * 2.5);
@@ -16711,6 +17065,43 @@ async function init() {
       if (g.lowerFloor) g.lowerFloor.top = (g.liftZ - LIFT_TIER_GAP) / 100;
     }
 
+    // 衝突で弾かれた駐車車両のスライド減衰 & 車体揺れ復元
+    for (const v of vehicles) {
+      if (v.joltPitch || v.joltRoll) {
+        v.joltPitch = (v.joltPitch || 0) * Math.exp(-9 * dt);
+        v.joltRoll = (v.joltRoll || 0) * Math.exp(-9 * dt);
+        if (Math.abs(v.joltPitch) < 0.001) v.joltPitch = 0;
+        if (Math.abs(v.joltRoll) < 0.001) v.joltRoll = 0;
+        v.mesh.rotation.y = v.joltPitch;
+        v.mesh.rotation.x = v.joltRoll;
+      }
+      if (v === activeVehicle && P.driving) continue;
+      const pushSpd = Math.hypot(v.vx || 0, v.vy || 0);
+      if (pushSpd > 4 || Math.abs(v.vyaw || 0) > 0.01) {
+        const nx = v.x + (v.vx || 0) * dt;
+        const ny = v.y + (v.vy || 0) * dt;
+        checkBreakablePolesHit(v, nx, ny, pushSpd);
+        if (!carHitsSolidAt(nx, ny, v.yaw, v.z)) {
+          v.x = nx;
+          v.y = ny;
+        } else {
+          if (pushSpd > 75) {
+            applyCarDent(v, pushSpd * 0.8, 1, 0);
+            playCrashSound(Math.min(0.6, pushSpd / 400), false);
+          }
+          v.vx = -(v.vx || 0) * 0.25;
+          v.vy = -(v.vy || 0) * 0.25;
+        }
+        v.yaw += (v.vyaw || 0) * dt;
+        const decay = Math.exp(-4.2 * dt);
+        v.vx = (v.vx || 0) * decay;
+        v.vy = (v.vy || 0) * decay;
+        v.vyaw = (v.vyaw || 0) * decay;
+        v.mesh.position.set(v.x, v.y, v.z);
+        v.mesh.rotation.z = v.yaw;
+      }
+    }
+
     // 車両運転 / プレイヤー移動 (キーボード + 矢印ボタン + ジョイスティック対応)
     if (P.driving && activeVehicle) {
       const av = activeVehicle;
@@ -16727,14 +17118,74 @@ async function init() {
         (keys.has('KeyA') || keys.has('ArrowLeft') || touchDrive.l ? 1 : 0) +
         dead(joy.x)
       ));
-      av.speed += (fwd * 520 - av.speed) * Math.min(1, dt * 4);
-      if (Math.abs(av.speed) > 10) {
-        av.yaw += steer * Math.sign(av.speed) * 1.45 * dt;
-      } else if (Math.abs(steer) > 0.1 && Math.abs(fwd) > 0.1) {
-        av.yaw += steer * Math.sign(fwd) * 1.1 * dt;
+      av.speed += (fwd * 560 - av.speed) * Math.min(1, dt * 4);
+      const nextYaw = av.yaw + (Math.abs(av.speed) > 10
+        ? steer * Math.sign(av.speed) * 1.45 * dt
+        : (Math.abs(steer) > 0.1 && Math.abs(fwd) > 0.1 ? steer * Math.sign(fwd) * 1.1 * dt : 0));
+      if (!carHitsSolidAt(av.x, av.y, nextYaw, av.z)) {
+        av.yaw = nextYaw;
       }
-      av.x += Math.cos(av.yaw) * av.speed * dt;
-      av.y += Math.sin(av.yaw) * av.speed * dt;
+
+      const moveDx = Math.cos(av.yaw) * av.speed * dt;
+      const moveDy = Math.sin(av.yaw) * av.speed * dt;
+      const tryX = av.x + moveDx;
+      const tryY = av.y + moveDy;
+      const curSpeedAbs = Math.abs(av.speed);
+
+      // 1) 電柱・標識ポールへの衝突チェック (折れる判定を壁判定より先に実行!)
+      if (checkBreakablePolesHit(av, tryX, tryY, curSpeedAbs)) {
+        av.speed *= 0.48;
+      }
+
+      // 2) 建物・壁・柱との当たり判定 (X/Yスライド対応 + 強衝突で凹み & 反発)
+      let hitWall = false;
+      if (!carHitsSolidAt(tryX, tryY, av.yaw, av.z)) {
+        av.x = tryX;
+        av.y = tryY;
+      } else {
+        hitWall = true;
+        if (!carHitsSolidAt(tryX, av.y, av.yaw, av.z)) av.x = tryX;
+        else if (!carHitsSolidAt(av.x, tryY, av.yaw, av.z)) av.y = tryY;
+        if (curSpeedAbs > 65) {
+          applyCarDent(av, curSpeedAbs, av.speed >= 0 ? 1 : -1, Math.sign(steer));
+          playCrashSound(Math.min(1, curSpeedAbs / 420), false);
+          av.speed = -av.speed * 0.28;
+        } else {
+          av.speed = 0;
+        }
+      }
+
+      // 3) 他の車との当たり判定 (お互いに凹んで相手車両が弾かれる)
+      for (const ov of vehicles) {
+        if (ov === av || Math.abs(av.z - ov.z) > 190) continue;
+        const dx = av.x - ov.x;
+        const dy = av.y - ov.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = 370;
+        if (dist < minDist && dist > 0.01) {
+          const nx = dx / dist, ny = dy / dist;
+          const overlap = minDist - dist;
+          av.x += nx * overlap * 0.55;
+          av.y += ny * overlap * 0.55;
+          if (!carHitsSolidAt(ov.x - nx * overlap * 0.45, ov.y - ny * overlap * 0.45, ov.yaw, ov.z)) {
+            ov.x -= nx * overlap * 0.45;
+            ov.y -= ny * overlap * 0.45;
+          }
+          if (curSpeedAbs > 55 && !hitWall) {
+            const mx = (av.x + ov.x) / 2, my = (av.y + ov.y) / 2;
+            applyCarDent(av, curSpeedAbs * 0.9, av.speed >= 0 ? 1 : -1, 0, mx, my);
+            applyCarDent(ov, curSpeedAbs * 0.85, -1, 0, mx, my);
+            playCrashSound(Math.min(1, curSpeedAbs / 380), false);
+            ov.vx = (ov.vx || 0) - nx * curSpeedAbs * 0.72;
+            ov.vy = (ov.vy || 0) - ny * curSpeedAbs * 0.72;
+            ov.vyaw = (ov.vyaw || 0) + (Math.random() - 0.5) * (curSpeedAbs / 240);
+            av.speed = -av.speed * 0.25;
+          } else {
+            av.speed *= 0.2;
+          }
+        }
+      }
+
       const carOnPit = garageControls.some((g) => Math.abs(av.x - g.cx) < g.hw && Math.abs(av.y - g.cy) < g.hh);
       let nextCarZ = floorHeightAt(av.x, av.y, av.z);
       if (!carOnPit && nextCarZ < ROAD_Z + 4) nextCarZ = ROAD_Z + 4;
@@ -16747,9 +17198,11 @@ async function init() {
       }
 
       const camDist = 960;
-      const cx = (av.x - Math.cos(av.yaw) * camDist) / 100;
-      const cz = (av.y - Math.sin(av.yaw) * camDist) / 100;
-      const cy = (av.z + 390) / 100;
+      const shkX = crashShake > 0 ? (Math.random() - 0.5) * crashShake * 0.28 : 0;
+      const shkY = crashShake > 0 ? (Math.random() - 0.5) * crashShake * 0.24 : 0;
+      const cx = (av.x - Math.cos(av.yaw) * camDist) / 100 + shkX;
+      const cz = (av.y - Math.sin(av.yaw) * camDist) / 100 + shkX * 0.6;
+      const cy = (av.z + 390) / 100 + shkY;
       camera.position.set(cx, cy, cz);
       camera.lookAt(av.x / 100, (av.z + 140) / 100, av.y / 100);
     } else {

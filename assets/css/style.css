@@ -2,3 +2,6 @@
 
 /* step17: バージョン表示 */
 .brand span{font-weight:500;letter-spacing:0;font-size:12px;opacity:.85;margin-left:8px}.brand{white-space:nowrap}#loading b small{font-size:12px;font-weight:600;color:#f28c28;margin-left:8px}
+[data-signage-overlay],[data-signage-overlay] *{touch-action:auto;-webkit-user-select:auto;user-select:auto}
+[data-signage-overlay] input,[data-signage-overlay] textarea,input,textarea{font-size:16px !important;touch-action:manipulation;-webkit-user-select:text !important;user-select:text !important}
+
