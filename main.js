@@ -293,105 +293,109 @@ camera.rotation.order = 'YXZ';
 const ATMOSPHERE_PRESETS = [
   {
     id: 'gta6',
-    label: '🌇 GTA6',
+    label: '🌇',
     exposure: 1.08,
     bgColor: 0xc2997e,
     fogColor: 0xd8b193,
     fogDensity: 0.0019,
-    sunDir: new THREE.Vector3(0.56, 0.42, 0.71).normalize(),
-    sunColor: 0xffd7a3,
-    sunIntensity: 2.35,
-    hemiSky: 0x9ec8f8,
-    hemiGround: 0x7a5c46,
-    hemiIntensity: 1.25,
-    fillColor: 0x8fb8f0,
-    fillIntensity: 0.72,
-    skyZenith: new THREE.Color(0x1e5799),
-    skyMid: new THREE.Color(0x6ea8d8),
-    skyHorizon: new THREE.Color(0xf6b989),
-    skyGround: new THREE.Color(0x4b423c),
-    cloudLight: new THREE.Color(0xffe7c6),
-    cloudShadow: new THREE.Color(0x6e7b98),
-    sunDiscColor: new THREE.Color(0xfff1cf),
+    sunDir: new THREE.Vector3(0.58, 0.34, 0.74).normalize(),
+    sunColor: 0xffc682,
+    sunIntensity: 2.55,
+    hemiSky: 0x90bff8,
+    hemiGround: 0x7c553b,
+    hemiIntensity: 1.18,
+    fillColor: 0x82aef0,
+    fillIntensity: 0.68,
+    skyZenith: new THREE.Color(0x194b8c),
+    skyMid: new THREE.Color(0x699ed4),
+    skyHorizon: new THREE.Color(0xffab70),
+    skyGround: new THREE.Color(0x4b3f39),
+    cloudLight: new THREE.Color(0xffdfb5),
+    cloudShadow: new THREE.Color(0x657192),
+    sunDiscColor: new THREE.Color(0xffedc2),
     starAmt: 0.0,
-    envTop: '#1d5698',
-    envMid: '#7cb1dc',
-    envHoriz: '#f7bc8c',
-    envBot: '#3c3633',
-    envSun: '#fff2d2',
-    moteColor: 0xffe4b8,
-    moteOpacity: 0.34,
+    envTop: '#194b8c',
+    envMid: '#76a9d8',
+    envHoriz: '#ffad72',
+    envBot: '#3a332f',
+    envSun: '#ffedc4',
+    moteColor: 0xffdca4,
+    moteOpacity: 0.36,
+    headlightBeamOpacity: 0.08,
   },
   {
     id: 'day',
-    label: '☀️ 晴天',
-    exposure: 1.06,
-    bgColor: 0x8eb8e0,
-    fogColor: 0xb7d2ea,
-    fogDensity: 0.0015,
-    sunDir: new THREE.Vector3(0.38, 0.78, 0.49).normalize(),
-    sunColor: 0xfff5e4,
-    sunIntensity: 2.25,
-    hemiSky: 0xd8ecff,
-    hemiGround: 0x6f675b,
-    hemiIntensity: 1.38,
-    fillColor: 0xb4d4f8,
-    fillIntensity: 0.75,
-    skyZenith: new THREE.Color(0x1f62b5),
-    skyMid: new THREE.Color(0x6cb0e8),
-    skyHorizon: new THREE.Color(0xdbeaf7),
-    skyGround: new THREE.Color(0x5a5854),
+    label: '☀️',
+    exposure: 1.12,
+    bgColor: 0x7eb2e8,
+    fogColor: 0xbad6f0,
+    fogDensity: 0.0012,
+    sunDir: new THREE.Vector3(0.32, 0.85, 0.41).normalize(),
+    sunColor: 0xfffaf0,
+    sunIntensity: 2.45,
+    hemiSky: 0xe6f3ff,
+    hemiGround: 0x736c62,
+    hemiIntensity: 1.48,
+    fillColor: 0xc2defc,
+    fillIntensity: 0.82,
+    skyZenith: new THREE.Color(0x165ec2),
+    skyMid: new THREE.Color(0x62b2f2),
+    skyHorizon: new THREE.Color(0xe2f1fc),
+    skyGround: new THREE.Color(0x62605c),
     cloudLight: new THREE.Color(0xffffff),
-    cloudShadow: new THREE.Color(0x8ea7c4),
-    sunDiscColor: new THREE.Color(0xfffbe8),
+    cloudShadow: new THREE.Color(0x98b2cf),
+    sunDiscColor: new THREE.Color(0xfffdf0),
     starAmt: 0.0,
-    envTop: '#2466b8',
-    envMid: '#7bb9ea',
-    envHoriz: '#dcebf8',
-    envBot: '#4c4b48',
-    envSun: '#fffbe6',
-    moteColor: 0xfff8e4,
-    moteOpacity: 0.22,
+    envTop: '#1c64c4',
+    envMid: '#72bbf4',
+    envHoriz: '#e2f1fc',
+    envBot: '#52524e',
+    envSun: '#fffef2',
+    moteColor: 0xffffff,
+    moteOpacity: 0.16,
+    headlightBeamOpacity: 0.0,
   },
   {
     id: 'night',
-    label: '🌃 夜景',
-    exposure: 0.96,
-    bgColor: 0x0d1526,
-    fogColor: 0x162238,
-    fogDensity: 0.0026,
-    sunDir: new THREE.Vector3(-0.45, 0.52, 0.72).normalize(),
-    sunColor: 0x8bb6f2,
-    sunIntensity: 0.92,
-    hemiSky: 0x3b5888,
-    hemiGround: 0x26242c,
-    hemiIntensity: 0.78,
-    fillColor: 0xffa66b,
-    fillIntensity: 0.42,
-    skyZenith: new THREE.Color(0x060b18),
-    skyMid: new THREE.Color(0x122242),
-    skyHorizon: new THREE.Color(0x3a2d4c),
-    skyGround: new THREE.Color(0x11131a),
-    cloudLight: new THREE.Color(0x5c688a),
-    cloudShadow: new THREE.Color(0x141b2d),
-    sunDiscColor: new THREE.Color(0xdceaff),
+    label: '🌃',
+    exposure: 0.82,
+    bgColor: 0x060b16,
+    fogColor: 0x0c1629,
+    fogDensity: 0.0032,
+    sunDir: new THREE.Vector3(-0.48, 0.50, 0.72).normalize(),
+    sunColor: 0x6ea0eb,
+    sunIntensity: 0.65,
+    hemiSky: 0x264070,
+    hemiGround: 0x161722,
+    hemiIntensity: 0.58,
+    fillColor: 0xff9254,
+    fillIntensity: 0.34,
+    skyZenith: new THREE.Color(0x03060f),
+    skyMid: new THREE.Color(0x0a1630),
+    skyHorizon: new THREE.Color(0x2d2040),
+    skyGround: new THREE.Color(0x0a0c12),
+    cloudLight: new THREE.Color(0x465278),
+    cloudShadow: new THREE.Color(0x0d1222),
+    sunDiscColor: new THREE.Color(0xcce2ff),
     starAmt: 1.0,
-    envTop: '#091124',
-    envMid: '#182b4d',
-    envHoriz: '#483556',
-    envBot: '#151820',
-    envSun: '#cfe2ff',
-    moteColor: 0xa8d0ff,
-    moteOpacity: 0.25,
+    envTop: '#050a18',
+    envMid: '#102040',
+    envHoriz: '#3c2a4d',
+    envBot: '#0f1218',
+    envSun: '#c4dcff',
+    moteColor: 0x9ac6ff,
+    moteOpacity: 0.24,
+    headlightBeamOpacity: 0.26,
   },
 ];
 
 let curAtmoIdx = 0;
+const carHeadlightBeams = [];
 
 /* ------------------------------------------------------------------ ライト (ソフトシャドウ対応) */
-const hemiLight = new THREE.HemisphereLight(0x9ec8f8, 0x7a5c46, 1.25);
+const hemiLight = new THREE.HemisphereLight(0x90bff8, 0x7c553b, 1.18);
 scene.add(hemiLight);
-const sun = new THREE.DirectionalLight(0xffd7a3, 2.35);
+const sun = new THREE.DirectionalLight(0xffc682, 2.55);
 sun.position.set(28, 22, 36);
 sun.castShadow = true;
 const SHADOW_RES = isIOSLike ? 1536 : 2048;
@@ -406,7 +410,7 @@ sun.shadow.bias = -0.00045;
 sun.shadow.normalBias = 0.032;
 scene.add(sun);
 scene.add(sun.target);
-const fill = new THREE.DirectionalLight(0x8fb8f0, 0.72);
+const fill = new THREE.DirectionalLight(0x82aef0, 0.68);
 fill.position.set(-24, 16, -20);
 scene.add(fill);
 
@@ -590,10 +594,10 @@ const moteMat = new THREE.PointsMaterial({
   size: 0.14,
   map: new THREE.CanvasTexture(moteSpriteCv),
   transparent: true,
-  opacity: 0.34,
+  opacity: 0.36,
   depthWrite: false,
   blending: THREE.AdditiveBlending,
-  color: 0xffe4b8,
+  color: 0xffdca4,
 });
 const dustMotes = new THREE.Points(moteGeo, moteMat);
 dustMotes.frustumCulled = false;
@@ -624,6 +628,10 @@ function applyAtmospherePreset(idx) {
   skyUniforms.uStarAmt.value = p.starAmt;
   moteMat.color.setHex(p.moteColor);
   moteMat.opacity = p.moteOpacity;
+  for (const bm of carHeadlightBeams) {
+    bm.visible = p.headlightBeamOpacity > 0.01;
+    if (bm.material) bm.material.opacity = p.headlightBeamOpacity;
+  }
   const nextRT = buildEnvTextureForPreset(p);
   if (curEnvRT) curEnvRT.dispose();
   curEnvRT = nextRT;
@@ -1429,144 +1437,366 @@ function loadImageTexture(src, timeoutMs = 6000) {
   });
 }
 
+/* ------------------------------------------------------------------ リアル車両共通ビルダー (曲面ベベル造形・アルミホイール・キャリパー・内装・LED灯火) */
+function makeCarPaintMat(color, metalness = 0.62, roughness = 0.16) {
+  return new THREE.MeshPhysicalMaterial({
+    color,
+    metalness,
+    roughness,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
+    envMapIntensity: 1.85,
+    side: THREE.DoubleSide,
+  });
+}
+function makeCarGlassMat(tint = 0x0d1b28, opacity = 0.70) {
+  return new THREE.MeshPhysicalMaterial({
+    color: tint,
+    metalness: 0.16,
+    roughness: 0.04,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    transparent: true,
+    opacity,
+    envMapIntensity: 2.25,
+    side: THREE.DoubleSide,
+  });
+}
+// 2D側面プロファイル(u=前後X, v=高さZ)を車幅Y方向へベベル押し出し (+Xフロント / ±Y幅 / +Z上)
+function extrudeCarProfile(pts, widthY, bevel = 7, bevelSegs = 4) {
+  const sh = new THREE.Shape();
+  sh.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i];
+    if (p.length === 4) sh.quadraticCurveTo(p[0], p[1], p[2], p[3]);
+    else if (p.length === 6) sh.bezierCurveTo(p[0], p[1], p[2], p[3], p[4], p[5]);
+    else sh.lineTo(p[0], p[1]);
+  }
+  sh.closePath();
+  const depth = Math.max(4, widthY - bevel * 2);
+  const geo = new THREE.ExtrudeGeometry(sh, {
+    depth,
+    bevelEnabled: bevel > 0,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: bevelSegs,
+    curveSegments: 14,
+  });
+  geo.translate(0, 0, -depth / 2);
+  geo.rotateX(Math.PI / 2);
+  geo.computeVertexNormals();
+  return geo;
+}
+// マルチスポーク・アルミホイール + 丸みタイヤ + ブレーキディスク＆キャリパー (Y軸回転)
+function buildDetailedWheel(radius, tireWidth, opts = {}) {
+  const {
+    spokeCount = 5,
+    twinSpoke = true,
+    rimColor = 0xd6dce2,
+    caliperColor = 0xc92a2a,
+    isLeftSide = false,
+  } = opts;
+  const wg = new THREE.Group();
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.88, metalness: 0.05 });
+  const sideWallMat = new THREE.MeshStandardMaterial({ color: 0x1f2228, roughness: 0.78, metalness: 0.08 });
+  const barrelMat = new THREE.MeshStandardMaterial({ color: 0x262a30, roughness: 0.45, metalness: 0.65 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: rimColor, metalness: 0.90, roughness: 0.16, envMapIntensity: 1.7 });
+  const discMat = new THREE.MeshStandardMaterial({ color: 0x9aa2aa, metalness: 0.85, roughness: 0.28 });
+  const caliperMat = new THREE.MeshStandardMaterial({ color: caliperColor, metalness: 0.45, roughness: 0.30 });
+
+  const treadR = radius;
+  const rimR = radius * 0.64;
+  // トレッド部 (丸みのあるショルダー付きタイヤ)
+  const tread = new THREE.Mesh(new THREE.CylinderGeometry(treadR, treadR, tireWidth * 0.74, 24), tireMat);
+  wg.add(tread);
+  const sideSign = isLeftSide ? 1 : -1;
+  for (const s of [-1, 1]) {
+    const shoulder = new THREE.Mesh(new THREE.TorusGeometry(treadR - tireWidth * 0.14, tireWidth * 0.14, 8, 24), sideWallMat);
+    shoulder.rotation.x = Math.PI / 2;
+    shoulder.position.y = s * (tireWidth * 0.36);
+    wg.add(shoulder);
+  }
+  // リム外周リング & インナーバレル
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(rimR, rimR, tireWidth * 0.78, 20), barrelMat);
+  wg.add(barrel);
+  const outerLip = new THREE.Mesh(new THREE.TorusGeometry(rimR, radius * 0.055, 8, 24), rimMat);
+  outerLip.rotation.x = Math.PI / 2;
+  outerLip.position.y = sideSign * (tireWidth * 0.40);
+  wg.add(outerLip);
+  // ブレーキローター & キャリパー (ホイール奥に覗く立体感)
+  const rotor = new THREE.Mesh(new THREE.CylinderGeometry(rimR * 0.78, rimR * 0.78, 2.8, 18), discMat);
+  rotor.position.y = sideSign * (tireWidth * 0.08);
+  wg.add(rotor);
+  const cal = new THREE.Mesh(new THREE.BoxGeometry(rimR * 0.36, 5.5, rimR * 0.56), caliperMat);
+  cal.position.set(-rimR * 0.52, sideSign * (tireWidth * 0.14), rimR * 0.12);
+  wg.add(cal);
+  // アルミスポーク (5ツインスポーク or マルチスポーク)
+  const spokeY = sideSign * (tireWidth * 0.36);
+  const spokeLen = rimR * 0.86;
+  const spokeW = Math.max(2.2, radius * (twinSpoke ? 0.08 : 0.11));
+  for (let i = 0; i < spokeCount; i++) {
+    const baseAng = (i / spokeCount) * Math.PI * 2;
+    const offsets = twinSpoke ? [-0.14, 0.14] : [0];
+    for (const off of offsets) {
+      const ang = baseAng + off;
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(spokeLen, 3.2, spokeW), rimMat);
+      sp.position.set(Math.cos(ang) * (spokeLen * 0.50), spokeY, Math.sin(ang) * (spokeLen * 0.50));
+      sp.rotation.y = -ang;
+      wg.add(sp);
+    }
+  }
+  // センターハブ & センターキャップ
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(rimR * 0.25, rimR * 0.28, 4.4, 14), rimMat);
+  hub.position.y = sideSign * (tireWidth * 0.37);
+  wg.add(hub);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(rimR * 0.13, rimR * 0.13, 4.8, 12), tireMat);
+  cap.position.y = sideSign * (tireWidth * 0.38);
+  wg.add(cap);
+  return wg;
+}
+// 透過ガラス越しに見えるリアルな車内インテリア (ダッシュボード・ハンドル・前後シート)
+function buildCarInterior(cabinX, widthY, floorZ, isRightHandDrive = true) {
+  const grp = new THREE.Group();
+  const seatMat = new THREE.MeshStandardMaterial({ color: 0x22252b, roughness: 0.78, metalness: 0.06 });
+  const dashMat = new THREE.MeshStandardMaterial({ color: 0x181b20, roughness: 0.65, metalness: 0.12 });
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x121417, roughness: 0.5, metalness: 0.25 });
+  // ダッシュボード
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(36, widthY * 0.84, 24), dashMat);
+  dash.position.set(cabinX + 58, 0, floorZ + 22);
+  grp.add(dash);
+  // ステアリングホイール (右ハンドル: -Y側 / +X進行時の右側)
+  const steerY = isRightHandDrive ? -widthY * 0.23 : widthY * 0.23;
+  const sw = new THREE.Mesh(new THREE.TorusGeometry(11, 1.8, 8, 18), wheelMat);
+  sw.rotation.y = Math.PI / 2 - 0.32;
+  sw.position.set(cabinX + 36, steerY, floorZ + 33);
+  grp.add(sw);
+  // 前席左右バケットシート + ヘッドレスト
+  for (const sy of [-widthY * 0.23, widthY * 0.23]) {
+    const base = new THREE.Mesh(new THREE.BoxGeometry(34, 30, 10), seatMat);
+    base.position.set(cabinX + 4, sy, floorZ + 12);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(10, 28, 34), seatMat);
+    back.position.set(cabinX - 14, sy, floorZ + 31);
+    back.rotation.y = -0.18;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(8, 16, 12), seatMat);
+    head.position.set(cabinX - 18, sy, floorZ + 52);
+    grp.add(base, back, head);
+  }
+  // 後部座席ベンチ
+  const rearBench = new THREE.Mesh(new THREE.BoxGeometry(32, widthY * 0.78, 10), seatMat);
+  rearBench.position.set(cabinX - 58, 0, floorZ + 14);
+  const rearBack = new THREE.Mesh(new THREE.BoxGeometry(12, widthY * 0.78, 30), seatMat);
+  rearBack.position.set(cabinX - 74, 0, floorZ + 32);
+  rearBack.rotation.y = -0.16;
+  grp.add(rearBench, rearBack);
+  return grp;
+}
+// 夜景・夕暮れ時に点灯するヘッドライト光線コーン (+X前方へ照射)
+function addHeadlightBeams(car, frontX, halfSpanY, z) {
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: 0xfff3d4,
+    transparent: true,
+    opacity: ATMOSPHERE_PRESETS[curAtmoIdx]?.headlightBeamOpacity ?? 0.08,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  });
+  for (const sy of [-halfSpanY, halfSpanY]) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(46, 230, 14, 1, true), beamMat);
+    cone.rotation.z = Math.PI / 2;
+    cone.position.set(frontX + 115, sy, z - 12);
+    cone.visible = beamMat.opacity > 0.01;
+    car.add(cone);
+    carHeadlightBeams.push(cone);
+  }
+}
+// 日本ナンバープレート生成 (+Xフロント / -Xリア両対応)
+function makeJapanesePlateMesh(bgHex, fgHex, topTxt, hira, numTxt, px, pz, facingFront = true) {
+  const pc = document.createElement('canvas');
+  pc.width = 256;
+  pc.height = 128;
+  const pctx = pc.getContext('2d');
+  pctx.fillStyle = bgHex;
+  pctx.fillRect(0, 0, 256, 128);
+  pctx.strokeStyle = fgHex;
+  pctx.lineWidth = 6;
+  pctx.strokeRect(5, 5, 246, 118);
+  pctx.fillStyle = fgHex;
+  pctx.font = 'bold 30px sans-serif';
+  pctx.textAlign = 'center';
+  pctx.fillText(topTxt, 128, 42);
+  pctx.font = 'bold 62px sans-serif';
+  pctx.fillText(numTxt, 142, 104);
+  pctx.font = 'bold 34px sans-serif';
+  pctx.fillText(hira, 34, 98);
+  const pTex = new THREE.CanvasTexture(pc);
+  pTex.colorSpace = THREE.SRGBColorSpace;
+  const plate = new THREE.Mesh(
+    new THREE.PlaneGeometry(34, 17),
+    new THREE.MeshBasicMaterial({ map: pTex, side: THREE.DoubleSide })
+  );
+  plate.rotation.set(Math.PI / 2, facingFront ? -Math.PI / 2 : Math.PI / 2, 0);
+  plate.position.set(px, 0, pz);
+  return plate;
+}
+
 /* ------------------------------------------------------------------ Pure Three.js 3Dオブジェクト生成 */
 function createPassatThree() {
   const car = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xb6bdc4, metalness: 0.62, roughness: 0.24, side: THREE.DoubleSide });
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0x1b1f24, metalness: 0.35, roughness: 0.62, side: THREE.DoubleSide });
-  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe3e8ee, metalness: 0.92, roughness: 0.16, side: THREE.DoubleSide });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x15222f, metalness: 0.25, roughness: 0.10, transparent: true, opacity: 0.80, side: THREE.DoubleSide });
-  const tireMat = new THREE.MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.92, side: THREE.DoubleSide });
-  const rimMat = new THREE.MeshStandardMaterial({ color: 0xc8d0d8, metalness: 0.85, roughness: 0.25, side: THREE.DoubleSide });
-  const headMat = new THREE.MeshBasicMaterial({ color: 0xfff8e6, side: THREE.DoubleSide });
-  const tailMat = new THREE.MeshBasicMaterial({ color: 0xd92626, side: THREE.DoubleSide });
+  const bodyMat = makeCarPaintMat(0xb8c0c8, 0.66, 0.14);
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0x16191e, metalness: 0.32, roughness: 0.56, side: THREE.DoubleSide });
+  const wheelWellMat = new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.95, metalness: 0.05 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe8edf2, metalness: 0.94, roughness: 0.12, envMapIntensity: 1.9, side: THREE.DoubleSide });
+  const glassMat = makeCarGlassMat(0x0d1b28, 0.68);
+  const headHousingMat = new THREE.MeshStandardMaterial({ color: 0x141820, metalness: 0.72, roughness: 0.18 });
+  const headLedMat = new THREE.MeshBasicMaterial({ color: 0xfffaf0 });
+  const drlMat = new THREE.MeshBasicMaterial({ color: 0xe8f4ff });
+  const tailMat = new THREE.MeshBasicMaterial({ color: 0xe01f1f });
+  const tailClearMat = new THREE.MeshBasicMaterial({ color: 0xf4f7fa });
+  const amberMat = new THREE.MeshBasicMaterial({ color: 0xffa61a });
 
-  // ローカル座標(GD): +X=前進(フロント), Y=車幅(±90), +Z=上(0..150)
-  // 下部シャーシ / スカート
-  const skirt = new THREE.Mesh(new THREE.BoxGeometry(468, 174, 20), trimMat);
-  skirt.position.set(0, 0, 32);
+  // 1. 曲面ベベル付きロアボディ (全長476 x 全幅182: 滑らかなフロントノーズ・リアトランク造形)
+  const lowerGeo = extrudeCarProfile([
+    [-234, 30], [-238, 46], [-235, 76], [-226, 86],
+    [-144, 88], [108, 86],
+    [194, 82, 232, 70],
+    [240, 56], [238, 34], [224, 24],
+    [-222, 24],
+  ], 182, 8, 4);
+  car.add(new THREE.Mesh(lowerGeo, bodyMat));
+
+  // アンダーフロア・サイドスカート・リアディフューザー
+  const skirt = new THREE.Mesh(new THREE.BoxGeometry(446, 174, 14), trimMat);
+  skirt.position.set(0, 0, 26);
   car.add(skirt);
-
-  // メインボディ (全長476 x 全幅180)
-  const lower = new THREE.Mesh(new THREE.BoxGeometry(476, 180, 48), bodyMat);
-  lower.position.set(0, 0, 62);
-  car.add(lower);
-
-  // ボンネット & トランクの緩やかな丸み
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(132, 172, 12), bodyMat);
-  hood.position.set(168, 0, 88);
-  hood.rotation.y = 0.08;
-  car.add(hood);
-  const trunk = new THREE.Mesh(new THREE.BoxGeometry(88, 172, 12), bodyMat);
-  trunk.position.set(-192, 0, 90);
-  trunk.rotation.y = -0.05;
-  car.add(trunk);
-
-  // キャビン / ルーフ (全高150)
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(226, 152, 52), bodyMat);
-  cabin.position.set(-18, 0, 114);
-  car.add(cabin);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(196, 142, 10), bodyMat);
-  roof.position.set(-18, 0, 142);
-  car.add(roof);
-
-  // フロントガラス / リアガラス / サイドウィンドウ
-  const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(6, 140, 56), glassMat);
-  frontGlass.position.set(100, 0, 115);
-  frontGlass.rotation.y = -0.58;
-  car.add(frontGlass);
-  const rearGlass = new THREE.Mesh(new THREE.BoxGeometry(6, 140, 56), glassMat);
-  rearGlass.position.set(-136, 0, 115);
-  rearGlass.rotation.y = 0.62;
-  car.add(rearGlass);
-  for (const sy of [-76.5, 76.5]) {
-    const sideWin = new THREE.Mesh(new THREE.BoxGeometry(188, 3, 38), glassMat);
-    sideWin.position.set(-18, sy, 118);
-    car.add(sideWin);
-    const pillar = new THREE.Mesh(new THREE.BoxGeometry(12, 5, 42), trimMat);
-    pillar.position.set(-18, sy, 118);
-    car.add(pillar);
-    // ドアミラー
-    const mirror = new THREE.Mesh(new THREE.BoxGeometry(18, 16, 12), bodyMat);
-    mirror.position.set(78, sy > 0 ? 96 : -96, 94);
-    car.add(mirror);
+  const frontLip = new THREE.Mesh(new THREE.BoxGeometry(20, 174, 9), trimMat);
+  frontLip.position.set(232, 0, 25);
+  car.add(frontLip);
+  const rearDiff = new THREE.Mesh(new THREE.BoxGeometry(16, 166, 14), trimMat);
+  rearDiff.position.set(-234, 0, 28);
+  car.add(rearDiff);
+  // クロームツインマフラー
+  for (const ey of [-56, 56]) {
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 16, 14), chromeMat);
+    tip.rotation.z = Math.PI / 2;
+    tip.position.set(-241, ey, 26);
+    car.add(tip);
   }
 
-  // フロントグリル & ヘッドライト & エンブレム (+X側)
-  const grille = new THREE.Mesh(new THREE.BoxGeometry(8, 102, 22), trimMat);
-  grille.position.set(238, 0, 68);
-  car.add(grille);
-  for (const gz of [74, 68, 62]) {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(9, 98, 2.2), chromeMat);
-    bar.position.set(239, 0, gz);
+  // 2. 流麗なグリーンハウス (キャビン・A/B/Cピラー・曲面ルーフ + 透明ガラス)
+  const greenhouseGeo = extrudeCarProfile([
+    [-154, 84], [-108, 128, -76, 142],
+    [18, 147, 56, 138],
+    [116, 85],
+  ], 148, 7, 4);
+  car.add(new THREE.Mesh(greenhouseGeo, glassMat));
+  // 金属ルーフパネル (フロント〜リアガラス上部を綺麗に覆う流線型ルーフ)
+  const roofCapGeo = extrudeCarProfile([
+    [-92, 136], [-60, 145, 22, 146], [56, 140], [50, 133], [-84, 131],
+  ], 138, 4, 3);
+  car.add(new THREE.Mesh(roofCapGeo, bodyMat));
+  // シャークフィンアンテナ
+  const fin = new THREE.Mesh(new THREE.ConeGeometry(4.2, 16, 4), bodyMat);
+  fin.rotation.z = -0.35;
+  fin.scale.set(1.8, 0.45, 1.0);
+  fin.position.set(-76, 0, 147);
+  car.add(fin);
+
+  // サイドウィンドウクロームモール・A/B/Cピラー・ドアライン・ドアハンドル・ウインカー付ドアミラー
+  for (const sy of [-1, 1]) {
+    const wy = sy * 74.2;
+    const bPillar = new THREE.Mesh(new THREE.BoxGeometry(11, 4.5, 44), trimMat);
+    bPillar.position.set(-14, wy, 114);
+    car.add(bPillar);
+    const chromeBelt = new THREE.Mesh(new THREE.BoxGeometry(212, 2.2, 2.6), chromeMat);
+    chromeBelt.position.set(-18, sy * 88.5, 86);
+    car.add(chromeBelt);
+    // サイドキャラクタープレスライン
+    const crease = new THREE.Mesh(new THREE.BoxGeometry(370, 2.4, 3.2), chromeMat);
+    crease.position.set(2, sy * 91.2, 34);
+    car.add(crease);
+    // 前後ドアハンドル
+    for (const hx of [28, -68]) {
+      const hdl = new THREE.Mesh(new THREE.BoxGeometry(18, 4.5, 4.2), chromeMat);
+      hdl.position.set(hx, sy * 91.6, 74);
+      car.add(hdl);
+    }
+    // エアロドアミラー + LEDターンシグナル
+    const mirArm = new THREE.Mesh(new THREE.BoxGeometry(9, 10, 4.5), trimMat);
+    mirArm.position.set(74, sy * 86, 90);
+    const mirCap = new THREE.Mesh(new THREE.BoxGeometry(18, 17, 11), bodyMat);
+    mirCap.position.set(72, sy * 97, 94);
+    const mirSig = new THREE.Mesh(new THREE.BoxGeometry(3, 12, 2.2), amberMat);
+    mirSig.position.set(81.2, sy * 97, 93);
+    car.add(mirArm, mirCap, mirSig);
+  }
+
+  // 3. ガラス越しに見える車内インテリア
+  car.add(buildCarInterior(-12, 134, 62, true));
+
+  // 4. フロントグリル (VW風クローム3段ルーバー＋中央エンブレム＋下部インテーク)
+  const grilleBg = new THREE.Mesh(new THREE.BoxGeometry(7, 106, 20), trimMat);
+  grilleBg.position.set(237.5, 0, 64);
+  car.add(grilleBg);
+  for (const gz of [71, 65, 59]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(8.5, 102, 2.1), chromeMat);
+    bar.position.set(238.5, 0, gz);
     car.add(bar);
   }
-  const emblem = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 3, 18), chromeMat);
-  emblem.rotation.z = Math.PI / 2;
-  emblem.position.set(240, 0, 68);
-  car.add(emblem);
-  for (const hy of [-66, 66]) {
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(6, 36, 16), headMat);
-    hl.position.set(239, hy, 70);
-    car.add(hl);
-    const tl = new THREE.Mesh(new THREE.BoxGeometry(6, 40, 14), tailMat);
-    tl.position.set(-239, hy, 74);
-    car.add(tl);
-  }
-  // 前後バンパーモール
-  const fBumper = new THREE.Mesh(new THREE.BoxGeometry(14, 182, 16), trimMat);
-  fBumper.position.set(236, 0, 38);
-  car.add(fBumper);
-  const rBumper = new THREE.Mesh(new THREE.BoxGeometry(14, 182, 16), trimMat);
-  rBumper.position.set(-236, 0, 40);
-  car.add(rBumper);
-  // フォグランプ & フロントナンバープレート (足立 301 ら 88-47)
-  for (const fy of [-62, 62]) {
-    const fog = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.5, 5, 14), headMat);
-    fog.rotation.z = Math.PI / 2;
-    fog.position.set(243, fy, 40);
-    car.add(fog);
-  }
-  {
-    const pc = document.createElement('canvas');
-    pc.width = 256;
-    pc.height = 128;
-    const pctx = pc.getContext('2d');
-    pctx.fillStyle = '#f2f3ee';
-    pctx.fillRect(0, 0, 256, 128);
-    pctx.strokeStyle = '#334038';
-    pctx.lineWidth = 6;
-    pctx.strokeRect(5, 5, 246, 118);
-    pctx.fillStyle = '#1b5038';
-    pctx.font = 'bold 30px sans-serif';
-    pctx.textAlign = 'center';
-    pctx.fillText('足立 301', 128, 42);
-    pctx.font = 'bold 62px sans-serif';
-    pctx.fillText('88-47', 142, 104);
-    pctx.font = 'bold 34px sans-serif';
-    pctx.fillText('ら', 34, 98);
-    const pTex = new THREE.CanvasTexture(pc);
-    pTex.colorSpace = THREE.SRGBColorSpace;
-    const pMat = new THREE.MeshBasicMaterial({ map: pTex, side: THREE.DoubleSide });
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(34, 17), pMat);
-    plate.rotation.set(Math.PI / 2, -Math.PI / 2, 0);
-    plate.position.set(244.5, 0, 44);
-    car.add(plate);
-  }
+  const lowerIntake = new THREE.Mesh(new THREE.BoxGeometry(8, 128, 14), trimMat);
+  lowerIntake.position.set(236.5, 0, 38);
+  car.add(lowerIntake);
+  const embRing = new THREE.Mesh(new THREE.CylinderGeometry(9.5, 9.5, 3.2, 20), chromeMat);
+  embRing.rotation.z = Math.PI / 2;
+  embRing.position.set(240.5, 0, 65);
+  const embIn = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.2, 3.6, 18), trimMat);
+  embIn.rotation.z = Math.PI / 2;
+  embIn.position.set(240.8, 0, 65);
+  car.add(embRing, embIn);
 
-  // タイヤ & アルミホイール (底面 z=0)
+  // 5. デュアルプロジェクターLEDヘッドライト + DRL + 立体LEDテールランプ
+  for (const hy of [-68, 68]) {
+    const s = Math.sign(hy);
+    // ヘッドライト黒ハウジング＋2眼LED＋デイライトバー
+    const hlBox = new THREE.Mesh(new THREE.BoxGeometry(10, 38, 16), headHousingMat);
+    hlBox.position.set(235.5, hy, 65);
+    hlBox.rotation.z = -s * 0.14;
+    const drl = new THREE.Mesh(new THREE.BoxGeometry(4, 34, 2.8), drlMat);
+    drl.position.set(240.5, hy, 59);
+    drl.rotation.z = -s * 0.14;
+    for (const pxOff of [-8, 8]) {
+      const proj = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 3, 14), headLedMat);
+      proj.rotation.z = Math.PI / 2;
+      proj.position.set(240.4, hy + pxOff, 66);
+      car.add(proj);
+    }
+    const fog = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 4, 14), drlMat);
+    fog.rotation.z = Math.PI / 2;
+    fog.position.set(240.5, s * 64, 38);
+    car.add(hlBox, drl, fog);
+
+    // ラップアラウンドLEDテールランプ
+    const tlBox = new THREE.Mesh(new THREE.BoxGeometry(9, 44, 15), headHousingMat);
+    tlBox.position.set(-235, hy, 70);
+    const tlRed = new THREE.Mesh(new THREE.BoxGeometry(4, 40, 9), tailMat);
+    tlRed.position.set(-239, hy, 72);
+    const tlRev = new THREE.Mesh(new THREE.BoxGeometry(4, 22, 3.2), tailClearMat);
+    tlRev.position.set(-239.2, hy - s * 7, 65.5);
+    car.add(tlBox, tlRed, tlRev);
+  }
+  addHeadlightBeams(car, 240, 66, 62);
+
+  // 前後ナンバープレート (足立 301 ら 88-47)
+  car.add(makeJapanesePlateMesh('#f2f3ee', '#1b5038', '足立 301', 'ら', '88-47', 242.5, 42, true));
+  car.add(makeJapanesePlateMesh('#f2f3ee', '#1b5038', '足立 301', 'ら', '88-47', -240.5, 54, false));
+
+  // 6. ホイールハウス(黒アーチ窪み) + 5ツインスポークアルミホイール＆赤キャリパー
   const wheelGroups = [];
   for (const [wx, wy] of [[146, 86], [146, -86], [-142, 86], [-142, -86]]) {
-    const wg = new THREE.Group();
+    const arch = new THREE.Mesh(new THREE.CylinderGeometry(39, 39, 26, 20), wheelWellMat);
+    arch.position.set(wx, wy * 0.86, 36);
+    car.add(arch);
+    const wg = buildDetailedWheel(34, 24, { spokeCount: 5, twinSpoke: true, rimColor: 0xdce2e8, caliperColor: 0xc92a2a, isLeftSide: wy > 0 });
     wg.position.set(wx, wy, 34);
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(34, 34, 24, 22), tireMat);
-    wg.add(tire);
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(20, 20, 26, 14), rimMat);
-    wg.add(rim);
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(36, 27, 5), rimMat);
-    wg.add(spoke);
-    const spoke2 = new THREE.Mesh(new THREE.BoxGeometry(5, 27, 36), rimMat);
-    wg.add(spoke2);
     car.add(wg);
     wheelGroups.push(wg);
   }
@@ -15834,79 +16064,81 @@ async function init() {
     plate.position.set(px, 0, pz);
     return plate;
   };
-  // 白い箱型のアルト (Suzuki Alto — +Xフロント / 2倍スケール)
+  // 白いアルト (Suzuki Alto — ベベル曲面ボディ＋透過ガラス＋車内＋8スポークアルミ＋LED灯火 / +Xフロント)
   const createAltoThree = () => {
     const car = new THREE.Group();
-    const bMat = new THREE.MeshStandardMaterial({ color: 0xf4f5f2, metalness: 0.25, roughness: 0.34, side: THREE.DoubleSide });
-    const gMat = new THREE.MeshStandardMaterial({ color: 0x16222e, metalness: 0.32, roughness: 0.14, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
-    const tMat = new THREE.MeshStandardMaterial({ color: 0x1e2125, roughness: 0.88, side: THREE.DoubleSide });
-    const hMat = new THREE.MeshBasicMaterial({ color: 0xfff8e2, side: THREE.DoubleSide });
-    const tailMat = new THREE.MeshBasicMaterial({ color: 0xd92a24, side: THREE.DoubleSide });
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0xd0d5da, metalness: 0.72, roughness: 0.32, side: THREE.DoubleSide });
-    const cMat = new THREE.MeshStandardMaterial({ color: 0xdbe1e8, metalness: 0.86, roughness: 0.20, side: THREE.DoubleSide });
-    // ロアボディ (全長346 x 全幅148)
-    const lower = new THREE.Mesh(new THREE.BoxGeometry(344, 148, 54), bMat);
-    lower.position.set(0, 0, 52);
-    car.add(lower);
-    // 短いフラットボンネット
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(96, 142, 10), bMat);
-    hood.position.set(122, 0, 82);
-    hood.rotation.y = 0.06;
-    car.add(hood);
-    // 箱型キャビン & フラットルーフ (全高156)
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(236, 140, 62), bMat);
-    cabin.position.set(-48, 0, 112);
-    car.add(cabin);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(226, 134, 10), bMat);
-    roof.position.set(-48, 0, 148);
-    car.add(roof);
-    // 窓ガラス (フロント / リア垂直 / サイド連窓)
-    const fGlass = new THREE.Mesh(new THREE.BoxGeometry(6, 128, 56), gMat);
-    fGlass.position.set(74, 0, 114);
-    fGlass.rotation.y = -0.32;
-    car.add(fGlass);
-    const rGlass = new THREE.Mesh(new THREE.BoxGeometry(6, 126, 48), gMat);
-    rGlass.position.set(-168, 0, 114);
-    rGlass.rotation.y = 0.08;
-    car.add(rGlass);
-    for (const sy of [-71, 71]) {
-      const sideW = new THREE.Mesh(new THREE.BoxGeometry(204, 3, 44), gMat);
-      sideW.position.set(-48, sy, 114);
-      car.add(sideW);
-      const pillarB = new THREE.Mesh(new THREE.BoxGeometry(10, 4.5, 48), tMat);
-      pillarB.position.set(-34, sy, 114);
-      car.add(pillarB);
-      const mir = new THREE.Mesh(new THREE.BoxGeometry(14, 14, 14), bMat);
-      mir.position.set(56, sy > 0 ? 80 : -80, 92);
-      car.add(mir);
+    const bMat = makeCarPaintMat(0xf4f6f4, 0.36, 0.16);
+    const gMat = makeCarGlassMat(0x101e2b, 0.70);
+    const tMat = new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.62, metalness: 0.25, side: THREE.DoubleSide });
+    const wellMat = new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.95 });
+    const hMat = new THREE.MeshBasicMaterial({ color: 0xfffaf0 });
+    const tailMat = new THREE.MeshBasicMaterial({ color: 0xe02222 });
+    const cMat = new THREE.MeshStandardMaterial({ color: 0xe2e8ee, metalness: 0.92, roughness: 0.14, envMapIntensity: 1.8 });
+
+    // 曲面ベベル ロアボディ (全長348 x 全幅150)
+    const lowerGeo = extrudeCarProfile([
+      [-172, 26], [-174, 82], [-164, 86], [84, 86],
+      [148, 82, 171, 70], [174, 52], [172, 28], [160, 22], [-162, 22],
+    ], 150, 7, 4);
+    car.add(new THREE.Mesh(lowerGeo, bMat));
+    // ハッチバックグリーンハウス & ベベルルーフ
+    const cabinGeo = extrudeCarProfile([
+      [-164, 84], [-156, 146], [-146, 153], [46, 152], [58, 144], [90, 84],
+    ], 136, 6, 3);
+    car.add(new THREE.Mesh(cabinGeo, gMat));
+    const roofGeo = extrudeCarProfile([
+      [-154, 144], [-144, 154], [46, 154], [56, 144], [46, 139], [-146, 139],
+    ], 132, 4, 3);
+    car.add(new THREE.Mesh(roofGeo, bMat));
+    // リアハッチ縦ピラー & サイドB/Cピラー・ドアハンドル・ドアミラー
+    for (const sy of [-1, 1]) {
+      const bPil = new THREE.Mesh(new THREE.BoxGeometry(10, 4, 54), tMat);
+      bPil.position.set(-28, sy * 68.5, 118);
+      const cPil = new THREE.Mesh(new THREE.BoxGeometry(20, 4.5, 56), bMat);
+      cPil.position.set(-152, sy * 68.5, 118);
+      for (const hx of [14, -68]) {
+        const hdl = new THREE.Mesh(new THREE.BoxGeometry(15, 4, 3.8), tMat);
+        hdl.position.set(hx, sy * 75.5, 72);
+        car.add(hdl);
+      }
+      const mirArm = new THREE.Mesh(new THREE.BoxGeometry(7, 8, 4), tMat);
+      mirArm.position.set(60, sy * 72, 92);
+      const mirCap = new THREE.Mesh(new THREE.BoxGeometry(14, 14, 12), bMat);
+      mirCap.position.set(58, sy * 81, 95);
+      car.add(bPil, cPil, mirArm, mirCap);
     }
-    // フロントグリル / 四角いヘッドライト / 黄色軽ナンバー
-    const grille = new THREE.Mesh(new THREE.BoxGeometry(6, 78, 18), tMat);
-    grille.position.set(173, 0, 62);
-    car.add(grille);
-    const emb = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 3, 14), cMat);
+    car.add(buildCarInterior(-26, 118, 56, true));
+    // フロントグリル・丸み角目プロジェクターヘッドライト・縦テール・バンパー
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(7, 76, 16), tMat);
+    grille.position.set(172.5, 0, 62);
+    const lowerGrille = new THREE.Mesh(new THREE.BoxGeometry(8, 108, 12), tMat);
+    lowerGrille.position.set(172, 0, 36);
+    const emb = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 6.5, 3, 16), cMat);
     emb.rotation.z = Math.PI / 2;
-    emb.position.set(174.5, 0, 62);
-    car.add(emb);
+    emb.position.set(175, 0, 62);
+    car.add(grille, lowerGrille, emb);
     for (const sy of [-52, 52]) {
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(6, 32, 18), hMat);
-      hl.position.set(173.5, sy, 62);
-      car.add(hl);
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(6, 20, 38), tailMat);
-      tl.position.set(-173, sy > 0 ? 60 : -60, 88);
-      car.add(tl);
+      const hlBox = new THREE.Mesh(new THREE.BoxGeometry(8, 32, 18), tMat);
+      hlBox.position.set(171, sy, 62);
+      const hlLens = new THREE.Mesh(new THREE.BoxGeometry(4, 28, 14), hMat);
+      hlLens.position.set(174.2, sy, 62);
+      const tlBox = new THREE.Mesh(new THREE.BoxGeometry(7, 20, 42), tMat);
+      tlBox.position.set(-171.5, sy * 1.12, 82);
+      const tlRed = new THREE.Mesh(new THREE.BoxGeometry(4, 16, 36), tailMat);
+      tlRed.position.set(-174, sy * 1.12, 82);
+      car.add(hlBox, hlLens, tlBox, tlRed);
     }
-    const fBumper = new THREE.Mesh(new THREE.BoxGeometry(12, 150, 16), tMat);
-    fBumper.position.set(171, 0, 34);
-    car.add(fBumper);
-    car.add(makeCarPlateMesh('#f4d43b', '#1c1c18', '足立 580', 'あ', '12-34', 178, 36));
-    // タイヤ (底面 z=0)
+    addHeadlightBeams(car, 174, 52, 60);
+    car.add(makeJapanesePlateMesh('#f4d43b', '#1c1c18', '足立 580', 'あ', '12-34', 176, 38, true));
+    car.add(makeJapanesePlateMesh('#f4d43b', '#1c1c18', '足立 580', 'あ', '12-34', -176, 46, false));
+    // ホイールハウス & 8スポークアルミホイール
     const wheelGroups = [];
     for (const [wx, wy] of [[112, 72], [112, -72], [-112, 72], [-112, -72]]) {
-      const wg = new THREE.Group();
+      const arch = new THREE.Mesh(new THREE.CylinderGeometry(31, 31, 20, 18), wellMat);
+      arch.position.set(wx, wy * 0.86, 28);
+      car.add(arch);
+      const wg = buildDetailedWheel(26, 18, { spokeCount: 8, twinSpoke: false, rimColor: 0xd8dee4, caliperColor: 0x7a8490, isLeftSide: wy > 0 });
       wg.position.set(wx, wy, 26);
-      wg.add(new THREE.Mesh(new THREE.CylinderGeometry(26, 26, 18, 18), tMat));
-      wg.add(new THREE.Mesh(new THREE.CylinderGeometry(15, 15, 20, 12), rimMat));
       car.add(wg);
       wheelGroups.push(wg);
     }
@@ -15917,84 +16149,99 @@ async function init() {
     car.userData.wheels = wheelGroups;
     return car;
   };
-  // シルバーのプリウス (Toyota Prius — 流線型トライアングル・モノフォルム / +Xフロント / 2倍スケール)
+
+  // シルバーのプリウス (Toyota Prius — 流線型トライアングルモノフォルム・5ツインスポークアルミ・LEDブーメラン灯火 / +Xフロント)
   const createPriusThree = () => {
     const car = new THREE.Group();
-    const bMat = new THREE.MeshStandardMaterial({ color: 0xc2c8cf, metalness: 0.66, roughness: 0.22, side: THREE.DoubleSide });
-    const gMat = new THREE.MeshStandardMaterial({ color: 0x13202d, metalness: 0.34, roughness: 0.12, transparent: true, opacity: 0.84, side: THREE.DoubleSide });
-    const tMat = new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.88, side: THREE.DoubleSide });
-    const hMat = new THREE.MeshBasicMaterial({ color: 0xfefbe8, side: THREE.DoubleSide });
-    const tailMat = new THREE.MeshBasicMaterial({ color: 0xd92626, side: THREE.DoubleSide });
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0xd2d8de, metalness: 0.82, roughness: 0.26, side: THREE.DoubleSide });
-    const cMat = new THREE.MeshStandardMaterial({ color: 0xe3e8ee, metalness: 0.90, roughness: 0.18, side: THREE.DoubleSide });
-    // 下部ボディ (全長444 x 全幅174)
-    const lower = new THREE.Mesh(new THREE.BoxGeometry(444, 174, 48), bMat);
-    lower.position.set(0, 0, 56);
-    car.add(lower);
-    // 傾斜ノーズ / ボンネット
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(126, 166, 16), bMat);
-    hood.position.set(158, 0, 78);
-    hood.rotation.y = 0.22;
-    car.add(hood);
-    // プリウス特有の三角形ウェッジキャビン & ファストバックルーフ
-    const cabinMid = new THREE.Mesh(new THREE.BoxGeometry(176, 146, 54), bMat);
-    cabinMid.position.set(-14, 0, 108);
-    car.add(cabinMid);
-    const roofPeak = new THREE.Mesh(new THREE.BoxGeometry(128, 138, 10), bMat);
-    roofPeak.position.set(-10, 0, 140);
-    car.add(roofPeak);
-    // 強く寝かせたフロントガラス
-    const fGlass = new THREE.Mesh(new THREE.BoxGeometry(6, 138, 72), gMat);
-    fGlass.position.set(82, 0, 114);
-    fGlass.rotation.y = -0.82;
-    car.add(fGlass);
-    // なだらかに後端まで伸びるファストバックハッチバック
-    const rGlass = new THREE.Mesh(new THREE.BoxGeometry(6, 136, 128), gMat);
-    rGlass.position.set(-124, 0, 114);
-    rGlass.rotation.y = 1.12;
-    car.add(rGlass);
-    const rearSpoiler = new THREE.Mesh(new THREE.BoxGeometry(20, 144, 6), tMat);
-    rearSpoiler.position.set(-212, 0, 90);
-    car.add(rearSpoiler);
-    const rearEnd = new THREE.Mesh(new THREE.BoxGeometry(16, 162, 34), bMat);
-    rearEnd.position.set(-214, 0, 72);
-    car.add(rearEnd);
-    for (const sy of [-73.5, 73.5]) {
-      const sideW = new THREE.Mesh(new THREE.BoxGeometry(182, 3, 36), gMat);
-      sideW.position.set(-26, sy, 112);
-      car.add(sideW);
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(10, 4.5, 40), tMat);
-      pillar.position.set(-12, sy, 114);
-      car.add(pillar);
-      const mir = new THREE.Mesh(new THREE.BoxGeometry(16, 16, 12), bMat);
-      mir.position.set(72, sy > 0 ? 94 : -94, 92);
-      car.add(mir);
+    const bMat = makeCarPaintMat(0xc4cbd2, 0.72, 0.14);
+    const gMat = makeCarGlassMat(0x0c1a27, 0.68);
+    const tMat = new THREE.MeshStandardMaterial({ color: 0x16191e, roughness: 0.56, metalness: 0.30, side: THREE.DoubleSide });
+    const wellMat = new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.95 });
+    const hMat = new THREE.MeshBasicMaterial({ color: 0xfefdf2 });
+    const drlMat = new THREE.MeshBasicMaterial({ color: 0xd8f0ff });
+    const tailMat = new THREE.MeshBasicMaterial({ color: 0xe32222 });
+    const cMat = new THREE.MeshStandardMaterial({ color: 0xe6ecf2, metalness: 0.94, roughness: 0.12, envMapIntensity: 1.9 });
+
+    // 流線型ウェッジ・ロアボディ (全長448 x 全幅176)
+    const lowerGeo = extrudeCarProfile([
+      [-222, 30], [-225, 68], [-214, 92], [-170, 96],
+      [96, 86], [176, 78, 220, 62],
+      [226, 46], [222, 28], [208, 22], [-210, 22],
+    ], 176, 8, 4);
+    car.add(new THREE.Mesh(lowerGeo, bMat));
+    // トライアングル・モノフォルム・グリーンハウス (強い前傾フロント〜流麗ファストバック)
+    const cabinGeo = extrudeCarProfile([
+      [-212, 92], [-110, 128, -22, 145],
+      [22, 142, 108, 84],
+    ], 144, 7, 4);
+    car.add(new THREE.Mesh(cabinGeo, gMat));
+    // 三角ピーク曲面ルーフパネル + リアスポイラー + シャークフィン
+    const roofGeo = extrudeCarProfile([
+      [-120, 124], [-42, 145, 16, 141], [12, 134], [-112, 118],
+    ], 134, 4, 3);
+    car.add(new THREE.Mesh(roofGeo, bMat));
+    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(24, 152, 5.5), tMat);
+    spoiler.position.set(-214, 0, 94);
+    const fin = new THREE.Mesh(new THREE.ConeGeometry(4, 15, 4), bMat);
+    fin.rotation.z = -0.35;
+    fin.scale.set(1.8, 0.45, 1.0);
+    fin.position.set(-72, 0, 141);
+    car.add(spoiler, fin);
+    // サイドBピラー・ドアハンドル・エアロミラー
+    for (const sy of [-1, 1]) {
+      const bPil = new THREE.Mesh(new THREE.BoxGeometry(10, 4.2, 46), tMat);
+      bPil.position.set(-14, sy * 72.5, 112);
+      for (const hx of [24, -62]) {
+        const hdl = new THREE.Mesh(new THREE.BoxGeometry(17, 4.2, 3.8), bMat);
+        hdl.position.set(hx, sy * 88.5, 74);
+        car.add(hdl);
+      }
+      const mirArm = new THREE.Mesh(new THREE.BoxGeometry(8, 9, 4), tMat);
+      mirArm.position.set(70, sy * 82, 88);
+      const mirCap = new THREE.Mesh(new THREE.BoxGeometry(16, 16, 10), bMat);
+      mirCap.position.set(68, sy * 92, 92);
+      car.add(bPil, mirArm, mirCap);
     }
-    // 切れ長ヘッドライト / 縦テールランプ / グリル / エンブレム / 白ナンバー
-    const grille = new THREE.Mesh(new THREE.BoxGeometry(8, 108, 18), tMat);
-    grille.position.set(222, 0, 48);
-    car.add(grille);
-    const emb = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 3, 16), cMat);
+    car.add(buildCarInterior(-14, 130, 58, true));
+    // フロントグリル・トヨタハイブリッド風ブルーエンブレム・切れ長LEDヘッドライト・縦テール
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(8, 112, 16), tMat);
+    grille.position.set(222.5, 0, 44);
+    const emb = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, 3, 18), cMat);
     emb.rotation.z = Math.PI / 2;
-    emb.position.set(224, 0, 68);
-    car.add(emb);
+    emb.position.set(225.5, 0, 65);
+    const embBlue = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 3.4, 16), new THREE.MeshBasicMaterial({ color: 0x2a7de1 }));
+    embBlue.rotation.z = Math.PI / 2;
+    embBlue.position.set(225.8, 0, 65);
+    car.add(grille, emb, embBlue);
     for (const sy of [-64, 64]) {
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(26, 30, 12), hMat);
-      hl.position.set(212, sy, 68);
-      hl.rotation.y = 0.25;
-      car.add(hl);
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(6, 16, 32), tailMat);
-      tl.position.set(-223, sy > 0 ? 68 : -68, 72);
-      car.add(tl);
+      const s = Math.sign(sy);
+      const hlBox = new THREE.Mesh(new THREE.BoxGeometry(28, 30, 12), tMat);
+      hlBox.position.set(212, sy, 66);
+      hlBox.rotation.y = 0.24;
+      hlBox.rotation.z = -s * 0.22;
+      const hlLed = new THREE.Mesh(new THREE.BoxGeometry(14, 24, 6), hMat);
+      hlLed.position.set(219, sy, 65);
+      hlLed.rotation.z = -s * 0.22;
+      const drl = new THREE.Mesh(new THREE.BoxGeometry(18, 28, 2.5), drlMat);
+      drl.position.set(217, sy, 61);
+      drl.rotation.z = -s * 0.22;
+      const tlBox = new THREE.Mesh(new THREE.BoxGeometry(8, 16, 40), tMat);
+      tlBox.position.set(-222, s * 68, 72);
+      const tlRed = new THREE.Mesh(new THREE.BoxGeometry(4, 12, 34), tailMat);
+      tlRed.position.set(-225, s * 68, 72);
+      car.add(hlBox, hlLed, drl, tlBox, tlRed);
     }
-    car.add(makeCarPlateMesh('#f2f3ee', '#1b5038', '足立 300', 'さ', '50-01', 225, 44));
-    // タイヤ (底面 z=0)
+    addHeadlightBeams(car, 224, 64, 62);
+    car.add(makeJapanesePlateMesh('#f2f3ee', '#1b5038', '足立 300', 'さ', '50-01', 226.5, 42, true));
+    car.add(makeJapanesePlateMesh('#f2f3ee', '#1b5038', '足立 300', 'さ', '50-01', -226, 52, false));
+    // ホイールハウス & 5ツインスポークアルミ + ブルーキャリパー
     const wheelGroups = [];
-    for (const [wx, wy] of [[136, 82], [136, -82], [-134, 82], [-134, -82]]) {
-      const wg = new THREE.Group();
+    for (const [wx, wy] of [[136, 83], [136, -83], [-134, 83], [-134, -83]]) {
+      const arch = new THREE.Mesh(new THREE.CylinderGeometry(37, 37, 24, 20), wellMat);
+      arch.position.set(wx, wy * 0.86, 34);
+      car.add(arch);
+      const wg = buildDetailedWheel(32, 22, { spokeCount: 5, twinSpoke: true, rimColor: 0xd6dce4, caliperColor: 0x2563eb, isLeftSide: wy > 0 });
       wg.position.set(wx, wy, 32);
-      wg.add(new THREE.Mesh(new THREE.CylinderGeometry(32, 32, 22, 20), tMat));
-      wg.add(new THREE.Mesh(new THREE.CylinderGeometry(19, 19, 24, 14), rimMat));
       car.add(wg);
       wheelGroups.push(wg);
     }
@@ -16005,135 +16252,205 @@ async function init() {
     car.userData.wheels = wheelGroups;
     return car;
   };
-  // 駐車車両ビルダー（軽バン）— +Xフロントへ正規化（2倍スケール・運転可能）
+
+  // リアル軽バン (キャブオーバー商用バン・曲面フロント・スライドドアレール・透過キャブ・LEDライト / +Xフロント)
   const createParkedVan = (bodyColor, plateColor, hasLogo) => {
-    const outer = new THREE.Group();
-    const van = new THREE.Group();
-    const bMat = new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.48, roughness: 0.30, side: THREE.DoubleSide });
-    const gMat = new THREE.MeshStandardMaterial({ color: 0x111a24, metalness: 0.35, roughness: 0.14, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
-    const tMat = new THREE.MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.90, side: THREE.DoubleSide });
-    const hMat = new THREE.MeshBasicMaterial({ color: 0xfff8e2, side: THREE.DoubleSide });
-    const cMat = new THREE.MeshStandardMaterial({ color: 0xd8dfe6, metalness: 0.85, roughness: 0.22, side: THREE.DoubleSide });
-    const lower = new THREE.Mesh(new THREE.BoxGeometry(166, 360, 74), bMat);
-    lower.position.set(0, 0, 56);
-    van.add(lower);
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(158, 310, 96), bMat);
-    cabin.position.set(0, -18, 134);
-    van.add(cabin);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(148, 290, 10), bMat);
-    roof.position.set(0, -18, 184);
-    van.add(roof);
-    const windshield = new THREE.Mesh(new THREE.BoxGeometry(142, 6, 70), gMat);
-    windshield.position.set(0, 144, 138);
-    windshield.rotation.x = 0.18;
-    van.add(windshield);
-    const grille = new THREE.Mesh(new THREE.BoxGeometry(92, 6, 20), tMat);
-    grille.position.set(0, 181, 66);
-    van.add(grille);
-    const emblem = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 4, 14), cMat);
-    emblem.rotation.x = Math.PI / 2;
-    emblem.position.set(0, 182.5, 86);
-    van.add(emblem);
-    for (const sx of [-62, 62]) {
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(34, 6, 20), hMat);
-      hl.position.set(sx, 181.5, 76);
-      van.add(hl);
-      const mir = new THREE.Mesh(new THREE.BoxGeometry(16, 12, 24), tMat);
-      mir.position.set(sx > 0 ? 88 : -88, 118, 124);
-      van.add(mir);
-    }
-    const bumper = new THREE.Mesh(new THREE.BoxGeometry(170, 14, 24), tMat);
-    bumper.position.set(0, 178, 34);
-    van.add(bumper);
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(34, 17), new THREE.MeshBasicMaterial({ color: plateColor, side: THREE.DoubleSide }));
-    plate.rotation.x = Math.PI / 2;
-    plate.position.set(0, 186, 40);
-    van.add(plate);
-    if (hasLogo) {
-      const logo = new THREE.Mesh(new THREE.PlaneGeometry(44, 14), new THREE.MeshBasicMaterial({ color: 0xb44432, side: THREE.DoubleSide }));
-      logo.rotation.order = 'ZYX';
-      logo.rotation.set(Math.PI / 2, 0, Math.PI / 2);
-      logo.position.set(-83.5, 16, 72);
-      van.add(logo);
-    }
-    const wheelGroups = [];
-    for (const [wx, wy] of [[-78, 116], [78, 116], [-78, -112], [78, -112]]) {
-      const wg = new THREE.Group();
-      wg.position.set(wy, -wx, 28);
-      wg.add(new THREE.Mesh(new THREE.CylinderGeometry(28, 28, 20, 18), tMat));
-      outer.add(wg);
-      wheelGroups.push(wg);
-    }
-    van.rotation.z = -Math.PI / 2; // +Yフロント → +Xフロント
-    outer.add(van);
-    outer.scale.set(GARAGE_CAR_SCALE, GARAGE_CAR_SCALE, GARAGE_CAR_SCALE);
-    outer.userData.origScale = GARAGE_CAR_SCALE;
-    outer.userData.fullH = 189 * GARAGE_CAR_SCALE;
-    outer.userData.crushFactor = 1;
-    outer.userData.wheels = wheelGroups;
-    return outer;
-  };
-  // 下段格納用セダンビルダー — +Xフロントへ正規化（2倍スケール・運転可能）
-  const createStaticSedan = (bodyColor, plateColor) => {
-    const outer = new THREE.Group();
     const car = new THREE.Group();
-    const bMat = new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.58, roughness: 0.25, side: THREE.DoubleSide });
-    const gMat = new THREE.MeshStandardMaterial({ color: 0x13202d, metalness: 0.30, roughness: 0.12, transparent: true, opacity: 0.84, side: THREE.DoubleSide });
-    const tMat = new THREE.MeshStandardMaterial({ color: 0x1b1e22, roughness: 0.90, side: THREE.DoubleSide });
-    const hMat = new THREE.MeshBasicMaterial({ color: 0xfff8e2, side: THREE.DoubleSide });
-    const cMat = new THREE.MeshStandardMaterial({ color: 0xdbe1e8, metalness: 0.88, roughness: 0.20, side: THREE.DoubleSide });
-    const lower = new THREE.Mesh(new THREE.BoxGeometry(176, 444, 52), bMat);
-    lower.position.set(0, 0, 56);
-    car.add(lower);
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(152, 224, 52), bMat);
-    cabin.position.set(0, -18, 108);
-    car.add(cabin);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(142, 196, 10), bMat);
-    roof.position.set(0, -18, 138);
-    car.add(roof);
-    const fGlass = new THREE.Mesh(new THREE.BoxGeometry(140, 6, 52), gMat);
-    fGlass.position.set(0, 96, 110);
-    fGlass.rotation.x = 0.52;
-    car.add(fGlass);
-    const rGlass = new THREE.Mesh(new THREE.BoxGeometry(140, 6, 52), gMat);
-    rGlass.position.set(0, -132, 110);
-    rGlass.rotation.x = -0.52;
-    car.add(rGlass);
-    const grille = new THREE.Mesh(new THREE.BoxGeometry(96, 6, 20), tMat);
-    grille.position.set(0, 223, 62);
-    car.add(grille);
-    const emb = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 4, 14), cMat);
-    emb.rotation.x = Math.PI / 2;
-    emb.position.set(0, 225, 62);
-    car.add(emb);
-    for (const sx of [-62, 62]) {
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(36, 6, 16), hMat);
-      hl.position.set(sx, 223.5, 66);
-      car.add(hl);
+    const bMat = makeCarPaintMat(bodyColor, 0.42, 0.22);
+    const gMat = makeCarGlassMat(0x0f1c28, 0.72);
+    const tMat = new THREE.MeshStandardMaterial({ color: 0x1a1d21, roughness: 0.76, metalness: 0.18, side: THREE.DoubleSide });
+    const wellMat = new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.95 });
+    const hMat = new THREE.MeshBasicMaterial({ color: 0xfff8e4 });
+    const amberMat = new THREE.MeshBasicMaterial({ color: 0xffa018 });
+    const tailMat = new THREE.MeshBasicMaterial({ color: 0xd92424 });
+    const cMat = new THREE.MeshStandardMaterial({ color: 0xe0e6ec, metalness: 0.90, roughness: 0.16, envMapIntensity: 1.7 });
+
+    // ベベル付きワンボックスキャブボディ (全長364 x 全幅164 x 全高186)
+    const bodyGeo = extrudeCarProfile([
+      [-180, 26], [-182, 176], [-172, 186],
+      [126, 186], [142, 178], [166, 108],
+      [180, 96], [182, 32], [172, 24], [-170, 24],
+    ], 164, 7, 3);
+    car.add(new THREE.Mesh(bodyGeo, bMat));
+    // フロント＆サイド＆リアウィンドウ
+    const fGlass = new THREE.Mesh(new THREE.BoxGeometry(5, 140, 72), gMat);
+    fGlass.position.set(154, 0, 142);
+    fGlass.rotation.y = -0.34;
+    const rGlass = new THREE.Mesh(new THREE.BoxGeometry(5, 138, 66), gMat);
+    rGlass.position.set(-182.5, 0, 138);
+    car.add(fGlass, rGlass);
+    for (const sy of [-1, 1]) {
+      // フロントドア窓 + スライドドア窓 + 荷室窓
+      const wFront = new THREE.Mesh(new THREE.BoxGeometry(74, 3.5, 56), gMat);
+      wFront.position.set(102, sy * 82.2, 138);
+      const wMid = new THREE.Mesh(new THREE.BoxGeometry(102, 3.5, 54), gMat);
+      wMid.position.set(4, sy * 82.2, 138);
+      const wRear = new THREE.Mesh(new THREE.BoxGeometry(102, 3.5, 54), gMat);
+      wRear.position.set(-112, sy * 82.2, 138);
+      // スライドドアレール & ドアハンドル & 縦型商用ミラー
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(148, 2.5, 3.2), tMat);
+      rail.position.set(-88, sy * 82.8, 94);
+      for (const hx of [76, 46]) {
+        const hdl = new THREE.Mesh(new THREE.BoxGeometry(14, 4, 4), tMat);
+        hdl.position.set(hx, sy * 83.2, 92);
+        car.add(hdl);
+      }
+      const mirArm = new THREE.Mesh(new THREE.BoxGeometry(10, 12, 4), tMat);
+      mirArm.position.set(140, sy * 84, 124);
+      const mirHead = new THREE.Mesh(new THREE.BoxGeometry(10, 13, 26), tMat);
+      mirHead.position.set(144, sy * 92, 128);
+      car.add(wFront, wMid, wRear, rail, mirArm, mirHead);
     }
-    const bumper = new THREE.Mesh(new THREE.BoxGeometry(180, 14, 22), tMat);
-    bumper.position.set(0, 220, 34);
-    car.add(bumper);
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(34, 17), new THREE.MeshBasicMaterial({ color: plateColor, side: THREE.DoubleSide }));
-    plate.rotation.x = Math.PI / 2;
-    plate.position.set(0, 228, 38);
-    car.add(plate);
+    car.add(buildCarInterior(92, 134, 62, true));
+    // 前後商用樹脂バンパー・グリル・ヘッドライト・ウインカー・テールランプ
+    const fBumper = new THREE.Mesh(new THREE.BoxGeometry(14, 168, 24), tMat);
+    fBumper.position.set(179, 0, 36);
+    const rBumper = new THREE.Mesh(new THREE.BoxGeometry(12, 168, 22), tMat);
+    rBumper.position.set(-180, 0, 36);
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(7, 94, 18), tMat);
+    grille.position.set(181, 0, 68);
+    const emb = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 3, 14), cMat);
+    emb.rotation.z = Math.PI / 2;
+    emb.position.set(183.5, 0, 86);
+    car.add(fBumper, rBumper, grille, emb);
+    for (const sy of [-60, 60]) {
+      const hlBox = new THREE.Mesh(new THREE.BoxGeometry(7, 34, 22), tMat);
+      hlBox.position.set(180.5, sy, 76);
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(4, 28, 14), hMat);
+      hl.position.set(183, sy, 78);
+      const turn = new THREE.Mesh(new THREE.BoxGeometry(4, 28, 4.5), amberMat);
+      turn.position.set(183, sy, 68.5);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(5, 22, 14), tailMat);
+      tl.position.set(-183, sy, 40);
+      car.add(hlBox, hl, turn, tl);
+    }
+    addHeadlightBeams(car, 184, 60, 74);
+    const isYellowPlate = plateColor === 0xf2d144;
+    car.add(makeJapanesePlateMesh(isYellowPlate ? '#f4d43b' : '#f2f3ee', isYellowPlate ? '#1c1c18' : '#1b5038', '足立 480', 'わ', hasLogo ? '41-20' : '73-05', 186.5, 40, true));
+    car.add(makeJapanesePlateMesh(isYellowPlate ? '#f4d43b' : '#f2f3ee', isYellowPlate ? '#1c1c18' : '#1b5038', '足立 480', 'わ', hasLogo ? '41-20' : '73-05', -186.5, 58, false));
+    if (hasLogo) {
+      for (const sy of [-1, 1]) {
+        const logo = new THREE.Mesh(new THREE.PlaneGeometry(54, 15), new THREE.MeshBasicMaterial({ color: 0xb44432, side: THREE.DoubleSide }));
+        logo.rotation.x = Math.PI / 2;
+        logo.position.set(14, sy * 83.4, 72);
+        car.add(logo);
+      }
+    }
     const wheelGroups = [];
-    for (const [wx, wy] of [[-82, 138], [82, 138], [-82, -136], [82, -136]]) {
-      const wg = new THREE.Group();
-      wg.position.set(wy, -wx, 31);
-      wg.add(new THREE.Mesh(new THREE.CylinderGeometry(31, 31, 22, 18), tMat));
-      outer.add(wg);
+    for (const [wx, wy] of [[116, 78], [116, -78], [-112, 78], [-112, -78]]) {
+      const arch = new THREE.Mesh(new THREE.CylinderGeometry(33, 33, 22, 18), wellMat);
+      arch.position.set(wx, wy * 0.86, 30);
+      car.add(arch);
+      const wg = buildDetailedWheel(28, 20, { spokeCount: 6, twinSpoke: false, rimColor: 0xbec5cc, caliperColor: 0x666d75, isLeftSide: wy > 0 });
+      wg.position.set(wx, wy, 28);
+      car.add(wg);
       wheelGroups.push(wg);
     }
-    car.rotation.z = -Math.PI / 2; // +Yフロント → +Xフロント
-    outer.add(car);
-    outer.scale.set(GARAGE_CAR_SCALE, GARAGE_CAR_SCALE, GARAGE_CAR_SCALE);
-    outer.userData.origScale = GARAGE_CAR_SCALE;
-    outer.userData.fullH = 143 * GARAGE_CAR_SCALE;
-    outer.userData.crushFactor = 1;
-    outer.userData.wheels = wheelGroups;
-    return outer;
+    car.scale.set(GARAGE_CAR_SCALE, GARAGE_CAR_SCALE, GARAGE_CAR_SCALE);
+    car.userData.origScale = GARAGE_CAR_SCALE;
+    car.userData.fullH = 189 * GARAGE_CAR_SCALE;
+    car.userData.crushFactor = 1;
+    car.userData.wheels = wheelGroups;
+    return car;
+  };
+
+  // 赤いスポーツセダン (曲面ベベル造形・ガンメタ5ツインスポーク＋赤キャリパー・LED2眼＋ツインマフラー / +Xフロント)
+  const createStaticSedan = (bodyColor, plateColor) => {
+    const car = new THREE.Group();
+    const bMat = makeCarPaintMat(bodyColor, 0.68, 0.13);
+    const gMat = makeCarGlassMat(0x0c1824, 0.68);
+    const tMat = new THREE.MeshStandardMaterial({ color: 0x15181d, roughness: 0.52, metalness: 0.35, side: THREE.DoubleSide });
+    const wellMat = new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.95 });
+    const hMat = new THREE.MeshBasicMaterial({ color: 0xfffaf0 });
+    const drlMat = new THREE.MeshBasicMaterial({ color: 0xe6f4ff });
+    const tailMat = new THREE.MeshBasicMaterial({ color: 0xff2424 });
+    const cMat = new THREE.MeshStandardMaterial({ color: 0xe4eaf0, metalness: 0.94, roughness: 0.12, envMapIntensity: 1.9 });
+
+    const lowerGeo = extrudeCarProfile([
+      [-220, 28], [-224, 48], [-220, 78], [-208, 86],
+      [-136, 88], [98, 86],
+      [182, 80, 218, 66], [225, 50], [222, 30], [208, 22], [-208, 22],
+    ], 178, 8, 4);
+    car.add(new THREE.Mesh(lowerGeo, bMat));
+    const cabinGeo = extrudeCarProfile([
+      [-146, 84], [-100, 128, -68, 138],
+      [16, 142, 52, 134], [108, 84],
+    ], 144, 7, 4);
+    car.add(new THREE.Mesh(cabinGeo, gMat));
+    const roofGeo = extrudeCarProfile([
+      [-86, 132], [-56, 141, 20, 141], [50, 135], [44, 129], [-78, 128],
+    ], 134, 4, 3);
+    car.add(new THREE.Mesh(roofGeo, bMat));
+    // トランクリップスポイラー & ツインマフラー
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(14, 152, 5), tMat);
+    lip.position.set(-216, 0, 88);
+    car.add(lip);
+    for (const ey of [-54, 54]) {
+      const tip = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 16, 14), cMat);
+      tip.rotation.z = Math.PI / 2;
+      tip.position.set(-226, ey, 25);
+      car.add(tip);
+    }
+    for (const sy of [-1, 1]) {
+      const bPil = new THREE.Mesh(new THREE.BoxGeometry(10, 4.2, 42), tMat);
+      bPil.position.set(-14, sy * 72.5, 110);
+      for (const hx of [24, -64]) {
+        const hdl = new THREE.Mesh(new THREE.BoxGeometry(16, 4.2, 3.8), bMat);
+        hdl.position.set(hx, sy * 89.5, 73);
+        car.add(hdl);
+      }
+      const mirArm = new THREE.Mesh(new THREE.BoxGeometry(8, 9, 4), tMat);
+      mirArm.position.set(68, sy * 83, 88);
+      const mirCap = new THREE.Mesh(new THREE.BoxGeometry(17, 16, 10), bMat);
+      mirCap.position.set(66, sy * 93, 92);
+      car.add(bPil, mirArm, mirCap);
+    }
+    car.add(buildCarInterior(-12, 130, 58, true));
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(8, 102, 22), tMat);
+    grille.position.set(222.5, 0, 56);
+    const grilleTrim = new THREE.Mesh(new THREE.BoxGeometry(9, 106, 2.4), cMat);
+    grilleTrim.position.set(223.2, 0, 67);
+    const emb = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 3, 16), cMat);
+    emb.rotation.z = Math.PI / 2;
+    emb.position.set(225.5, 0, 60);
+    car.add(grille, grilleTrim, emb);
+    for (const sy of [-64, 64]) {
+      const s = Math.sign(sy);
+      const hlBox = new THREE.Mesh(new THREE.BoxGeometry(10, 36, 14), tMat);
+      hlBox.position.set(219.5, sy, 64);
+      hlBox.rotation.z = -s * 0.16;
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(4, 30, 6), hMat);
+      hl.position.set(224.2, sy, 65);
+      hl.rotation.z = -s * 0.16;
+      const drl = new THREE.Mesh(new THREE.BoxGeometry(4, 32, 2.5), drlMat);
+      drl.position.set(224.4, sy, 59);
+      drl.rotation.z = -s * 0.16;
+      const tlBox = new THREE.Mesh(new THREE.BoxGeometry(8, 42, 14), tMat);
+      tlBox.position.set(-220, sy, 68);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(4, 38, 8), tailMat);
+      tl.position.set(-224, sy, 69);
+      car.add(hlBox, hl, drl, tlBox, tl);
+    }
+    addHeadlightBeams(car, 224, 64, 60);
+    void plateColor;
+    car.add(makeJapanesePlateMesh('#f2f3ee', '#1b5038', '足立 300', 'な', '25-80', 226.5, 38, true));
+    car.add(makeJapanesePlateMesh('#f2f3ee', '#1b5038', '足立 300', 'な', '25-80', -225.5, 52, false));
+    const wheelGroups = [];
+    for (const [wx, wy] of [[138, 84], [138, -84], [-136, 84], [-136, -84]]) {
+      const arch = new THREE.Mesh(new THREE.CylinderGeometry(36, 36, 24, 20), wellMat);
+      arch.position.set(wx, wy * 0.86, 33);
+      car.add(arch);
+      const wg = buildDetailedWheel(31, 22, { spokeCount: 5, twinSpoke: true, rimColor: 0x8e96a0, caliperColor: 0xe02424, isLeftSide: wy > 0 });
+      wg.position.set(wx, wy, 31);
+      car.add(wg);
+      wheelGroups.push(wg);
+    }
+    car.scale.set(GARAGE_CAR_SCALE, GARAGE_CAR_SCALE, GARAGE_CAR_SCALE);
+    car.userData.origScale = GARAGE_CAR_SCALE;
+    car.userData.fullH = 143 * GARAGE_CAR_SCALE;
+    car.userData.crushFactor = 1;
+    car.userData.wheels = wheelGroups;
+    return car;
   };
   const registerVehicle = (name, mesh, x, y, z, yaw = Math.PI / 2) => {
     mesh.position.set(x, y, z);
@@ -18234,27 +18551,32 @@ async function init() {
       }
     });
 
-    // 全6台の車両: GTA6風の自動車クリアコート塗装反射＋濃い反射ガラス＋車体下の柔らかい接地AO影を追加
+    // 全6台の車両: リアル造形＋クリアコート塗装・ヘッドライト光線コーン保護＋車体下の柔らかい接地AO影
+    const beamSet = new Set(carHeadlightBeams);
     for (const v of vehicles) {
       if (!v.mesh) continue;
       v.mesh.traverse((sub) => {
         if (!sub.isMesh || !sub.material) return;
+        if (beamSet.has(sub)) {
+          sub.castShadow = false;
+          sub.receiveShadow = false;
+          return;
+        }
         const m = sub.material;
-        if (m.isMeshStandardMaterial) {
+        if (m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial) {
           if (m.transparent && (m.opacity ?? 1) < 0.92) {
             m.roughness = 0.05;
             m.metalness = 0.28;
             m.envMapIntensity = 2.15;
           } else if ((m.roughness ?? 0.5) < 0.48) {
-            // 車体メタリッククリアコート
             m.roughness = Math.min(m.roughness ?? 0.25, 0.14);
             m.metalness = Math.max(m.metalness ?? 0.4, 0.55);
             m.envMapIntensity = 1.95;
           }
           m.needsUpdate = true;
         }
-        sub.castShadow = !m.transparent;
-        sub.receiveShadow = true;
+        sub.castShadow = !m.transparent && !m.isMeshBasicMaterial;
+        sub.receiveShadow = !m.isMeshBasicMaterial;
       });
       const aoMat = new THREE.MeshBasicMaterial({
         map: carShadowTex,
@@ -18274,12 +18596,14 @@ async function init() {
       v.mesh.add(aoPlane);
     }
 
-    // HUDに時間帯・雰囲気切替ボタンを追加 (🌇 GTA6 / ☀️ 晴天 / 🌃 夜景)
+    // HUDに時間帯切替アイコンボタンを追加 (マークのみ: 🌇 / ☀️ / 🌃 — pointer-events:auto 明示)
     if (hudEl) {
       const atmoBtn = document.createElement('button');
       atmoBtn.type = 'button';
+      atmoBtn.id = 'atmoBtn';
       atmoBtn.textContent = ATMOSPHERE_PRESETS[curAtmoIdx].label;
-      atmoBtn.title = '時間帯・ライティング切替 (GTA6夕暮れ / 晴天 / 夜景)';
+      atmoBtn.setAttribute('aria-label', '時間帯切替');
+      atmoBtn.style.cssText = 'pointer-events:auto;cursor:pointer;touch-action:manipulation;font-size:17px;line-height:1;padding:7px 11px;min-width:40px;';
       atmoBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
       atmoBtn.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
       atmoBtn.addEventListener('click', (e) => {
