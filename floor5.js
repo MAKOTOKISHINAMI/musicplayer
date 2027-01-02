@@ -1385,7 +1385,7 @@ export function buildFloor5(ctx) {
   addBox(12, 252, 153, -2870, tv5Y, tv5Z, blackMetalMat);
   addBox(8, 236, 136, -2866, tv5Y, tv5Z, new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.14, metalness: 0.35 }));
   const GAME5F_URL = 'https://gd.games/games/909963aa-f4ad-418b-89a7-f2ba975eaac7';
-  const GAME5F_EMBED_URL = 'https://games.gdevelop-app.com/game-ca238a4d-5328-4f71-9f2c-d7059ce57090/index.html';
+  const GAME5F_EMBED_URL = 'https://gd.games/app-embedded/1/games/909963aa-f4ad-418b-89a7-f2ba975eaac7';
   const gameTvCv = document.createElement('canvas');
   gameTvCv.width = 1280;
   gameTvCv.height = 720;
@@ -1475,40 +1475,63 @@ export function buildFloor5(ctx) {
   const ensureGameInsert = () => {
     if (gameInsert || typeof document === 'undefined' || !css3d) return gameInsert;
     const frameBox = document.createElement('div');
-    frameBox.style.cssText = 'background:#05060a;border:2px solid rgba(250,204,21,0.65);overflow:hidden;box-sizing:border-box;';
+    frameBox.style.cssText = 'background:#05060a;border:2px solid rgba(250,204,21,0.65);overflow:hidden;box-sizing:border-box;position:relative;';
     stopBubbleInside(frameBox);
 
+    // 960x549 のTV表示領域に対し、gd.games app-embedded の下部シート(124px)だけを画面外へ逃がしてゲーム画面100%を鮮明表示
     const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'width:100%;height:100%;border:none;display:block;background:#05060a;';
-    iframe.setAttribute('allow', 'fullscreen; gamepad; autoplay; clipboard-read; clipboard-write');
+    iframe.style.cssText = 'width:100%;height:calc(100% + 124px);border:none;display:block;background:#05060a;pointer-events:auto;touch-action:manipulation;';
+    iframe.setAttribute('allow', 'autoplay; fullscreen *; gamepad; gyroscope; accelerometer; keyboard-map *; focus-without-user-activation *; clipboard-read; clipboard-write');
     iframe.setAttribute('allowfullscreen', 'true');
+    iframe.setAttribute('scrolling', 'no');
+
+    // 3Dアセット読込中の進捗表示 (操作は一切遮らない pointer-events:none)
+    const loadOverlay = document.createElement('div');
+    loadOverlay.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(5,6,10,0.82);color:#fde68a;font:700 20px/1.4 system-ui,-apple-system,sans-serif;pointer-events:none;z-index:10;transition:opacity 0.4s ease;';
+    loadOverlay.innerHTML = '<div>アルティメットキングダム 読み込み中…</div><div style="font-size:14px;color:#cbd5e1;font-weight:500;">表示後、画面中央の「Touch Start」をタップして開始</div>';
+    let loadHideTimer = null;
+    iframe.addEventListener('load', () => {
+      if (!state.active) return;
+      if (loadHideTimer) clearTimeout(loadHideTimer);
+      loadHideTimer = setTimeout(() => {
+        loadOverlay.style.opacity = '0';
+        setTimeout(() => { if (loadOverlay.style.opacity === '0') loadOverlay.style.display = 'none'; }, 420);
+      }, 2200);
+      try { iframe.focus?.(); } catch {}
+    });
+
     const handle = css3d.attach(frameBox, {
       centerGD: new THREE.Vector3(-2859.6, tv5Y, tv5Z),
       normalGD: new THREE.Vector3(1, 0, 0),
       widthGD: tv5ScreenW,
       heightGD: tv5ScreenH,
-      domW: 640,
-      domH: 366,
+      domW: 960,
+      domH: 549,
       maxDist: 18,
+      depthOffset: 1.6,
     });
     const state = {
       active: false,
       start() {
         try { document.exitPointerLock?.(); } catch {}
         if (!state.active) {
+          if (loadHideTimer) { clearTimeout(loadHideTimer); loadHideTimer = null; }
+          loadOverlay.style.display = 'flex';
+          loadOverlay.style.opacity = '1';
           iframe.src = GAME5F_EMBED_URL;
           state.active = true;
         }
         handle?.show('block');
       },
       stop() {
+        if (loadHideTimer) { clearTimeout(loadHideTimer); loadHideTimer = null; }
         state.active = false;
         handle?.hide();
         iframe.src = 'about:blank';
       },
     };
     const closeBtn = makeInlineCloseBtn(() => state.stop());
-    frameBox.append(iframe, closeBtn);
+    frameBox.append(iframe, loadOverlay, closeBtn);
     gameInsert = state;
     return gameInsert;
   };

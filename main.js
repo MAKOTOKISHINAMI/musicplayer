@@ -11,7 +11,7 @@ import {
 } from './gd.js?v=45';
 import { createDrawers, createDoors, createElevator, drawerRuns } from './interact.js?v=49';
 import { buildProps, SOLID_PROP } from './props.js?v=45';
-import { buildFloor5 } from './floor5.js?v=27';
+import { buildFloor5 } from './floor5.js?v=28';
 
 // 3D壁面固定サイネージ用 CSS3D マネージャー (Three.js CSS3DRenderer 準拠・移動/視点回転しても壁に完全固定)
 function createCSS3DManager() {
@@ -16752,6 +16752,9 @@ async function init() {
     const f5Hits = raycaster.intersectObjects(floor5.pickables, false);
     if (f5Hits.length && f5Hits[0].distance < 14) {
       const hitObj = f5Hits[0].object;
+      if (hitObj?.userData?.f5GameSignage && floor5?.isGameActive?.()) {
+        return true;
+      }
       if (hitObj?.userData?.f5GameSignage || hitObj?.userData?.f5YoutubeSignage || hitObj?.userData?.f5EvYoutubeSignage) {
         closeAllInlineSignages();
       }
