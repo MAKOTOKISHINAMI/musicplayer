@@ -1831,32 +1831,25 @@ export function buildFloor5(ctx) {
   clockMesh.position.set(-635, 26.5, Z0 + 336);
   world.add(clockMesh);
   addBox(56, 3, 22, -625, 26.5, Z0 + 182, cloudWhiteMat);
-  // エレベーター右側の伸びた白壁前面 (y=+25) のランダム YouTube サイネージ (4動画をランダム表示・タップ再生)
+  // エレベーター右側の伸びた白壁前面 (y=+25) のランダム YouTube サイネージ (4動画をランダム表示・サイネージ内再生)
   const EV5_YT_VIDEOS = [
-    { id: 'hvuYNCmo7Xs', url: 'https://youtu.be/hvuYNCmo7Xs?feature=shared' },
-    { id: 'HCPsEJuMFIY', url: 'https://youtu.be/HCPsEJuMFIY?feature=shared' },
-    { id: 'eUmgp-WlUGE', url: 'https://youtu.be/eUmgp-WlUGE?feature=shared' },
-    { id: 'VCCytDdAdHM', url: 'https://youtu.be/VCCytDdAdHM?feature=shared' },
+    { id: 'hvuYNCmo7Xs', title: '会社案内「ショールーム編」', url: 'https://youtu.be/hvuYNCmo7Xs?feature=shared' },
+    { id: 'HCPsEJuMFIY', title: '会社案内「屋上編」', url: 'https://youtu.be/HCPsEJuMFIY?feature=shared' },
+    { id: 'eUmgp-WlUGE', title: '会社案内「DAIO LABO編」', url: 'https://youtu.be/eUmgp-WlUGE?feature=shared' },
+    { id: 'VCCytDdAdHM', title: '会社案内「ラウンジ編」', url: 'https://youtu.be/VCCytDdAdHM?feature=shared' },
   ];
-  addBox(82, 6, 114, -75, 28, Z0 + 245, blackMetalMat);
+  const evYtX = -75, evYtY = 32.0, evYtZ = Z0 + 245, evYtW = 74, evYtH = 106;
+  addBox(82, 6, 114, evYtX, 28, evYtZ, blackMetalMat);
   const evYtCv = document.createElement('canvas');
   evYtCv.width = 480;
   evYtCv.height = 680;
   const evYtCtx = evYtCv.getContext('2d');
   const evYtTex = new THREE.CanvasTexture(evYtCv);
   evYtTex.colorSpace = THREE.SRGBColorSpace;
-  const evYtCanvasMat = new THREE.MeshStandardMaterial({
-    map: evYtTex,
-    emissive: 0xffffff,
-    emissiveMap: evYtTex,
-    emissiveIntensity: 0.72,
-    roughness: 0.18,
-    metalness: 0.08,
-    side: THREE.DoubleSide,
-  });
-  const evYtScreen = new THREE.Mesh(new THREE.PlaneGeometry(74, 106), evYtCanvasMat);
+  const evYtCanvasMat = new THREE.MeshBasicMaterial({ map: evYtTex, side: THREE.DoubleSide });
+  const evYtScreen = new THREE.Mesh(new THREE.PlaneGeometry(evYtW, evYtH), evYtCanvasMat);
   evYtScreen.rotation.set(Math.PI / 2, 0, 0);
-  evYtScreen.position.set(-75, 31.6, Z0 + 245);
+  evYtScreen.position.set(evYtX, evYtY, evYtZ);
   evYtScreen.userData.f5EvYoutubeSignage = true;
   world.add(evYtScreen);
   pickables.push(evYtScreen);
@@ -1878,24 +1871,17 @@ export function buildFloor5(ctx) {
     q.fillStyle = '#e11d48';
     q.fillRect(0, 0, cw, 62);
     q.fillStyle = '#ffffff';
-    q.font = 'bold 26px "Hiragino Sans","Yu Gothic",sans-serif';
+    q.font = 'bold 25px "Hiragino Sans","Yu Gothic",sans-serif';
     q.textAlign = 'center';
-    q.fillText('▶ YouTube サイネージ', cw / 2, 41);
+    q.fillText('▶ 大王製作所 YouTube', cw / 2, 41);
 
     // 中央サムネイル枠 (16:9 動画サムネイルを中央に鮮明表示)
-    const tx = 18, ty = 136, tw = cw - 36, th = Math.round(tw * 9 / 16);
+    const tx = 18, ty = 128, tw = cw - 36, th = Math.round(tw * 9 / 16);
     q.fillStyle = '#05070c';
     q.fillRect(tx - 4, ty - 4, tw + 8, th + 8);
     const img = evYtThumbs.get(vid.id);
     if (img && img.naturalWidth > 0) {
-      const sc = Math.max(tw / img.naturalWidth, th / img.naturalHeight);
-      const dw = img.naturalWidth * sc, dh = img.naturalHeight * sc;
-      q.save();
-      q.beginPath();
-      q.rect(tx, ty, tw, th);
-      q.clip();
-      q.drawImage(img, tx + (tw - dw) / 2, ty + (th - dh) / 2, dw, dh);
-      q.restore();
+      q.drawImage(img, tx, ty, tw, th);
     } else {
       q.fillStyle = '#1e293b';
       q.fillRect(tx, ty, tw, th);
@@ -1914,26 +1900,28 @@ export function buildFloor5(ctx) {
     q.closePath();
     q.fill();
 
-    // ランダム切替インジケータ & 操作案内
+    // タイトル・ランダム切替インジケータ
+    q.fillStyle = '#f8fafc';
+    q.font = 'bold 23px "Hiragino Sans","Yu Gothic",sans-serif';
+    q.fillText(vid.title, cw / 2, ty + th + 54);
     q.fillStyle = '#94a3b8';
-    q.font = 'bold 20px "Hiragino Sans","Yu Gothic",sans-serif';
-    q.fillText(`ランダム再生中  (${idx + 1} / ${EV5_YT_VIDEOS.length})`, cw / 2, ty + th + 62);
-    // ドット表示
+    q.font = 'bold 18px "Hiragino Sans","Yu Gothic",sans-serif';
+    q.fillText(`ランダム表示中  (${idx + 1} / ${EV5_YT_VIDEOS.length})`, cw / 2, ty + th + 92);
     for (let i = 0; i < EV5_YT_VIDEOS.length; i++) {
       q.fillStyle = i === idx ? '#f43f5e' : '#475569';
       q.beginPath();
-      q.arc(cw / 2 + (i - 1.5) * 26, ty + th + 98, i === idx ? 7 : 5, 0, Math.PI * 2);
+      q.arc(cw / 2 + (i - 1.5) * 26, ty + th + 124, i === idx ? 7 : 5, 0, Math.PI * 2);
       q.fill();
     }
-    q.fillStyle = 'rgba(34,197,94,0.92)';
-    q.fillRect(48, ch - 118, cw - 96, 56);
+    q.fillStyle = 'rgba(34,197,94,0.94)';
+    q.fillRect(48, ch - 108, cw - 96, 54);
     q.fillStyle = '#052e16';
     q.font = 'bold 22px "Hiragino Sans","Yu Gothic",sans-serif';
-    q.fillText('▶ タップで再生', cw / 2, ch - 82);
+    q.fillText('▶ タップでサイネージ再生', cw / 2, ch - 73);
 
     q.fillStyle = '#64748b';
     q.font = '15px monospace';
-    q.fillText(`youtu.be/${vid.id}`, cw / 2, ch - 26);
+    q.fillText(`youtu.be/${vid.id}`, cw / 2, ch - 22);
     evYtTex.needsUpdate = true;
   };
   const pickNextEvYtRandom = () => {
@@ -1948,123 +1936,142 @@ export function buildFloor5(ctx) {
     for (const v of EV5_YT_VIDEOS) {
       const im = new Image();
       im.crossOrigin = 'anonymous';
+      let triedPub = false;
       im.onload = () => {
         evYtThumbs.set(v.id, im);
         if (EV5_YT_VIDEOS[evYtCurIdx].id === v.id) drawEvYtCard(evYtCurIdx);
       };
-      im.src = `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`;
+      im.onerror = () => {
+        if (!triedPub) {
+          triedPub = true;
+          im.src = `public/assets/signage_5f/yt_${v.id}.jpg`;
+        }
+      };
+      im.src = `assets/signage_5f/yt_${v.id}.jpg`;
     }
   }
   drawEvYtCard(evYtCurIdx);
 
-  let evYtModal = null;
-  let evYtLiveStream = null;
-  let evYtLiveVideo = null;
-  let evYtLiveMat = null;
-  const stopEvYtLive = () => {
-    if (evYtLiveStream) { try { evYtLiveStream.getTracks().forEach((tr) => tr.stop()); } catch {} evYtLiveStream = null; }
-    if (evYtLiveVideo) { try { evYtLiveVideo.pause(); evYtLiveVideo.srcObject = null; } catch {} evYtLiveVideo = null; }
-    if (evYtLiveMat) { try { evYtLiveMat.map?.dispose?.(); evYtLiveMat.dispose(); } catch {} evYtLiveMat = null; }
-    evYtScreen.material = evYtCanvasMat;
-  };
-  const startEvYtLive = async () => {
-    if (!navigator.mediaDevices?.getDisplayMedia) {
-      if (evYtModal) evYtModal.setStatus('このブラウザでは3Dライブ投影に非対応です。上の動画または「YouTubeで開く ↗」でご覧ください。');
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: 'always' }, audio: false });
-      stopEvYtLive();
-      evYtLiveStream = stream;
-      const v = document.createElement('video');
-      v.srcObject = stream;
-      v.muted = true;
-      v.playsInline = true;
-      await v.play();
-      evYtLiveVideo = v;
-      const vTex = new THREE.VideoTexture(v);
-      vTex.colorSpace = THREE.SRGBColorSpace;
-      evYtLiveMat = new THREE.MeshBasicMaterial({ map: vTex, side: THREE.DoubleSide });
-      evYtScreen.material = evYtLiveMat;
-      stream.getVideoTracks()[0]?.addEventListener('ended', stopEvYtLive);
-      if (evYtModal) { evYtModal.setStatus('5Fエレベーター横サイネージへライブ投影中です！'); evYtModal.hide(); }
-    } catch {
-      if (evYtModal) evYtModal.setStatus('ライブ投影がキャンセルされました。');
-    }
-  };
-  const ensureEvYtModal = () => {
-    if (evYtModal || typeof document === 'undefined') return evYtModal;
-    const overlay = document.createElement('div');
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:26;display:none;align-items:center;justify-content:center;background:rgba(6,10,20,0.88);backdrop-filter:blur(6px);padding:14px;';
-    const box = document.createElement('div');
-    box.style.cssText = 'width:min(1040px,96vw);height:min(680px,90vh);display:flex;flex-direction:column;background:#0b1220;border:1px solid rgba(244,63,94,0.5);border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.65);color:#f1f5f9;font-family:system-ui,-apple-system,sans-serif;';
-    const hdr = document.createElement('div');
-    hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#18121a;border-bottom:1px solid rgba(148,163,184,0.22);flex-wrap:wrap;';
-    const title = document.createElement('div');
-    title.style.cssText = 'font-weight:700;font-size:15px;color:#fb7185;';
-    const btns = document.createElement('div');
-    btns.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
-    const mkBtn = (label, bg) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = label;
-      b.style.cssText = `cursor:pointer;border:none;border-radius:8px;padding:7px 12px;font-weight:700;font-size:13px;color:#fff;background:${bg};`;
-      return b;
-    };
-    const nextBtn = mkBtn('🎲 次の動画（ランダム）', '#7c3aed');
-    const openTabBtn = mkBtn('YouTubeで開く ↗', '#dc2626');
-    const liveBtn = mkBtn('📺 3Dサイネージにライブ投影', '#16a34a');
-    const closeBtn = mkBtn('閉じる (Esc)', '#475569');
-    btns.append(nextBtn, openTabBtn, liveBtn, closeBtn);
-    hdr.append(title, btns);
-
-    const statusBar = document.createElement('div');
-    statusBar.style.cssText = 'padding:6px 14px;font-size:12px;color:#cbd5e1;background:#0f172a;border-bottom:1px solid rgba(148,163,184,0.16);';
-    statusBar.textContent = '4本の動画をランダム表示しています。再生されない場合は「YouTubeで開く ↗」を押してください。';
-
-    const frameWrap = document.createElement('div');
-    frameWrap.style.cssText = 'flex:1;position:relative;background:#000;';
+  // 5F EV横 YouTube サイネージ内 3D インサート再生コントローラ (北向き視線 -Y: 左=-X, 右=+X, 上=+Z, 下=-Z)
+  const evYtCornersGD = [
+    new THREE.Vector3(evYtX - evYtW / 2, evYtY, evYtZ + evYtH / 2), // Top-Left
+    new THREE.Vector3(evYtX + evYtW / 2, evYtY, evYtZ + evYtH / 2), // Top-Right
+    new THREE.Vector3(evYtX - evYtW / 2, evYtY, evYtZ - evYtH / 2), // Bottom-Left
+    new THREE.Vector3(evYtX + evYtW / 2, evYtY, evYtZ - evYtH / 2), // Bottom-Right
+  ];
+  const EV_YT_VW = 480, EV_YT_VH = 680;
+  let evYtInsert = null;
+  const ensureEvYtInsert = () => {
+    if (evYtInsert || typeof document === 'undefined') return evYtInsert;
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;inset:0;z-index:22;pointer-events:none;display:none;overflow:hidden;';
+    const frameBox = document.createElement('div');
+    frameBox.style.cssText = `position:absolute;left:0;top:0;width:${EV_YT_VW}px;height:${EV_YT_VH}px;transform-origin:0 0;background:#05070c;pointer-events:auto;box-shadow:0 0 20px rgba(0,0,0,0.6);border:2px solid rgba(244,63,94,0.65);overflow:hidden;display:flex;flex-direction:column;`;
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'width:100%;height:100%;border:none;display:block;background:#000;';
     iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen');
     iframe.setAttribute('allowfullscreen', 'true');
     iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-    frameWrap.appendChild(iframe);
+    frameBox.appendChild(iframe);
 
-    box.append(hdr, statusBar, frameWrap);
-    overlay.appendChild(box);
-    document.body.appendChild(overlay);
+    const bar = document.createElement('div');
+    bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(11,18,32,0.92);border:1px solid rgba(244,63,94,0.5);box-shadow:0 10px 30px rgba(0,0,0,0.55);pointer-events:auto;color:#f8fafc;font:700 13px system-ui,-apple-system,sans-serif;flex-wrap:wrap;justify-content:center;max-width:94vw;';
+    const lbl = document.createElement('span');
+    lbl.style.color = '#fda4af';
+    const mkBtn = (text, bg) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      b.style.cssText = `cursor:pointer;border:none;border-radius:999px;padding:6px 12px;font:700 12px system-ui,sans-serif;color:#fff;background:${bg};`;
+      return b;
+    };
+    const nextBtn = mkBtn('🎲 次の動画', '#7c3aed');
+    const expandBtn = mkBtn('拡大表示', '#2563eb');
+    const openTabBtn = mkBtn('YouTubeで開く ↗', '#dc2626');
+    const closeBtn = mkBtn('終了 (Esc)', '#475569');
+    bar.append(lbl, nextBtn, expandBtn, openTabBtn, closeBtn);
+    host.append(frameBox, bar);
+    document.body.appendChild(host);
 
-    const loadVideo = (idx) => {
-      const vid = EV5_YT_VIDEOS[idx];
-      title.textContent = `▶ 5F ランダムYouTubeサイネージ (${idx + 1}/${EV5_YT_VIDEOS.length})`;
-      iframe.src = `https://www.youtube.com/embed/${vid.id}?autoplay=1&rel=0`;
+    const state = {
+      active: false,
+      expanded: false,
+      loadVideo(idx) {
+        const vid = EV5_YT_VIDEOS[idx];
+        lbl.textContent = `▶ ${vid.title}（サイネージ再生中）`;
+        iframe.src = `https://www.youtube.com/embed/${vid.id}?autoplay=1&playsinline=1&rel=0`;
+      },
+      applyExpandedStyle() {
+        if (state.expanded) {
+          host.style.background = 'rgba(6,10,20,0.82)';
+          host.style.pointerEvents = 'auto';
+          frameBox.style.left = '50%';
+          frameBox.style.top = '48%';
+          frameBox.style.width = 'min(960px,94vw)';
+          frameBox.style.height = 'min(560px,76vh)';
+          frameBox.style.transform = 'translate(-50%,-50%)';
+          frameBox.style.borderRadius = '12px';
+          frameBox.style.visibility = 'visible';
+          expandBtn.textContent = 'サイネージ表示へ戻す';
+        } else {
+          host.style.background = 'transparent';
+          host.style.pointerEvents = 'none';
+          frameBox.style.left = '0';
+          frameBox.style.top = '0';
+          frameBox.style.width = `${EV_YT_VW}px`;
+          frameBox.style.height = `${EV_YT_VH}px`;
+          frameBox.style.borderRadius = '0';
+          expandBtn.textContent = '拡大表示';
+        }
+      },
+      start() {
+        try { document.exitPointerLock?.(); } catch {}
+        state.active = true;
+        state.expanded = false;
+        state.loadVideo(evYtCurIdx);
+        state.applyExpandedStyle();
+        host.style.display = 'block';
+      },
+      stop() {
+        state.active = false;
+        state.expanded = false;
+        host.style.display = 'none';
+        iframe.src = 'about:blank';
+      },
+      updateProjection(camera) {
+        if (!state.active || state.expanded || !camera) return;
+        world.updateMatrixWorld();
+        const vw = window.innerWidth || 1, vh = window.innerHeight || 1;
+        const camDist = Math.hypot(camera.position.x - (evYtX / 100), camera.position.z - (evYtY / 100), camera.position.y - (evYtZ / 100));
+        if (camera.position.z <= evYtY / 100 + 0.05 || camDist > 12) {
+          frameBox.style.visibility = 'hidden';
+          return;
+        }
+        const pts = [];
+        for (let i = 0; i < 4; i++) {
+          gameTvTmpW.copy(evYtCornersGD[i]).applyMatrix4(world.matrixWorld);
+          gameTvTmpC.copy(gameTvTmpW).applyMatrix4(camera.matrixWorldInverse);
+          if (gameTvTmpC.z >= -0.05) { frameBox.style.visibility = 'hidden'; return; }
+          gameTvTmpW.project(camera);
+          pts.push([(gameTvTmpW.x * 0.5 + 0.5) * vw, (-gameTvTmpW.y * 0.5 + 0.5) * vh]);
+        }
+        const m3d = computeMatrix3d(EV_YT_VW, EV_YT_VH, pts[0], pts[1], pts[2], pts[3]);
+        if (!m3d) { frameBox.style.visibility = 'hidden'; return; }
+        frameBox.style.visibility = 'visible';
+        frameBox.style.transform = m3d;
+      },
     };
-    const hide = () => {
-      overlay.style.display = 'none';
-      iframe.src = 'about:blank';
-    };
-    const show = () => {
-      try { document.exitPointerLock?.(); } catch {}
-      loadVideo(evYtCurIdx);
-      overlay.style.display = 'flex';
-    };
-    nextBtn.onclick = () => { loadVideo(pickNextEvYtRandom()); };
+    nextBtn.onclick = () => state.loadVideo(pickNextEvYtRandom());
+    expandBtn.onclick = () => { state.expanded = !state.expanded; state.applyExpandedStyle(); };
     openTabBtn.onclick = () => window.open(EV5_YT_VIDEOS[evYtCurIdx].url, '_blank', 'noopener');
-    liveBtn.onclick = () => startEvYtLive();
-    closeBtn.onclick = hide;
-    overlay.addEventListener('click', (e) => { if (e.target === overlay) hide(); });
-    evYtModal = {
-      overlay,
-      show,
-      hide,
-      setStatus(msg) { statusBar.textContent = msg; },
-    };
-    return evYtModal;
+    closeBtn.onclick = () => state.stop();
+    host.addEventListener('click', (e) => { if (state.expanded && e.target === host) state.stop(); });
+    evYtInsert = state;
+    return evYtInsert;
   };
-  const openEvYtModal = () => { ensureEvYtModal()?.show(); };
-  const closeEvYtModal = () => { if (evYtModal) evYtModal.hide(); };
-  const isEvYtModalOpen = () => !!(evYtModal && evYtModal.overlay.style.display === 'flex');
+  const openEvYtModal = () => { ensureEvYtInsert()?.start(); };
+  const closeEvYtModal = () => { if (evYtInsert) evYtInsert.stop(); };
+  const isEvYtModalOpen = () => !!(evYtInsert && evYtInsert.active);
 
   // =========================================================================
   // 5) ダイニングテーブル (2倍サイズ・椅子内向き修正 / 青丸は2卓連結の長方形＋6脚)
@@ -2329,29 +2336,22 @@ export function buildFloor5(ctx) {
   addBox(220, 140, 4, -2550, 920, Z0 + 9, new THREE.MeshStandardMaterial({ color: 0x222933, roughness: 0.9 }));
   addBox(220, 140, 4, -3150, 1040, Z0 + 9, new THREE.MeshStandardMaterial({ color: 0x222933, roughness: 0.9 }));
   addBox(48, 220, 90, -3520, 860, Z0 + 45, blackMetalMat);
-  // 5F トレーニングルーム西壁サイネージ (YouTube: https://youtu.be/VqhG-txgk4U)
+  // 5F トレーニングルーム西壁サイネージ (YouTube: https://youtu.be/VqhG-txgk4U / 高め配置 Z0+285・自発光・サイネージ内再生)
   const YT5F_ID = 'VqhG-txgk4U';
   const YT5F_WATCH_URL = 'https://youtu.be/VqhG-txgk4U?si=4zN3Z8bL-l6g3K91';
-  const YT5F_EMBED_URL = `https://www.youtube.com/embed/${YT5F_ID}?autoplay=1&rel=0`;
-  addBox(10, 266, 162, -3548, 1140, Z0 + 185, blackMetalMat);
+  const YT5F_EMBED_URL = `https://www.youtube.com/embed/${YT5F_ID}?autoplay=1&playsinline=1&rel=0`;
+  const yt5X = -3541.5, yt5Y = 1140, yt5Z = Z0 + 285, yt5W = 252, yt5H = 146;
+  addBox(10, 266, 162, -3548, yt5Y, yt5Z, blackMetalMat);
   const ytTvCv = document.createElement('canvas');
-  ytTvCv.width = 640;
-  ytTvCv.height = 360;
+  ytTvCv.width = 960;
+  ytTvCv.height = 540;
   const ytTvCtx = ytTvCv.getContext('2d');
   const ytTvTex = new THREE.CanvasTexture(ytTvCv);
   ytTvTex.colorSpace = THREE.SRGBColorSpace;
-  const ytTvCanvasMat = new THREE.MeshStandardMaterial({
-    map: ytTvTex,
-    emissive: 0xffffff,
-    emissiveMap: ytTvTex,
-    emissiveIntensity: 0.72,
-    roughness: 0.18,
-    metalness: 0.08,
-    side: THREE.DoubleSide,
-  });
-  const ytTvScreen = new THREE.Mesh(new THREE.PlaneGeometry(252, 146), ytTvCanvasMat);
+  const ytTvCanvasMat = new THREE.MeshBasicMaterial({ map: ytTvTex, side: THREE.DoubleSide });
+  const ytTvScreen = new THREE.Mesh(new THREE.PlaneGeometry(yt5W, yt5H), ytTvCanvasMat);
   ytTvScreen.rotation.set(Math.PI / 2, -Math.PI / 2, 0);
-  ytTvScreen.position.set(-3542.4, 1140, Z0 + 185);
+  ytTvScreen.position.set(yt5X, yt5Y, yt5Z);
   ytTvScreen.userData.f5YoutubeSignage = true;
   world.add(ytTvScreen);
   pickables.push(ytTvScreen);
@@ -2359,166 +2359,184 @@ export function buildFloor5(ctx) {
   const drawYtSignageCard = (thumbImg = null) => {
     const q = ytTvCtx, cw = ytTvCv.width, ch = ytTvCv.height;
     const bg = q.createLinearGradient(0, 0, cw, ch);
-    bg.addColorStop(0, '#0f1117');
-    bg.addColorStop(1, '#1f1620');
+    bg.addColorStop(0, '#141824');
+    bg.addColorStop(1, '#221a28');
     q.fillStyle = bg;
     q.fillRect(0, 0, cw, ch);
     if (thumbImg && thumbImg.naturalWidth > 0) {
-      const iw = thumbImg.naturalWidth, ih = thumbImg.naturalHeight;
-      const sc = Math.max(cw / iw, ch / ih);
-      const dw = iw * sc, dh = ih * sc;
-      q.drawImage(thumbImg, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
-      q.fillStyle = 'rgba(0,0,0,0.28)';
+      q.drawImage(thumbImg, 0, 0, cw, ch);
+      q.fillStyle = 'rgba(0,0,0,0.18)';
       q.fillRect(0, 0, cw, ch);
     } else {
-      q.strokeStyle = 'rgba(239,68,68,0.25)';
-      q.lineWidth = 2;
-      for (let i = 0; i < cw; i += 40) {
+      q.strokeStyle = 'rgba(239,68,68,0.28)';
+      q.lineWidth = 3;
+      for (let i = 0; i < cw; i += 60) {
         q.beginPath(); q.moveTo(i, 0); q.lineTo(i, ch); q.stroke();
       }
     }
     // 中央 YouTube 再生ボタン
-    q.fillStyle = 'rgba(255,0,0,0.92)';
-    const bw = 112, bh = 76, bx = (cw - bw) / 2, by = (ch - bh) / 2 - 8;
+    q.fillStyle = 'rgba(255,0,0,0.94)';
+    const bw = 156, bh = 104, bx = (cw - bw) / 2, by = (ch - bh) / 2 - 8;
     q.beginPath();
-    q.roundRect ? q.roundRect(bx, by, bw, bh, 18) : q.rect(bx, by, bw, bh);
+    q.roundRect ? q.roundRect(bx, by, bw, bh, 24) : q.rect(bx, by, bw, bh);
     q.fill();
     q.fillStyle = '#ffffff';
     q.beginPath();
-    q.moveTo(cw / 2 - 14, by + 18);
-    q.lineTo(cw / 2 - 14, by + bh - 18);
-    q.lineTo(cw / 2 + 24, by + bh / 2);
+    q.moveTo(cw / 2 - 20, by + 24);
+    q.lineTo(cw / 2 - 20, by + bh - 24);
+    q.lineTo(cw / 2 + 34, by + bh / 2);
     q.closePath();
     q.fill();
 
     // 上下オーバーレイバー
-    q.fillStyle = 'rgba(15,23,42,0.78)';
-    q.fillRect(0, 0, cw, 44);
+    q.fillStyle = 'rgba(15,23,42,0.82)';
+    q.fillRect(0, 0, cw, 62);
     q.fillStyle = '#ff2b2b';
-    q.fillRect(18, 12, 28, 20);
+    q.fillRect(24, 17, 40, 28);
     q.fillStyle = '#ffffff';
-    q.font = 'bold 17px "Hiragino Sans","Yu Gothic",sans-serif';
+    q.font = 'bold 26px "Hiragino Sans","Yu Gothic",sans-serif';
     q.textAlign = 'left';
-    q.fillText('YouTube  トレーニングルーム サイネージ', 56, 28);
+    q.fillText('YouTube  大王製作所「新社屋案内」', 78, 41);
 
-    q.fillStyle = 'rgba(15,23,42,0.84)';
-    q.fillRect(0, ch - 46, cw, 46);
+    q.fillStyle = 'rgba(15,23,42,0.86)';
+    q.fillRect(0, ch - 64, cw, 64);
     q.fillStyle = '#f8fafc';
-    q.font = 'bold 19px "Hiragino Sans","Yu Gothic",sans-serif';
+    q.font = 'bold 28px "Hiragino Sans","Yu Gothic",sans-serif';
     q.textAlign = 'center';
-    q.fillText('▶ タップ / クリックで YouTube を再生', cw / 2, ch - 16);
+    q.fillText('▶ タップ / クリックでサイネージ内で再生', cw / 2, ch - 22);
     ytTvTex.needsUpdate = true;
   };
   drawYtSignageCard(null);
   if (typeof Image !== 'undefined') {
     const tImg = new Image();
     tImg.crossOrigin = 'anonymous';
+    let triedPub = false;
     tImg.onload = () => drawYtSignageCard(tImg);
-    tImg.src = `https://i.ytimg.com/vi/${YT5F_ID}/hqdefault.jpg`;
+    tImg.onerror = () => {
+      if (!triedPub) {
+        triedPub = true;
+        tImg.src = `public/assets/signage_5f/yt_${YT5F_ID}.jpg`;
+      }
+    };
+    tImg.src = `assets/signage_5f/yt_${YT5F_ID}.jpg`;
   }
 
-  let ytModal = null;
-  let ytLiveStream = null;
-  let ytLiveVideo = null;
-  let ytLiveMat = null;
-  const stopYtLive = () => {
-    if (ytLiveStream) { try { ytLiveStream.getTracks().forEach((tr) => tr.stop()); } catch {} ytLiveStream = null; }
-    if (ytLiveVideo) { try { ytLiveVideo.pause(); ytLiveVideo.srcObject = null; } catch {} ytLiveVideo = null; }
-    if (ytLiveMat) { try { ytLiveMat.map?.dispose?.(); ytLiveMat.dispose(); } catch {} ytLiveMat = null; }
-    ytTvScreen.material = ytTvCanvasMat;
-  };
-  const startYtLive = async () => {
-    if (!navigator.mediaDevices?.getDisplayMedia) {
-      if (ytModal) ytModal.setStatus('このブラウザでは3Dライブ投影に非対応です。上の動画または「YouTubeで開く ↗」でご覧ください。');
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: 'always' }, audio: false });
-      stopYtLive();
-      ytLiveStream = stream;
-      const v = document.createElement('video');
-      v.srcObject = stream;
-      v.muted = true;
-      v.playsInline = true;
-      await v.play();
-      ytLiveVideo = v;
-      const vTex = new THREE.VideoTexture(v);
-      vTex.colorSpace = THREE.SRGBColorSpace;
-      ytLiveMat = new THREE.MeshBasicMaterial({ map: vTex, side: THREE.DoubleSide });
-      ytTvScreen.material = ytLiveMat;
-      stream.getVideoTracks()[0]?.addEventListener('ended', stopYtLive);
-      if (ytModal) { ytModal.setStatus('トレーニングルームの3Dサイネージへライブ投影中です！'); ytModal.hide(); }
-    } catch {
-      if (ytModal) ytModal.setStatus('ライブ投影がキャンセルされました。');
-    }
-  };
-  const ensureYtModal = () => {
-    if (ytModal || typeof document === 'undefined') return ytModal;
-    const overlay = document.createElement('div');
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:26;display:none;align-items:center;justify-content:center;background:rgba(6,10,20,0.88);backdrop-filter:blur(6px);padding:14px;';
-    const box = document.createElement('div');
-    box.style.cssText = 'width:min(1040px,96vw);height:min(680px,90vh);display:flex;flex-direction:column;background:#0b1220;border:1px solid rgba(239,68,68,0.5);border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.65);color:#f1f5f9;font-family:system-ui,-apple-system,sans-serif;';
-    const hdr = document.createElement('div');
-    hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#18121a;border-bottom:1px solid rgba(148,163,184,0.22);flex-wrap:wrap;';
-    const title = document.createElement('div');
-    title.style.cssText = 'font-weight:700;font-size:15px;color:#f87171;';
-    title.textContent = '▶ YouTube サイネージ (5F トレーニングルーム)';
-    const btns = document.createElement('div');
-    btns.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
-    const mkBtn = (label, bg) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = label;
-      b.style.cssText = `cursor:pointer;border:none;border-radius:8px;padding:7px 12px;font-weight:700;font-size:13px;color:#fff;background:${bg};`;
-      return b;
-    };
-    const openTabBtn = mkBtn('YouTubeで開く ↗', '#dc2626');
-    openTabBtn.onclick = () => window.open(YT5F_WATCH_URL, '_blank', 'noopener');
-    const liveBtn = mkBtn('📺 3Dサイネージにライブ投影', '#16a34a');
-    liveBtn.onclick = () => startYtLive();
-    const closeBtn = mkBtn('閉じる (Esc)', '#475569');
-    btns.append(openTabBtn, liveBtn, closeBtn);
-    hdr.append(title, btns);
-
-    const statusBar = document.createElement('div');
-    statusBar.style.cssText = 'padding:6px 14px;font-size:12px;color:#cbd5e1;background:#0f172a;border-bottom:1px solid rgba(148,163,184,0.16);';
-    statusBar.textContent = '再生されない場合は「YouTubeで開く ↗」を押してください。';
-
-    const frameWrap = document.createElement('div');
-    frameWrap.style.cssText = 'flex:1;position:relative;background:#000;';
+  // 5F トレーニングルーム YouTube サイネージ内 3D インサート再生コントローラ
+  const ytTvCornersGD = [
+    new THREE.Vector3(yt5X, yt5Y + yt5W / 2, yt5Z + yt5H / 2), // Top-Left
+    new THREE.Vector3(yt5X, yt5Y - yt5W / 2, yt5Z + yt5H / 2), // Top-Right
+    new THREE.Vector3(yt5X, yt5Y + yt5W / 2, yt5Z - yt5H / 2), // Bottom-Left
+    new THREE.Vector3(yt5X, yt5Y - yt5W / 2, yt5Z - yt5H / 2), // Bottom-Right
+  ];
+  const YT_VW = 960, YT_VH = 540;
+  let ytInsert = null;
+  const ensureYtInsert = () => {
+    if (ytInsert || typeof document === 'undefined') return ytInsert;
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;inset:0;z-index:22;pointer-events:none;display:none;overflow:hidden;';
+    const frameBox = document.createElement('div');
+    frameBox.style.cssText = `position:absolute;left:0;top:0;width:${YT_VW}px;height:${YT_VH}px;transform-origin:0 0;background:#000;pointer-events:auto;box-shadow:0 0 24px rgba(0,0,0,0.65);border:2px solid rgba(239,68,68,0.65);overflow:hidden;`;
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'width:100%;height:100%;border:none;display:block;background:#000;';
     iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen');
     iframe.setAttribute('allowfullscreen', 'true');
     iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-    frameWrap.appendChild(iframe);
+    frameBox.appendChild(iframe);
 
-    box.append(hdr, statusBar, frameWrap);
-    overlay.appendChild(box);
-    document.body.appendChild(overlay);
+    const bar = document.createElement('div');
+    bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(11,18,32,0.92);border:1px solid rgba(239,68,68,0.5);box-shadow:0 10px 30px rgba(0,0,0,0.55);pointer-events:auto;color:#f8fafc;font:700 13px system-ui,-apple-system,sans-serif;flex-wrap:wrap;justify-content:center;max-width:94vw;';
+    const lbl = document.createElement('span');
+    lbl.textContent = '▶ 大王製作所「新社屋案内」（サイネージ内で再生中）';
+    lbl.style.color = '#fca5a5';
+    const mkBtn = (text, bg) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      b.style.cssText = `cursor:pointer;border:none;border-radius:999px;padding:6px 12px;font:700 12px system-ui,sans-serif;color:#fff;background:${bg};`;
+      return b;
+    };
+    const expandBtn = mkBtn('拡大表示', '#2563eb');
+    const openTabBtn = mkBtn('YouTubeで開く ↗', '#dc2626');
+    const closeBtn = mkBtn('終了 (Esc)', '#475569');
+    bar.append(lbl, expandBtn, openTabBtn, closeBtn);
+    host.append(frameBox, bar);
+    document.body.appendChild(host);
 
-    const hide = () => {
-      overlay.style.display = 'none';
-      iframe.src = 'about:blank';
+    const state = {
+      active: false,
+      expanded: false,
+      applyExpandedStyle() {
+        if (state.expanded) {
+          host.style.background = 'rgba(6,10,20,0.82)';
+          host.style.pointerEvents = 'auto';
+          frameBox.style.left = '50%';
+          frameBox.style.top = '48%';
+          frameBox.style.width = 'min(960px,94vw)';
+          frameBox.style.height = 'min(560px,76vh)';
+          frameBox.style.transform = 'translate(-50%,-50%)';
+          frameBox.style.borderRadius = '12px';
+          frameBox.style.visibility = 'visible';
+          expandBtn.textContent = 'サイネージ表示へ戻す';
+        } else {
+          host.style.background = 'transparent';
+          host.style.pointerEvents = 'none';
+          frameBox.style.left = '0';
+          frameBox.style.top = '0';
+          frameBox.style.width = `${YT_VW}px`;
+          frameBox.style.height = `${YT_VH}px`;
+          frameBox.style.borderRadius = '0';
+          expandBtn.textContent = '拡大表示';
+        }
+      },
+      start() {
+        try { document.exitPointerLock?.(); } catch {}
+        if (!state.active) {
+          iframe.src = YT5F_EMBED_URL;
+          state.active = true;
+        }
+        state.expanded = false;
+        state.applyExpandedStyle();
+        host.style.display = 'block';
+      },
+      stop() {
+        state.active = false;
+        state.expanded = false;
+        host.style.display = 'none';
+        iframe.src = 'about:blank';
+      },
+      updateProjection(camera) {
+        if (!state.active || state.expanded || !camera) return;
+        world.updateMatrixWorld();
+        const vw = window.innerWidth || 1, vh = window.innerHeight || 1;
+        const camDist = Math.hypot(camera.position.x - (yt5X / 100), camera.position.z - (yt5Y / 100), camera.position.y - (yt5Z / 100));
+        if (camera.position.x <= yt5X / 100 + 0.05 || camDist > 14) {
+          frameBox.style.visibility = 'hidden';
+          return;
+        }
+        const pts = [];
+        for (let i = 0; i < 4; i++) {
+          gameTvTmpW.copy(ytTvCornersGD[i]).applyMatrix4(world.matrixWorld);
+          gameTvTmpC.copy(gameTvTmpW).applyMatrix4(camera.matrixWorldInverse);
+          if (gameTvTmpC.z >= -0.05) { frameBox.style.visibility = 'hidden'; return; }
+          gameTvTmpW.project(camera);
+          pts.push([(gameTvTmpW.x * 0.5 + 0.5) * vw, (-gameTvTmpW.y * 0.5 + 0.5) * vh]);
+        }
+        const m3d = computeMatrix3d(YT_VW, YT_VH, pts[0], pts[1], pts[2], pts[3]);
+        if (!m3d) { frameBox.style.visibility = 'hidden'; return; }
+        frameBox.style.visibility = 'visible';
+        frameBox.style.transform = m3d;
+      },
     };
-    const show = () => {
-      try { document.exitPointerLock?.(); } catch {}
-      iframe.src = YT5F_EMBED_URL;
-      overlay.style.display = 'flex';
-    };
-    closeBtn.onclick = hide;
-    overlay.addEventListener('click', (e) => { if (e.target === overlay) hide(); });
-    ytModal = {
-      overlay,
-      show,
-      hide,
-      setStatus(msg) { statusBar.textContent = msg; },
-    };
-    return ytModal;
+    expandBtn.onclick = () => { state.expanded = !state.expanded; state.applyExpandedStyle(); };
+    openTabBtn.onclick = () => window.open(YT5F_WATCH_URL, '_blank', 'noopener');
+    closeBtn.onclick = () => state.stop();
+    host.addEventListener('click', (e) => { if (state.expanded && e.target === host) state.stop(); });
+    ytInsert = state;
+    return ytInsert;
   };
-  const openYtModal = () => { ensureYtModal()?.show(); };
-  const closeYtModal = () => { if (ytModal) ytModal.hide(); };
-  const isYtModalOpen = () => !!(ytModal && ytModal.overlay.style.display === 'flex');
+  const openYtModal = () => { ensureYtInsert()?.start(); };
+  const closeYtModal = () => { if (ytInsert) ytInsert.stop(); };
+  const isYtModalOpen = () => !!(ytInsert && ytInsert.active);
 
   // =========================================================================
   // 7) 真っ直ぐ繋がる南テラス窓壁 (y=1220, x:-2220..200: トレーニングルーム〜太くした白壁カベ)
@@ -2781,7 +2799,13 @@ export function buildFloor5(ctx) {
       if (gameInsert && gameInsert.active) {
         gameInsert.updateProjection(camera);
       }
-      if (!evYtLiveMat && !isEvYtModalOpen()) {
+      if (ytInsert && ytInsert.active) {
+        ytInsert.updateProjection(camera);
+      }
+      if (evYtInsert && evYtInsert.active) {
+        evYtInsert.updateProjection(camera);
+      }
+      if (!isEvYtModalOpen()) {
         evYtTimer += dt;
         if (evYtTimer >= 9.0) {
           evYtTimer = 0;

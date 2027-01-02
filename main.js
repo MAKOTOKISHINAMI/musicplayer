@@ -11,7 +11,7 @@ import {
 } from './gd.js?v=45';
 import { createDrawers, createDoors, createElevator, drawerRuns } from './interact.js?v=49';
 import { buildProps, SOLID_PROP } from './props.js?v=45';
-import { buildFloor5 } from './floor5.js?v=24';
+import { buildFloor5 } from './floor5.js?v=25';
 
 const GROUND_1F = -490;
 const FLOOR_2F = 60;
@@ -7552,161 +7552,215 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
   }
 
   // 4F 会議室サイネージ → サイボウズログイン & 3Dサイネージライブ投影モーダル
+  // 4F サイボウズサイネージ: 画面共有ではなく 3D サイネージ画面上へ直接インサート表示 (matrix3d 射影)
+  // ※サイボウズ公式サーバーが X-Frame-Options: SAMEORIGIN を返すため、サイネージ枠内に専用ランチャーを表示し、ワンタップでサイボウズ公式画面を起動
   const CYBOZU_URL = 'https://daiomfg.cybozu.com/login?redirect=https%3A%2F%2Fdaiomfg%2Ecybozu%2Ecom%2Fo%2Fag%2Ecgi%3F';
-  const origCybMats = cybozuPickables.map((m) => m.material);
-  let cybStream = null;
-  let cybVideo = null;
-  let cybVideoTex = null;
-  let cybVideoMat = null;
-  let cybModal = null;
-
-  const stopCybozuProjection = () => {
-    if (cybStream) {
-      cybStream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
-      cybStream = null;
+  const CYBOZU_HOME_URL = 'https://daiomfg.cybozu.com/o/ag.cgi?';
+  const solveCybMatrix3d = (w, h, p0, p1, p2, p3) => {
+    const src = [[0, 0], [w, 0], [0, h], [w, h]];
+    const dst = [p0, p1, p2, p3];
+    const A = [], b = [];
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = src[i], [u, v] = dst[i];
+      A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
+      A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
     }
-    if (cybVideo) {
-      try { cybVideo.pause(); cybVideo.srcObject = null; } catch {}
-      cybVideo = null;
-    }
-    if (cybVideoTex) { try { cybVideoTex.dispose(); } catch {} cybVideoTex = null; }
-    if (cybVideoMat) { try { cybVideoMat.dispose(); } catch {} cybVideoMat = null; }
-    cybozuPickables.forEach((m, idx) => {
-      if (origCybMats[idx]) m.material = origCybMats[idx];
-    });
-    if (cybModal) cybModal.syncProjBtn();
-  };
-
-  const startCybozuProjection = async () => {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-      if (cybModal) cybModal.setStatus('お使いの端末（iPad等）ではブラウザの画面共有投影に対応していないため、上のボタンから別タブで開いてご利用ください。');
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: { cursor: 'always' },
-        audio: false,
-      });
-      stopCybozuProjection();
-      cybStream = stream;
-      const vid = document.createElement('video');
-      vid.srcObject = stream;
-      vid.muted = true;
-      vid.playsInline = true;
-      await vid.play();
-      cybVideo = vid;
-      const vTex = new THREE.VideoTexture(vid);
-      vTex.colorSpace = THREE.SRGBColorSpace;
-      vTex.minFilter = THREE.LinearFilter;
-      vTex.magFilter = THREE.LinearFilter;
-      cybVideoTex = vTex;
-      cybVideoMat = new THREE.MeshStandardMaterial({
-        map: vTex,
-        emissive: 0xffffff,
-        emissiveMap: vTex,
-        emissiveIntensity: 0.72,
-        roughness: 0.16,
-        metalness: 0.05,
-        side: THREE.DoubleSide,
-      });
-      cybozuPickables.forEach((m) => { m.material = cybVideoMat; });
-      stream.getVideoTracks().forEach((tr) => tr.addEventListener('ended', stopCybozuProjection));
-      if (cybModal) {
-        cybModal.syncProjBtn();
-        cybModal.setStatus('3Dサイネージへライブ投影中です！サイボウズのウィンドウを操作すると3D画面にもリアルタイム反映されます。');
-        cybModal.hide();
+    const n = 8;
+    for (let i = 0; i < n; i++) {
+      let maxR = i;
+      for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[maxR][i])) maxR = r;
+      [A[i], A[maxR]] = [A[maxR], A[i]];
+      [b[i], b[maxR]] = [b[maxR], b[i]];
+      const piv = A[i][i];
+      if (Math.abs(piv) < 1e-12) return null;
+      for (let r = i + 1; r < n; r++) {
+        const f = A[r][i] / piv;
+        for (let c = i; c < n; c++) A[r][c] -= f * A[i][c];
+        b[r] -= f * b[i];
       }
-    } catch {
-      if (cybModal) cybModal.setStatus('画面共有がキャンセルされました。サイボウズのタブを開いた状態で再度お試しください。');
     }
+    const sol = new Array(n).fill(0);
+    for (let i = n - 1; i >= 0; i--) {
+      let s = b[i];
+      for (let c = i + 1; c < n; c++) s -= A[i][c] * sol[c];
+      sol[i] = s / A[i][i];
+    }
+    const [a, b1, c, d, e, f, g1, h1] = sol;
+    return `matrix3d(${a},${d},0,${g1},${b1},${e},0,${h1},0,0,1,0,${c},${f},0,1)`;
   };
 
-  const ensureCybModal = () => {
-    if (cybModal) return cybModal;
-    const overlay = document.createElement('div');
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:56;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(10,14,20,0.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:auto;';
-    const card = document.createElement('div');
-    card.style.cssText = 'position:relative;width:min(94vw,520px);background:#fff;border-radius:20px;padding:26px 24px 22px;box-shadow:0 24px 64px rgba(0,0,0,0.45);display:flex;flex-direction:column;align-items:center;gap:12px;box-sizing:border-box;text-align:center;';
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button'; closeBtn.textContent = '×'; closeBtn.setAttribute('aria-label', '閉じる');
-    closeBtn.style.cssText = 'position:absolute;top:10px;right:12px;width:36px;height:36px;border:none;border-radius:50%;background:rgba(20,28,38,0.08);color:#1f2933;font-size:24px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;pointer-events:auto;';
-    const badge = document.createElement('div');
-    badge.textContent = 'CYBOZU OFFICE';
-    badge.style.cssText = 'font:700 12px/1 system-ui,sans-serif;letter-spacing:0.06em;padding:6px 14px;border-radius:999px;background:#005bac;color:#fff;';
-    const title = document.createElement('div');
-    title.textContent = '大王製作所 サイボウズ（4F サイネージ）';
-    title.style.cssText = 'font:700 18.5px/1.35 system-ui,-apple-system,sans-serif;color:#0f172a;';
-    const desc = document.createElement('div');
-    desc.innerHTML = 'サイボウズのセキュリティ仕様（外部サイト埋め込み禁止）により、3D画面内で直接ログイン入力することはできません。<br><b>① 下のボタンでサイボウズを開いてログイン</b> → <b>② ライブ投影</b> で、ログイン後の画面をそのまま3Dサイネージへ映しながら操作できます。';
-    desc.style.cssText = 'font:500 13px/1.6 system-ui,-apple-system,sans-serif;color:#475569;text-align:left;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px 14px;width:100%;box-sizing:border-box;';
+  const CYB_VW = 960, CYB_VH = 540;
+  const cybTmpW = new THREE.Vector3();
+  const cybTmpC = new THREE.Vector3();
+  let cybInsert = null;
+  let cybTargetCornersGD = null;
+  let cybTargetCenterGD = null;
 
-    const btnRow = document.createElement('div');
-    btnRow.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:center;gap:10px;width:100%;margin-top:2px;';
-    const link = document.createElement('a');
-    link.href = CYBOZU_URL;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.textContent = '① サイボウズを開いてログイン ↗';
-    link.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;padding:12px 22px;border-radius:999px;background:#0066cc;color:#fff;text-decoration:none;font:700 14px/1 system-ui,-apple-system,sans-serif;box-shadow:0 8px 20px rgba(0,102,204,0.28);pointer-events:auto;';
+  const setCybozuTargetFromMesh = (mesh) => {
+    const pos = mesh ? mesh.position : new THREE.Vector3(-863.2, -65, FL_TOP + 258);
+    const geomP = mesh && mesh.geometry && mesh.geometry.parameters;
+    const sw = (geomP && geomP.width) || 212;
+    const sh = (geomP && geomP.height) || 122;
+    // 東壁 x=-863.2 (西向き -X を東向き +X 視線で見る): 左=-Y, 右=+Y, 上=+Z, 下=-Z
+    cybTargetCenterGD = pos.clone();
+    cybTargetCornersGD = [
+      new THREE.Vector3(pos.x, pos.y - sw / 2, pos.z + sh / 2), // Top-Left
+      new THREE.Vector3(pos.x, pos.y + sw / 2, pos.z + sh / 2), // Top-Right
+      new THREE.Vector3(pos.x, pos.y - sw / 2, pos.z - sh / 2), // Bottom-Left
+      new THREE.Vector3(pos.x, pos.y + sw / 2, pos.z - sh / 2), // Bottom-Right
+    ];
+  };
 
-    const projBtn = document.createElement('button');
-    projBtn.type = 'button';
-    projBtn.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;padding:12px 20px;border:none;border-radius:999px;background:#0f766e;color:#fff;font:700 14px/1 system-ui,-apple-system,sans-serif;cursor:pointer;box-shadow:0 8px 20px rgba(15,118,110,0.25);pointer-events:auto;';
+  const openCybozuPopup = (url) => {
+    const w = Math.min(1120, Math.max(760, Math.round(window.innerWidth * 0.86)));
+    const h = Math.min(760, Math.max(540, Math.round(window.innerHeight * 0.86)));
+    const left = Math.round((window.screen.width - w) / 2);
+    const top = Math.round((window.screen.height - h) / 2);
+    window.open(url, 'daio_cybozu_office', `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`);
+  };
 
-    const statusEl = document.createElement('div');
-    statusEl.style.cssText = 'font:500 12.5px/1.5 system-ui,sans-serif;color:#0f766e;min-height:18px;';
+  const ensureCybInsert = () => {
+    if (cybInsert || typeof document === 'undefined') return cybInsert;
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;inset:0;z-index:24;pointer-events:none;display:none;overflow:hidden;';
 
-    const syncProjBtn = () => {
-      if (cybStream) {
-        projBtn.textContent = '■ 3Dサイネージへのライブ投影を停止';
-        projBtn.style.background = '#dc2626';
-      } else {
-        projBtn.textContent = '② ログイン後画面を3Dサイネージに映す（PC）';
-        projBtn.style.background = '#0f766e';
-      }
+    const frameBox = document.createElement('div');
+    frameBox.style.cssText = `position:absolute;left:0;top:0;width:${CYB_VW}px;height:${CYB_VH}px;transform-origin:0 0;background:linear-gradient(155deg,#f8fafc 0%,#e2ecf8 100%);pointer-events:auto;box-shadow:0 0 28px rgba(0,0,0,0.6);border:3px solid #005bac;overflow:hidden;display:flex;flex-direction:column;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;box-sizing:border-box;`;
+
+    const topBar = document.createElement('div');
+    topBar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:16px 24px;background:#005bac;color:#fff;';
+    topBar.innerHTML = '<div style="font-weight:800;font-size:24px;letter-spacing:0.03em;">Cybozu Office — 大王製作所 社内ポータル</div><div style="font-size:15px;opacity:0.9;">daiomfg.cybozu.com</div>';
+
+    const body = document.createElement('div');
+    body.style.cssText = 'flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px 36px;gap:18px;text-align:center;';
+
+    const notice = document.createElement('div');
+    notice.style.cssText = 'background:#ffffff;border:1px solid #cbd5e1;border-radius:14px;padding:14px 20px;font-size:16px;line-height:1.55;color:#334155;max-width:820px;box-shadow:0 4px 12px rgba(15,23,42,0.06);';
+    notice.innerHTML = '<b>サイネージ内クイックランチャー</b><br>サイボウズ側セキュリティ設定（<code>X-Frame-Options: SAMEORIGIN</code>）により外部サイト内への直接ログイン埋め込みが禁止されているため、下のボタンから専用ウィンドウで直接サイボウズを操作できます。';
+
+    const grid = document.createElement('div');
+    grid.style.cssText = 'display:grid;grid-template-columns:repeat(2,minmax(260px,1fr));gap:16px;width:100%;max-width:740px;';
+    const actions = [
+      { label: '🔐 サイボウズにログイン ↗', sub: '公式ログイン画面を開く', url: CYBOZU_URL, bg: '#005bac' },
+      { label: '📅 スケジュール・トップ ↗', sub: 'ログイン済みトップを開く', url: CYBOZU_HOME_URL, bg: '#0284c7' },
+      { label: '📋 掲示板・社内連絡 ↗', sub: '掲示板ページへ移動', url: `${CYBOZU_HOME_URL}page=BulletinIndex`, bg: '#0f766e' },
+      { label: '💬 メッセージ・通知 ↗', sub: 'メッセージ一覧を開く', url: `${CYBOZU_HOME_URL}page=MessageIndex`, bg: '#4f46e5' },
+    ];
+    for (const act of actions) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.style.cssText = `cursor:pointer;border:none;border-radius:14px;padding:18px 20px;background:${act.bg};color:#fff;text-align:left;box-shadow:0 8px 20px rgba(15,23,42,0.18);display:flex;flex-direction:column;gap:4px;`;
+      btn.innerHTML = `<span style="font-size:20px;font-weight:800;">${act.label}</span><span style="font-size:13px;opacity:0.88;">${act.sub}</span>`;
+      btn.onclick = (ev) => { ev.stopPropagation(); openCybozuPopup(act.url); };
+      grid.appendChild(btn);
+    }
+
+    body.append(notice, grid);
+    frameBox.append(topBar, body);
+
+    const bar = document.createElement('div');
+    bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(11,18,32,0.92);border:1px solid rgba(56,189,248,0.5);box-shadow:0 10px 30px rgba(0,0,0,0.55);pointer-events:auto;color:#f8fafc;font:700 13px system-ui,-apple-system,sans-serif;flex-wrap:wrap;justify-content:center;max-width:94vw;';
+    const lbl = document.createElement('span');
+    lbl.textContent = '💼 サイボウズ サイネージ操作中';
+    lbl.style.color = '#7dd3fc';
+    const mkBarBtn = (text, bg) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      b.style.cssText = `cursor:pointer;border:none;border-radius:999px;padding:6px 12px;font:700 12px system-ui,sans-serif;color:#fff;background:${bg};`;
+      return b;
     };
-    syncProjBtn();
+    const expandBtn = mkBarBtn('拡大表示', '#2563eb');
+    const loginBarBtn = mkBarBtn('ログインを開く ↗', '#0284c7');
+    const closeBtn = mkBarBtn('終了 (Esc)', '#475569');
+    bar.append(lbl, expandBtn, loginBarBtn, closeBtn);
+    host.append(frameBox, bar);
+    document.body.appendChild(host);
 
-    const stop = (ev) => ev.stopPropagation();
-    card.addEventListener('pointerdown', stop);
-    card.addEventListener('click', stop);
-    link.addEventListener('pointerdown', stop);
-    link.addEventListener('click', stop);
-    projBtn.addEventListener('pointerdown', stop);
-    projBtn.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      if (cybStream) stopCybozuProjection();
-      else startCybozuProjection();
-    });
-    const hide = () => { overlay.style.display = 'none'; };
-    closeBtn.addEventListener('pointerdown', stop);
-    closeBtn.addEventListener('click', (ev) => { ev.stopPropagation(); hide(); });
-    overlay.addEventListener('pointerdown', (ev) => { if (ev.target === overlay) ev.stopPropagation(); });
-    overlay.addEventListener('click', (ev) => { if (ev.target === overlay) { ev.stopPropagation(); hide(); } });
-    btnRow.append(link, projBtn);
-    card.append(closeBtn, badge, title, desc, btnRow, statusEl);
-    overlay.appendChild(card);
-    document.body.appendChild(overlay);
-    cybModal = {
-      overlay,
-      show: () => { syncProjBtn(); overlay.style.display = 'flex'; },
-      hide,
-      syncProjBtn,
-      setStatus: (msg) => { statusEl.textContent = msg; },
+    const state = {
+      active: false,
+      expanded: false,
+      applyExpandedStyle() {
+        if (state.expanded) {
+          host.style.background = 'rgba(6,10,20,0.82)';
+          host.style.pointerEvents = 'auto';
+          frameBox.style.left = '50%';
+          frameBox.style.top = '48%';
+          frameBox.style.width = 'min(900px,94vw)';
+          frameBox.style.height = 'min(520px,76vh)';
+          frameBox.style.transform = 'translate(-50%,-50%)';
+          frameBox.style.borderRadius = '16px';
+          frameBox.style.visibility = 'visible';
+          expandBtn.textContent = 'サイネージ表示へ戻す';
+        } else {
+          host.style.background = 'transparent';
+          host.style.pointerEvents = 'none';
+          frameBox.style.left = '0';
+          frameBox.style.top = '0';
+          frameBox.style.width = `${CYB_VW}px`;
+          frameBox.style.height = `${CYB_VH}px`;
+          frameBox.style.borderRadius = '0';
+          expandBtn.textContent = '拡大表示';
+        }
+      },
+      start(hitMesh) {
+        try { document.exitPointerLock?.(); } catch {}
+        setCybozuTargetFromMesh(hitMesh);
+        state.active = true;
+        state.expanded = false;
+        state.applyExpandedStyle();
+        host.style.display = 'block';
+      },
+      stop() {
+        state.active = false;
+        state.expanded = false;
+        host.style.display = 'none';
+      },
+      updateProjection(camera) {
+        if (!state.active || state.expanded || !camera || !cybTargetCornersGD || !cybTargetCenterGD) return;
+        world.updateMatrixWorld();
+        const vw = window.innerWidth || 1, vh = window.innerHeight || 1;
+        const camDist = Math.hypot(
+          camera.position.x - cybTargetCenterGD.x / 100,
+          camera.position.z - cybTargetCenterGD.y / 100,
+          camera.position.y - cybTargetCenterGD.z / 100
+        );
+        // 東壁(-863.2)の前(-X側)かつ 14m 以内のみ表示
+        if (camera.position.x >= cybTargetCenterGD.x / 100 - 0.05 || camDist > 14) {
+          frameBox.style.visibility = 'hidden';
+          return;
+        }
+        const pts = [];
+        for (let i = 0; i < 4; i++) {
+          cybTmpW.copy(cybTargetCornersGD[i]).applyMatrix4(world.matrixWorld);
+          cybTmpC.copy(cybTmpW).applyMatrix4(camera.matrixWorldInverse);
+          if (cybTmpC.z >= -0.05) { frameBox.style.visibility = 'hidden'; return; }
+          cybTmpW.project(camera);
+          pts.push([(cybTmpW.x * 0.5 + 0.5) * vw, (-cybTmpW.y * 0.5 + 0.5) * vh]);
+        }
+        const m3d = solveCybMatrix3d(CYB_VW, CYB_VH, pts[0], pts[1], pts[2], pts[3]);
+        if (!m3d) { frameBox.style.visibility = 'hidden'; return; }
+        frameBox.style.visibility = 'visible';
+        frameBox.style.transform = m3d;
+      },
     };
-    return cybModal;
+    expandBtn.onclick = () => { state.expanded = !state.expanded; state.applyExpandedStyle(); };
+    loginBarBtn.onclick = () => openCybozuPopup(CYBOZU_URL);
+    closeBtn.onclick = () => state.stop();
+    host.addEventListener('click', (e) => { if (state.expanded && e.target === host) state.stop(); });
+    cybInsert = state;
+    return cybInsert;
   };
-  const openCybozuModal = () => {
-    try { document.exitPointerLock?.(); } catch {}
-    ensureCybModal().show();
-  };
-  const closeCybozuModal = () => { if (cybModal) cybModal.hide(); };
-  const isCybozuModalOpen = () => !!(cybModal && cybModal.overlay.style.display === 'flex');
+  const openCybozuModal = (hitMesh) => { ensureCybInsert()?.start(hitMesh); };
+  const closeCybozuModal = () => { if (cybInsert) cybInsert.stop(); };
+  const isCybozuModalOpen = () => !!(cybInsert && cybInsert.active);
+  const updateCybozuOverlay = (_dt, camera) => { if (cybInsert && cybInsert.active) cybInsert.updateProjection(camera); };
 
   world.add(g);
   return {
     pickables: cybozuPickables,
     onHit: openCybozuModal,
+    update: updateCybozuOverlay,
     closeModal: closeCybozuModal,
     isModalOpen: isCybozuModalOpen,
   };
@@ -16597,6 +16651,7 @@ async function init() {
     doors.update(dt, P, elevator);
     balconyDoor.update(dt);
     floor5.update(dt, camera);
+    elevHall4F?.update?.(dt, camera);
     // 乗り場LED表示 & 呼び出しボタン発光更新
     const curCab = elevator.cab;
     const ledFloorNum = curCab.moving ? curCab.target + 1 : curCab.floorIdx + 1;
