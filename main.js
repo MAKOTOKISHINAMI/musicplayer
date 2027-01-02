@@ -6273,11 +6273,11 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
     return tex;
   };
 
-  // --- 1. 4F 深いブルー天井 (エレベーターホール〜室内全域、吹抜/階段/トイレ/南東三角ベランダは除外) ---
+  // --- 1. 4F 全域ブルー天井 (photo-2 / photo-3 準拠の少し濃いめブルー、吹抜/階段/トイレ/南東三角ベランダは除外) ---
   const blueCeilMat = new THREE.MeshStandardMaterial({
-    color: 0x0b2a4a,
-    emissive: 0x041224,
-    emissiveIntensity: 0.24,
+    color: 0x2a4a6a,
+    emissive: 0x223e5c,
+    emissiveIntensity: 0.72,
     roughness: 0.86,
     metalness: 0.02,
     side: THREE.DoubleSide,
@@ -6285,10 +6285,10 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -4,
   });
-  // エレベーターホール (x:-850..54, y:25..780) & 東オフィス (x:54..2270, y:-450..650) & 西北廊下 (x:-2875..-850, y:-175..760)
+  // エレベーターホール (x:-850..54, y:25..780) & 東オフィス (x:50..2270, y:-476..650) & 西廊下・ガラス会議室 (x:-2875..-850, y:-476..760)
   addBox(904, 755, 2.0, -398, 402.5, Z_CEIL, blueCeilMat);
-  addBox(2216, 1100, 2.0, 1162, 100, Z_CEIL, blueCeilMat);
-  addBox(2025, 935, 2.0, -1862.5, 292.5, Z_CEIL, blueCeilMat);
+  addBox(2220, 1126, 2.0, 1160, 87, Z_CEIL, blueCeilMat);
+  addBox(2025, 1236, 2.0, -1862.5, 142, Z_CEIL, blueCeilMat);
   // 4F 南側室内ポリゴン天井 (斜め壁 (-875,2740)->(200,1400) の内側のみ厳密カバーし三角ベランダへはみ出さない)
   {
     const sh = new THREE.Shape();
@@ -6493,17 +6493,24 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
     const whiteWallMat = new THREE.MeshStandardMaterial({ color: 0xeeefe9, roughness: 0.86, metalness: 0.02, side: THREE.DoubleSide });
     const baseTrimMat = new THREE.MeshStandardMaterial({ color: 0xe3e5e0, roughness: 0.65, metalness: 0.04, side: THREE.DoubleSide });
     const navyAccentTex = makeLocalTex(256, 256, (ctx, w, h) => {
-      ctx.fillStyle = '#11385e';
+      ctx.fillStyle = '#1f466b';
       ctx.fillRect(0, 0, w, h);
       for (let y = 0; y < h; y += 3) {
         const s = Math.sin(y * 0.25) * 0.5 + 0.5;
-        ctx.fillStyle = s > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.05)';
+        ctx.fillStyle = s > 0.5 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.05)';
         ctx.fillRect(0, y, w, 1.5);
       }
     });
     navyAccentTex.wrapS = navyAccentTex.wrapT = THREE.RepeatWrapping;
     navyAccentTex.repeat.set(4, 3);
-    const navyWallMat = new THREE.MeshStandardMaterial({ map: navyAccentTex, roughness: 0.82, metalness: 0.04, side: THREE.DoubleSide });
+    const navyWallMat = new THREE.MeshStandardMaterial({
+      map: navyAccentTex,
+      emissive: 0x163656,
+      emissiveIntensity: 0.45,
+      roughness: 0.80,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    });
     const walnutFrameMat = new THREE.MeshStandardMaterial({ color: 0x3b241c, roughness: 0.46, metalness: 0.08, side: THREE.DoubleSide });
     const aluFrameMat = new THREE.MeshStandardMaterial({ color: 0xd5dadf, roughness: 0.34, metalness: 0.55, side: THREE.DoubleSide });
     const doorFrameWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f3f2, roughness: 0.42, metalness: 0.14, side: THREE.DoubleSide });
@@ -6522,10 +6529,13 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
     const mrW = mrX1 - mrX0, mrD = mrY1 - mrY0;
     const mrCx = (mrX0 + mrX1) / 2, mrCy = (mrY0 + mrY1) / 2;
 
-    // 北壁 (濃ネイビーアクセント壁) + 北東角ネイビー柱 + 白巾木
+    // 北壁 (濃いめブルーアクセント壁: 4Fガラス会議室 x=-2400..-850 & 4F東オフィス北壁 x=50..2178 / photo-1・photo-2 準拠)
     addBox(mrW - 14, 2.6, lwH, mrCx, mrY0 + 1.5, lwCz, navyWallMat);
     addBox(mrW - 14, 3.6, 12, mrCx, mrY0 + 2.8, FL_TOP + 6, baseTrimMat);
     addSolidBox(mrX0, mrX1, mrY0 - 6, mrY0 + 6);
+    // 4F 東オフィス北壁 (x=50..2178, 内面 y=-472.5) 濃いめブルー全面仕上げ
+    addBox(2128, 3.0, lwH, (50 + 2178) / 2, -472.5, lwCz, navyWallMat);
+    addBox(2128, 4.0, 12, (50 + 2178) / 2, -471.5, FL_TOP + 6, baseTrimMat);
     addBox(38, 38, lwH, mrX1 - 26, mrY0 + 21, lwCz, navyWallMat);
     addBox(40, 40, 12, mrX1 - 26, mrY0 + 21, FL_TOP + 6, baseTrimMat);
 
@@ -7052,7 +7062,7 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
     // --- 6. 4F 東オフィス西側の造り付け収納棚 & 濃茶4枚折戸風両開きドア (x=-75..50, y=-450..-75 / photo-1.jpg 再現) ---
     {
       const clX0 = -74, clX1 = 50;            // エレベーター昇降路東壁(-75)〜東ガラス壁ライン(50)の奥行き124
-      const clY0 = -450, clY1 = -75;          // 北壁(-450)〜エレベーター前壁(-75)
+      const clY0 = -475, clY1 = -75;          // 北壁(-475)〜エレベーター前壁(-75)
       const clDY0 = -418, clDY1 = -108;       // 扉開口幅 310 (両端に白袖壁32/33)
       const clDTop = Z0 + 382;                // 扉高さ 382 (上部は白垂れ壁)
       const clW = clX1 - clX0;
@@ -10769,7 +10779,7 @@ async function init() {
     } else if (is3FCeilBack) {
       color.setHex(0xebeae4);
     } else if (is4FCeilBack) {
-      color.setHex(0x0c2c4c);
+      color.setHex(0x2a4a6a);
     } else if (!map && isFloor && inst.name === '屋根') {
       if (inst.z >= 500) color.setHex(inst.z >= 1500 ? 0x2f435a : inst.z >= 1000 ? 0x3b5848 : 0x2e3034);
       else color.setHex(0x8a8f94);
@@ -10785,8 +10795,8 @@ async function init() {
     };
     if (map) opts.map = map;
     if (is4FCeilBack) {
-      opts.emissive = new THREE.Color(0x041224);
-      opts.emissiveIntensity = 0.25;
+      opts.emissive = new THREE.Color(0x223e5c);
+      opts.emissiveIntensity = 0.72;
     }
     if (isGlass) {
       opts.transparent = true;
