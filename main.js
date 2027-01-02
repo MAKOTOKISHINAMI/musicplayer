@@ -5711,6 +5711,7 @@ function build3FElevatorHallDetails(world, getTex, solids, doorDefs) {
 /* ------------------------------------------------------------------ 4F エレベーターホール & 全面青天井・青パッチワークソファ (添付写真再現) */
 function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
   const g = new THREE.Group();
+  const cybozuPickables = [];
   const Z0 = 1010;
   const FL_TOP = 1011.2;
   const Z_CEIL = 1497.2;
@@ -6021,12 +6022,128 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
       }
     }
 
-    // 東壁: 2連大型壁掛けモニター + 中央ガラス棚(カメラ＆青いデジタル時計) + 黒キャスターAVラック＋モニター (photo-1再現)
+    // 東壁: 2連大型壁掛けモニター (サイボウズ Office ログインサイネージ: タップ/クリックでログインリンクを開く) + 中央ガラス棚 + AVラック
+    const CYBOZU_LOGIN_URL = 'https://daiomfg.cybozu.com/login?redirect=https%3A%2F%2Fdaiomfg%2Ecybozu%2Ecom%2Fo%2Fag%2Ecgi%3F';
+    const cybozuLeftTex = makeLocalTex(1024, 576, (ctx, w, h) => {
+      const bg = ctx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#eef5fc');
+      bg.addColorStop(1, '#dce9f7');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+      // サイボウズ上部ヘッダー
+      ctx.fillStyle = '#005bac';
+      ctx.fillRect(0, 0, w, 78);
+      ctx.fillStyle = '#25a7e0';
+      ctx.fillRect(0, 74, w, 4);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 30px system-ui, -apple-system, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Cybozu  大王製作所 社内ポータル', 34, 39);
+      ctx.textAlign = 'right';
+      ctx.font = '600 20px monospace';
+      ctx.fillStyle = '#cfe7ff';
+      ctx.fillText('daiomfg.cybozu.com', w - 30, 39);
+      ctx.textAlign = 'left';
+      // 中央ログインカード風UI
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.roundRect(192, 114, 640, 396, 20); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,91,172,0.18)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = '#005bac';
+      ctx.font = 'bold 32px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('サイボウズ ログイン', w / 2, 168);
+      // 入力欄風ボックス
+      ctx.fillStyle = '#f3f6fa';
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(262, 210, 500, 56, 10); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(262, 282, 500, 56, 10); ctx.fill(); ctx.stroke();
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 22px system-ui, sans-serif';
+      ctx.fillText('ログイン名', 284, 238);
+      ctx.fillText('パスワード  ••••••••', 284, 310);
+      // ログインボタン
+      ctx.fillStyle = '#0073cc';
+      ctx.beginPath(); ctx.roundRect(312, 366, 400, 66, 33); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('タップしてログイン画面へ ↗', w / 2, 399);
+      ctx.fillStyle = '#475569';
+      ctx.font = '600 19px system-ui, sans-serif';
+      ctx.fillText('公式ログインページ（daiomfg.cybozu.com）を別タブで開きます', w / 2, 472);
+      ctx.textAlign = 'left';
+    });
+    const cybozuRightTex = makeLocalTex(1024, 576, (ctx, w, h) => {
+      ctx.fillStyle = '#f4f7fb';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#005bac';
+      ctx.fillRect(0, 0, w, 78);
+      ctx.fillStyle = '#25a7e0';
+      ctx.fillRect(0, 74, w, 4);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('サイボウズ Office  スケジュール・掲示板', 34, 39);
+      // スケジュールカード群
+      const cards = [
+        ['スケジュール', '#0284c7', ['10:00  営業部 週次ミーティング（4F会議室）', '13:30  OEM 新商品デザイン打合せ', '16:00  工場生産スケジュール確認']],
+        ['社内掲示板・連絡', '#0f766e', ['・ショールーム展示サンプル更新のお知らせ', '・展示会出展準備のご案内', '・詳細はログインしてご確認ください']],
+      ];
+      cards.forEach(([hd, col, lines], idx) => {
+        const y0 = 104 + idx * 196;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.roundRect(38, y0, w - 76, 174, 14); ctx.fill();
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.roundRect(38, y0, 12, 174, 6); ctx.fill();
+        ctx.font = 'bold 24px system-ui, sans-serif';
+        ctx.fillText(hd, 72, y0 + 34);
+        ctx.fillStyle = '#334155';
+        ctx.font = '500 22px system-ui, sans-serif';
+        lines.forEach((ln, li) => ctx.fillText(ln, 72, y0 + 76 + li * 34));
+      });
+      ctx.fillStyle = '#dbeafe';
+      ctx.fillRect(0, h - 52, w, 52);
+      ctx.fillStyle = '#1e40af';
+      ctx.font = 'bold 21px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('クリック / タップでサイボウズ（daiomfg.cybozu.com）へログイン ↗', w / 2, h - 26);
+      ctx.textAlign = 'left';
+    });
     const tvMat = new THREE.MeshStandardMaterial({ color: 0x101318, roughness: 0.14, metalness: 0.38, side: THREE.DoubleSide });
+    const cybozuLeftMat = new THREE.MeshStandardMaterial({
+      map: cybozuLeftTex,
+      emissive: 0xffffff,
+      emissiveMap: cybozuLeftTex,
+      emissiveIntensity: 0.56,
+      roughness: 0.2,
+      metalness: 0.08,
+      side: THREE.DoubleSide,
+    });
+    const cybozuRightMat = new THREE.MeshStandardMaterial({
+      map: cybozuRightTex,
+      emissive: 0xffffff,
+      emissiveMap: cybozuRightTex,
+      emissiveIntensity: 0.56,
+      roughness: 0.2,
+      metalness: 0.08,
+      side: THREE.DoubleSide,
+    });
     const tvZ = FL_TOP + 258, tvW = 222, tvH = 132, tvGap = 8;
-    for (const tvY of [mrCy - (tvW + tvGap) / 2, mrCy + (tvW + tvGap) / 2]) {
+    for (const [tvY, scrMat] of [
+      [mrCy - (tvW + tvGap) / 2, cybozuLeftMat],
+      [mrCy + (tvW + tvGap) / 2, cybozuRightMat],
+    ]) {
       addBox(5.5, tvW, tvH, mrX1 - 10, tvY, tvZ, bezel4Mat);
-      addBox(6.2, tvW - 10, tvH - 10, mrX1 - 10.6, tvY, tvZ, tvMat);
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(tvW - 10, tvH - 10), scrMat);
+      scr.rotation.set(Math.PI / 2, Math.PI / 2, 0);
+      scr.position.set(mrX1 - 13.2, tvY, tvZ);
+      scr.userData.cybozuUrl = CYBOZU_LOGIN_URL;
+      g.add(scr);
+      cybozuPickables.push(scr);
     }
     const shGlassMat = new THREE.MeshStandardMaterial({ color: 0xcbe4e8, transparent: true, opacity: 0.44, roughness: 0.1, metalness: 0.3, side: THREE.DoubleSide });
     const clockMat = new THREE.MeshBasicMaterial({ color: 0x4db8ff });
@@ -6039,7 +6156,7 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
     addBox(12, 34, 14, mrX1 - 20, mrCy, FL_TOP + 152, bezel4Mat);
     addBox(12.6, 26, 8, mrX1 - 20.6, mrCy, FL_TOP + 152, clockMat);
 
-    // 黒キャスターAVラック + 卓上モニター (東壁南寄り y=168, photo-1右奥再現)
+    // 黒キャスターAVラック + 卓上モニター (東壁南寄り y=168, クリックでサイボウズログイン可)
     const rkX = mrX1 - 44, rkY = 168, rkW = 64, rkD = 92, rkH = 96;
     const rackMat = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.48, metalness: 0.45 });
     const rackGearMat = new THREE.MeshStandardMaterial({ color: 0x2a2f38, roughness: 0.4, metalness: 0.55 });
@@ -6054,16 +6171,27 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
         g.add(wheel);
       }
     }
-    // ラック上の黒デスクトップモニター
+    // ラック上のデスクトップモニター (サイボウズ画面表示・クリック可能)
     addBox(6, 18, 28, rkX + 4, rkY, FL_TOP + 122, rackMat);
     addBox(22, 38, 3, rkX + 2, rkY, FL_TOP + 110, rackMat);
     addBox(5, 92, 54, rkX - 2, rkY, FL_TOP + 152, bezel4Mat);
-    addBox(5.6, 86, 48, rkX - 2.6, rkY, FL_TOP + 152, tvMat);
+    const rkScr = new THREE.Mesh(new THREE.PlaneGeometry(86, 48), cybozuLeftMat);
+    rkScr.rotation.set(Math.PI / 2, Math.PI / 2, 0);
+    rkScr.position.set(rkX - 5.0, rkY, FL_TOP + 152);
+    rkScr.userData.cybozuUrl = CYBOZU_LOGIN_URL;
+    g.add(rkScr);
+    cybozuPickables.push(rkScr);
     addSolidBox(rkX - rkW / 2 - 4, mrX1, rkY - rkD / 2 - 4, rkY + rkD / 2 + 4, Z0, FL_TOP + 185);
+    void tvMat;
 
-    // 南側ガラス仕切り壁 (y=320: 西入口濃茶扉 + 白ピアー + 大型クリアガラス壁 + 東白袖壁 / photo-1・photo-2再現)
-    const mrDoorX0 = -2400, mrDoorX1 = -2242, mrDoorTop = FL_TOP + 346;
-    const mrWinX0 = -2148, mrWinX1 = -960, mrWinZ0 = FL_TOP + 12, mrWinZ1 = FL_TOP + 380;
+    // 南側ガラス仕切り壁 (y=320: 西白壁 → 右寄せした濃茶入口扉 → 左ガラス1枚目跡を白壁化 → 中央2連クリアガラス → 右ガラス4枚目跡を白壁化)
+    const mrDoorX0 = -2280, mrDoorX1 = -2120, mrDoorTop = FL_TOP + 346;
+    const mrWinX0 = -1850, mrWinX1 = -1255, mrWinZ0 = FL_TOP + 12, mrWinZ1 = FL_TOP + 380;
+    // 西端白壁 (-2400..-2280: ドアを右へずらした左側の袖壁)
+    addBox(mrDoorX0 - mrX0, 14, lwH, (mrX0 + mrDoorX0) / 2, mrY1, lwCz, whiteWallMat);
+    addBox(mrDoorX0 - mrX0, 16.5, 12, (mrX0 + mrDoorX0) / 2, mrY1, FL_TOP + 6, baseTrimMat);
+    addSolidBox(mrX0, mrDoorX0, mrY1 - 8, mrY1 + 8);
+    // 入口開口上壁 + 濃茶木目ドア枠 (-2280..-2120)
     addBox(mrDoorX1 - mrDoorX0, 14, Z_CEIL - mrDoorTop, (mrDoorX0 + mrDoorX1) / 2, mrY1, (mrDoorTop + Z_CEIL) / 2, whiteWallMat);
     addBox(12, 22, mrDoorTop - Z0, mrDoorX0 + 6, mrY1, (Z0 + mrDoorTop) / 2, walnutFrameMat);
     addBox(12, 22, mrDoorTop - Z0, mrDoorX1 - 6, mrY1, (Z0 + mrDoorTop) / 2, walnutFrameMat);
@@ -6099,23 +6227,23 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
         aabb: { minx: dIn0, maxx: dIn1, miny: mrY1 - 8, maxy: mrY1 + 8, z0: Z0, z1: mrDoorTop },
       });
     }
-    // 白壁ピアー (-2242..-2148)
+    // ドア右側の白壁 (-2120..-1850: 青×の左端ガラス1枚目を白壁で埋める)
     addBox(mrWinX0 - mrDoorX1, 14, lwH, (mrDoorX1 + mrWinX0) / 2, mrY1, lwCz, whiteWallMat);
     addBox(mrWinX0 - mrDoorX1, 16.5, 12, (mrDoorX1 + mrWinX0) / 2, mrY1, FL_TOP + 6, baseTrimMat);
     addSolidBox(mrDoorX1, mrWinX0, mrY1 - 8, mrY1 + 8);
-    // フルハイト大型クリアガラス仕切り壁 (-2148..-960、シルバーアルミ枠 / photo-1右・photo-2左再現)
+    // 中央2連クリアガラス仕切り壁 (-1850..-1255、シルバーアルミ枠)
     addBox(mrWinX1 - mrWinX0, 14, mrWinZ0 - Z0, (mrWinX0 + mrWinX1) / 2, mrY1, (Z0 + mrWinZ0) / 2, whiteWallMat);
     addBox(mrWinX1 - mrWinX0, 14, Z_CEIL - mrWinZ1, (mrWinX0 + mrWinX1) / 2, mrY1, (mrWinZ1 + Z_CEIL) / 2, whiteWallMat);
     addBox(mrWinX1 - mrWinX0, 18, 7.5, (mrWinX0 + mrWinX1) / 2, mrY1, mrWinZ0 + 3.75, aluFrameMat);
     addBox(mrWinX1 - mrWinX0, 18, 7.5, (mrWinX0 + mrWinX1) / 2, mrY1, mrWinZ1 - 3.75, aluFrameMat);
-    const bayN = 4, bayW = (mrWinX1 - mrWinX0) / bayN;
+    const bayN = 2, bayW = (mrWinX1 - mrWinX0) / bayN;
     for (let i = 0; i <= bayN; i++) {
       const px = mrWinX0 + i * bayW;
       addBox(i === 0 || i === bayN ? 8 : 6, 18, mrWinZ1 - mrWinZ0, px + (i === 0 ? 4 : i === bayN ? -4 : 0), mrY1, (mrWinZ0 + mrWinZ1) / 2, aluFrameMat);
     }
     addBox(mrWinX1 - mrWinX0 - 16, 2.2, mrWinZ1 - mrWinZ0 - 16, (mrWinX0 + mrWinX1) / 2, mrY1, (mrWinZ0 + mrWinZ1) / 2, meetingGlassMat);
     addSolidBox(mrWinX0, mrWinX1, mrY1 - 8, mrY1 + 8);
-    // 東端白コーナー壁 (-960..-850)
+    // 東端白壁 (-1255..-850: 青×の右端ガラス4枚目を白壁で埋める)
     addBox(mrX1 - mrWinX1, 14, lwH, (mrWinX1 + mrX1) / 2, mrY1, lwCz, whiteWallMat);
     addBox(mrX1 - mrWinX1, 16.5, 12, (mrWinX1 + mrX1) / 2, mrY1, FL_TOP + 6, baseTrimMat);
     addSolidBox(mrWinX1, mrX1, mrY1 - 8, mrY1 + 8);
@@ -6214,13 +6342,14 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
       addChair4F(tCx + 150, tCy + 146, -Math.PI / 2 - 0.12, 'lime');
     }
 
-    // 4F 廊下南側の連続白壁 (赤線: 西壁端 x=-2000 から東壁 x=100 まで y=650 面一で接続)
+    // 4F 廊下南側の連続白壁 (西壁端 x=-2000 から東壁 x=100 まで y=650 面一で接続)
     // ・手前側 (x=-1480..-1140): ガラス2枚両開きドア
-    // ・奥側右側 (x=-300..-120): ガラス1枚横スライドドア
+    // ・エレベーターホール南壁 (-1140..100): photo-2.jpg 準拠のフラット白壁
+    // ・東側 (x=120..300, y=650..800): ガラス1枚横スライドドア (東ガラス両開き扉の左側/奥側へ移設)
     const swY = 659, swT = 18;
     const swDZTop = Z0 + 362;
     const dblX0 = -1480, dblX1 = -1140;
-    const sldX0 = -300, sldX1 = -120;
+    const sldX0 = 120, sldX1 = 300;
     const addSouthWallSeg = (x0, x1) => {
       if (x1 <= x0 + 1) return;
       addBox(x1 - x0, swT, lwH, (x0 + x1) / 2, swY, lwCz, whiteWallMat);
@@ -6228,11 +6357,12 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
       addSolidBox(x0, x1, swY - swT / 2, swY + swT / 2);
     };
     addSouthWallSeg(-2000, dblX0);
-    addSouthWallSeg(dblX1, sldX0);
-    addSouthWallSeg(sldX1, 100);
-    // 両ドア上の白垂れ壁
+    addSouthWallSeg(dblX1, 100);
+    // 両開きドア上の白垂れ壁
     addBox(dblX1 - dblX0, swT, Z_CEIL - swDZTop, (dblX0 + dblX1) / 2, swY, (swDZTop + Z_CEIL) / 2, whiteWallMat);
-    addBox(sldX1 - sldX0, swT, Z_CEIL - swDZTop, (sldX0 + sldX1) / 2, swY, (swDZTop + Z_CEIL) / 2, whiteWallMat);
+
+    // 4F 南東側天井補完 (スライドドア奥 y=650..1400, x=200..1460 — 4F三角ベランダ y=1400..2614 の北側室内のみ)
+    addBox(1260, 750, 2.0, 830, 1025, Z_CEIL, blueCeilMat);
 
     const stainlessMat = new THREE.MeshStandardMaterial({ color: 0xd0d6dc, metalness: 0.88, roughness: 0.2, side: THREE.DoubleSide });
     const glassDoorPaneMat = new THREE.MeshPhysicalMaterial({
@@ -6285,23 +6415,25 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
       doorDefs.push({ group: gE, kind: 'swing', swingDir: -1, fixedSwing: 1, center: ctr, nrm, aabb });
     }
 
-    // 奥側右側: 濃茶細枠 + 上部ステンレススライドレール + ガラス1枚横スライドドア (タップ/クリックで左へスライド開閉)
-    addBox(6, swT + 5, swDZTop - Z0, sldX0 + 3, swY, (Z0 + swDZTop) / 2, walnutFrameMat);
-    addBox(6, swT + 5, swDZTop - Z0, sldX1 - 3, swY, (Z0 + swDZTop) / 2, walnutFrameMat);
-    addBox(sldX1 - sldX0, swT + 5, 6, (sldX0 + sldX1) / 2, swY, swDZTop - 3, walnutFrameMat);
-    // 左側スライド延長ステンレスレール (開扉時に扉を吊る上部ガイドレール)
-    addBox((sldX1 - sldX0) * 2.05, 8, 12, sldX0, swY - swT / 2 - 4, swDZTop - 8, stainlessMat);
+    // 東側 (x=120..300, y=650..800): 濃茶細枠 + 上部ステンレススライドレール + ガラス1枚横スライドドア (タップ/クリックで東側+Xへスライド開閉)
+    const sldWallY = 656;
+    // 開口見込み枠 (y=650..802 を綺麗に囲う)
+    addBox(6, 156, swDZTop - Z0, sldX0 + 3, 726, (Z0 + swDZTop) / 2, walnutFrameMat);
+    addBox(6, 156, swDZTop - Z0, sldX1 - 3, 726, (Z0 + swDZTop) / 2, walnutFrameMat);
+    addBox(sldX1 - sldX0, 156, 6, (sldX0 + sldX1) / 2, 726, swDZTop - 3, walnutFrameMat);
+    // 東(+X)側スライド延長ステンレスレール
+    addBox((sldX1 - sldX0) * 2.05, 8, 12, sldX1, sldWallY - 10, swDZTop - 8, stainlessMat);
     if (Array.isArray(doorDefs)) {
       const sW = (sldX1 - sldX0) - 8;
       const lZ0 = FL_TOP + 1, lZ1 = swDZTop - 6, lH = lZ1 - lZ0, lCz = (lZ0 + lZ1) / 2;
       const railH = 14;
       const sldGrp = new THREE.Group();
-      sldGrp.position.set((sldX0 + sldX1) / 2, swY - swT / 2 - 3.5, 0);
+      sldGrp.position.set((sldX0 + sldX1) / 2, sldWallY - 9.5, 0);
       const rT = new THREE.Mesh(new THREE.BoxGeometry(sW, 6.5, railH), stainlessMat); rT.position.set(0, 0, lZ1 - railH / 2);
       const rB = new THREE.Mesh(new THREE.BoxGeometry(sW, 6.5, railH), stainlessMat); rB.position.set(0, 0, lZ0 + railH / 2);
       const pane = new THREE.Mesh(new THREE.BoxGeometry(sW - 2, 2.4, lH - railH * 2 + 1), glassDoorPaneMat); pane.position.set(0, 0, lCz);
-      // 縦長ハンドル (右端寄り)
-      const hX = sW / 2 - 18, hBarH = 152, hBarCz = FL_TOP + 174;
+      // 縦長ハンドル (西端寄り = 開口手前側)
+      const hX = -sW / 2 + 18, hBarH = 152, hBarCz = FL_TOP + 174;
       for (const sY of [-1, 1]) {
         const bar = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, hBarH, 10), stainlessMat);
         bar.rotation.x = Math.PI / 2;
@@ -6318,9 +6450,9 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
         group: sldGrp,
         kind: 'slide',
         axis: 'x',
-        dir: -1,
+        dir: 1,
         len: sW - 14,
-        aabb: { minx: sldX0, maxx: sldX1, miny: swY - 12, maxy: swY + 12, z0: Z0, z1: swDZTop },
+        aabb: { minx: sldX0, maxx: sldX1, miny: 644, maxy: 804, z0: Z0, z1: swDZTop },
       });
     }
 
@@ -6371,7 +6503,63 @@ function build4FElevatorHallDetails(world, getTex, solids, doorDefs) {
     }
   }
 
+  // 4F 会議室サイネージ → サイボウズログインモーダル
+  const CYBOZU_URL = 'https://daiomfg.cybozu.com/login?redirect=https%3A%2F%2Fdaiomfg%2Ecybozu%2Ecom%2Fo%2Fag%2Ecgi%3F';
+  let cybModal = null;
+  const ensureCybModal = () => {
+    if (cybModal) return cybModal;
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:56;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(10,14,20,0.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:auto;';
+    const card = document.createElement('div');
+    card.style.cssText = 'position:relative;width:min(92vw,440px);background:#fff;border-radius:20px;padding:26px 24px 24px;box-shadow:0 24px 64px rgba(0,0,0,0.45);display:flex;flex-direction:column;align-items:center;gap:14px;box-sizing:border-box;text-align:center;';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button'; closeBtn.textContent = '×'; closeBtn.setAttribute('aria-label', '閉じる');
+    closeBtn.style.cssText = 'position:absolute;top:10px;right:12px;width:36px;height:36px;border:none;border-radius:50%;background:rgba(20,28,38,0.08);color:#1f2933;font-size:24px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;pointer-events:auto;';
+    const badge = document.createElement('div');
+    badge.textContent = 'CYBOZU OFFICE';
+    badge.style.cssText = 'font:700 12px/1 system-ui,sans-serif;letter-spacing:0.06em;padding:6px 14px;border-radius:999px;background:#005bac;color:#fff;';
+    const title = document.createElement('div');
+    title.textContent = '大王製作所 サイボウズ ログイン';
+    title.style.cssText = 'font:700 19px/1.35 system-ui,-apple-system,sans-serif;color:#0f172a;';
+    const desc = document.createElement('div');
+    desc.textContent = '下のボタンから公式ログインページ（daiomfg.cybozu.com）を開き、ログインしてご利用ください。';
+    desc.style.cssText = 'font:500 13.5px/1.55 system-ui,-apple-system,sans-serif;color:#475569;';
+    const link = document.createElement('a');
+    link.href = CYBOZU_URL;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'サイボウズにログインする ↗';
+    link.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;padding:13px 28px;border-radius:999px;background:#0066cc;color:#fff;text-decoration:none;font:700 15px/1 system-ui,-apple-system,sans-serif;box-shadow:0 8px 20px rgba(0,102,204,0.32);pointer-events:auto;';
+    const stop = (ev) => ev.stopPropagation();
+    card.addEventListener('pointerdown', stop);
+    card.addEventListener('click', stop);
+    link.addEventListener('pointerdown', stop);
+    link.addEventListener('click', stop);
+    const hide = () => { overlay.style.display = 'none'; };
+    closeBtn.addEventListener('pointerdown', stop);
+    closeBtn.addEventListener('click', (ev) => { ev.stopPropagation(); hide(); });
+    overlay.addEventListener('pointerdown', (ev) => { if (ev.target === overlay) ev.stopPropagation(); });
+    overlay.addEventListener('click', (ev) => { if (ev.target === overlay) { ev.stopPropagation(); hide(); } });
+    card.append(closeBtn, badge, title, desc, link);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+    cybModal = { overlay, show: () => { overlay.style.display = 'flex'; }, hide };
+    return cybModal;
+  };
+  const openCybozuModal = () => {
+    try { document.exitPointerLock?.(); } catch {}
+    ensureCybModal().show();
+  };
+  const closeCybozuModal = () => { if (cybModal) cybModal.hide(); };
+  const isCybozuModalOpen = () => !!(cybModal && cybModal.overlay.style.display === 'flex');
+
   world.add(g);
+  return {
+    pickables: cybozuPickables,
+    onHit: openCybozuModal,
+    closeModal: closeCybozuModal,
+    isModalOpen: isCybozuModalOpen,
+  };
 }
 
 /* ------------------------------------------------------------------ 3F 南側大会議室 (IMG_2436 / 46_c69de8d6 再現) */
@@ -10102,6 +10290,36 @@ async function init() {
       continue;
     }
 
+    // 4F 東側横スライドガラス扉 (x=120..300, y=650..800, z=1000..1372) の開口切り抜き (1F〜3Fは一切変更なし)
+    if (
+      n === '黒壁白壁' &&
+      Math.abs(inst.x - 100) < 2 &&
+      Math.abs(inst.y - 650) < 2 &&
+      Math.abs(inst.z - 0) < 2 &&
+      inst.w >= 2190 &&
+      inst.d >= 1490
+    ) {
+      staticCubes.push({ ...inst, z: 0, d: 1000 });                              // 2F〜3F (変更なし)
+      staticCubes.push({ ...inst, x: 100, w: 20, z: 1000, d: 500 });             // 4F 扉西袖壁 (100..120)
+      staticCubes.push({ ...inst, x: 300, w: 2000, z: 1000, d: 500 });           // 4F 扉東側壁 (300..2300)
+      staticCubes.push({ ...inst, x: 120, w: 180, z: 1372, d: 128 });            // 4F 扉上垂れ壁 (z=1372..1500)
+      continue;
+    }
+    if (
+      n === 'wood' &&
+      Math.abs(inst.x - 103) < 2 &&
+      Math.abs(inst.y - 750) < 2 &&
+      Math.abs(inst.z - (-500)) < 2 &&
+      inst.w >= 1210 &&
+      inst.d >= 1990
+    ) {
+      staticCubes.push({ ...inst, z: -500, d: 1500 });                           // 1F〜3F (変更なし)
+      staticCubes.push({ ...inst, x: 103, w: 17, z: 1000, d: 500 });             // 4F 扉西袖壁 (103..120)
+      staticCubes.push({ ...inst, x: 300, w: 1020, z: 1000, d: 500 });           // 4F 扉東側壁 (300..1320)
+      staticCubes.push({ ...inst, x: 120, w: 180, z: 1372, d: 128 });            // 4F 扉上垂れ壁 (z=1372..1500)
+      continue;
+    }
+
     // (4F南西の旧ベランダ開口処理は撤去: 正面南東側へ移設)
     // 4F南東の三角ベランダに飛び出す茶色いwood板 (x:1302..1320, y:2325..2611, z:0..1500) を3F天井でカット & 緩やか傾斜南壁内へ収める
     if (
@@ -11623,7 +11841,7 @@ async function init() {
   doorDefs.push(...toiletDoorDefs);
   build3FElevatorHallDetails(world, getTex, solids, doorDefs);
   const southConf3F = build3FSouthConferenceRoom(world, solids);
-  build4FElevatorHallDetails(world, getTex, solids, doorDefs);
+  const elevHall4F = build4FElevatorHallDetails(world, getTex, solids, doorDefs);
   const doors = createDoors(world, doorDefs, solids);
   build2FCorridorDetails(world, solids);
   build2FGalleryDetails(world, solids);
@@ -14718,6 +14936,13 @@ async function init() {
         return true;
       }
     }
+    if (elevHall4F && elevHall4F.pickables && elevHall4F.pickables.length) {
+      const h4Hits = raycaster.intersectObjects(elevHall4F.pickables, false);
+      if (h4Hits.length && h4Hits[0].distance < 22) {
+        elevHall4F.onHit(h4Hits[0].object);
+        return true;
+      }
+    }
     const cubeHits = raycaster.intersectObjects(showroomPhotoCubes.pickables, false);
     if (cubeHits.length && cubeHits[0].distance < 12) {
       showroomPhotoCubes.onHit(cubeHits[0].object);
@@ -14757,12 +14982,13 @@ async function init() {
 
   window.addEventListener('keydown', (e) => {
     keys.add(e.code);
-    if (e.code === 'Escape' && (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen() || partsCatalogModal.isModalOpen() || southConf3F?.isModalOpen())) {
+    if (e.code === 'Escape' && (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen() || partsCatalogModal.isModalOpen() || southConf3F?.isModalOpen() || elevHall4F?.isModalOpen())) {
       showroomPhotoCubes.closeModal();
       clasp555LModal.closeModal();
       tripAlbumModal.closeModal();
       partsCatalogModal.closeModal();
       southConf3F?.closeModal();
+      elevHall4F?.closeModal();
       return;
     }
     if (tripAlbumModal.isModalOpen()) {
@@ -15027,7 +15253,7 @@ async function init() {
     // すでに消えているタッチIDが残留しないよう先に同期 (iPad Safari対策)
     reconcileTouches(e.touches);
     if (e.target && e.target.closest?.('button, a, input, #hud, #help, #joystick')) return;
-    if (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen() || partsCatalogModal.isModalOpen() || southConf3F?.isModalOpen()) return;
+    if (showroomPhotoCubes.isModalOpen() || clasp555LModal.isModalOpen() || tripAlbumModal.isModalOpen() || partsCatalogModal.isModalOpen() || southConf3F?.isModalOpen() || elevHall4F?.isModalOpen()) return;
     for (const t of e.changedTouches) {
       if (t.clientX < window.innerWidth * 0.42 && joy.id === null) {
         joy.id = t.identifier;
